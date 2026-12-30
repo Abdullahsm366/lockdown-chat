@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -112,13 +113,19 @@ func headers(next http.Handler) http.Handler {
 	})
 }
 
+// brandLink matches a link to a file whose look can change between versions.
+var brandLink = regexp.MustCompile(`"/(brand|art)/[^"]+`)
+
+// stamp adds the version to such links, so that an update never shows a browser's stored copy of the old look.
+func stamp(raw []byte) []byte { return brandLink.ReplaceAll(raw, []byte("$0?v="+version)) }
+
 // html serves a page with the author's name filled in.
 func (a *App) html(name string) http.HandlerFunc {
 	raw, err := webFS.ReadFile("web/" + name)
 	if err != nil {
 		panic(err)
 	}
-	raw = bytes.ReplaceAll(raw, []byte("%AUTHOR%"), []byte(html.EscapeString(author)))
+	raw = bytes.ReplaceAll(stamp(raw), []byte("%AUTHOR%"), []byte(html.EscapeString(author)))
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(raw)
@@ -132,14 +139,23 @@ func (a *App) public() *http.ServeMux {
 	if err != nil {
 		panic(err)
 	}
+	style, err := fs.ReadFile(sub, "style.css")
+	if err != nil {
+		panic(err)
+	}
+	style = stamp(style)
 	page := func(name string) http.HandlerFunc {
 		if strings.HasSuffix(name, ".html") {
 			return a.html(name)
 		}
 		return func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, sub, name) }
 	}
+	mux.HandleFunc("GET /style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(style)
+	})
 	mux.HandleFunc("GET /{$}", page("client.html"))
-	for _, f := range []string{"client.js", "crypto.js", "ogg.js", "i18n.js", "style.css"} {
+	for _, f := range []string{"client.js", "crypto.js", "ogg.js", "i18n.js"} {
 		mux.HandleFunc("GET /"+f, page(f))
 	}
 	// The legal pages, with those of another language in a folder of their own when the build has them.
@@ -155,14 +171,19 @@ func (a *App) public() *http.ServeMux {
 	}
 	mux.HandleFunc("GET /lang.js", langScript(sub, langs))
 	files := http.FileServerFS(sub)
-	mux.HandleFunc("GET /brand/", func(w http.ResponseWriter, r *http.Request) {
+	look := func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "max-age=86400") // fonts are heavy on a weak link
+		// Fonts are heavy on a weak link and do not change. Other files are kept only under a link with this version.
+		if strings.HasSuffix(r.URL.Path, ".woff2") || r.URL.Query().Get("v") == version {
+			w.Header().Set("Cache-Control", "max-age=2592000")
+		}
 		files.ServeHTTP(w, r)
-	})
+	}
+	mux.HandleFunc("GET /brand/", look)
+	mux.HandleFunc("GET /art/", look)
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, r *http.Request) {
 		s := a.st.Settings()
 		reply(w, obj{"app": "lockdownchat", "v": protoVersion, "serverId": a.st.id, "name": s.PublicName(), "caps": caps, "tlsPort": a.tlsPort, "fp": a.certFP})

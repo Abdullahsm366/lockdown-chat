@@ -43,7 +43,7 @@ The server answers on every cable and Wi-Fi network the computer is connected to
 
 Bluetooth is off until you turn it on. It carries messages and not calls or files.
 
-The browser page sends text and files, and plays voice messages, sound and video that others send. It cannot record or call, because browsers block the microphone on a page without a trusted certificate. An upload that breaks off goes on from where it stopped.
+The browser page sends text and files, shares a Wi-Fi password with one person if you choose to, and plays voice messages, sound and video that others send. It cannot record or call, because browsers block the microphone on a page without a trusted certificate. An upload that breaks off goes on from where it stopped.
 
 **Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only.
 

@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 8. Server 0.3.2 implements it, apart from calls and push-to-talk, which live in the apps. Draft 8 adds voice messages, optional fields for video and pictures, resumed uploads, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 8. Server 0.3.3 implements it, apart from calls and push-to-talk, which live in the apps. Draft 8 adds voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -73,6 +73,11 @@ One envelope per HPKE context, so the sequence number is always zero. Resend the
   - `id` is new for each recording. If it was already heard live (push-to-talk, section 4), do not play it again by itself.
   - Do not send it to the public room for now: every phone and every server would have to take it. Show it if one arrives.
   - The browser page plays these messages and cannot record them, because browsers block the microphone on plain `http`.
+- `{"k":"wifi","ssid":"...","pass":"...","sec":"wpa|sae|open"}`: a Wi-Fi password that a person chose to share, **only inside type 1**.
+  - Never send it to the public room, which is not encrypted. If one arrives there, drop it without showing it.
+  - `ssid` is at most 32 bytes in UTF-8. `sec` is `wpa` for WPA2 and mixed WPA2/WPA3 networks, `sae` for WPA3 only, `open` for no password (then `pass` is missing or empty).
+  - Show it only when the person asks to join. Do not join by yourself. The one who receives it can pass it on, and it can be taken back only by changing it in the router: say so before sending.
+  - It stays in both phones' message history until the message is deleted, like any other message.
 - `{"k":"receipt","ids":[message id in hex,...]}`, only inside type 2.
 
 The recipient's app sends a receipt after it has stored a type 1 message. Types 2 and 3 get none. The recipient encrypts and signs the receipt, so a server cannot forge "received".

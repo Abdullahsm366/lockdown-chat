@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.3.1 and Android app 0.1.0 · 30 December 2026
+By Abdullah sm · Server 0.3.3 and Android app 0.1.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -37,6 +37,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Server, and chat from a phone's browser | Works. Tried on Linux with Chromium. Not yet tried on a real Windows PC or Mac, a real phone, or Safari |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
+| Voice messages | The browser page plays them if one arrives. They cannot be recorded yet, neither in the browser nor in Android app 0.1.0 |
 | Finding and joining Wi-Fi networks from the control page | Built. Tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
@@ -291,7 +292,9 @@ If the address has changed and you had not saved the text, ask the server's owne
 - **Public room:** everyone in the neighbourhood can read it. It is not private. Use it for announcements, such as where to find water and medicine.
 - **Private chat:** tap a person's name. Messages are encrypted between the two of you. A green dot means they are connected somewhere in the neighbourhood now.
 - **If they are not connected**, write as usual. The message waits on the server for seven days.
-- **File:** sends a picture or file up to 25 MB. The receiver taps **Open**, then **Save**.
+- **File:** sends a picture or file up to 25 MB. The receiver taps **Open**, then **Save**. Sound and video play inside the chat if the browser supports their format. If the connection breaks while sending, the page tries again and goes on from where it stopped, as long as it stays open.
+- **Voice message:** if you receive one, tap **Play voice message**. The number beside it is its length. An iPhone needs iOS 18.4 or later, and a Mac needs macOS 15.4 or later, [according to Apple's notes](https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes). We have not tried this on Apple devices.
+- **Wi-Fi:** this button appears in private chats only. It sends a network's name and password to that person. Fill them in and tap **Share**. Nobody else can read it, but the person can pass it on, and the only way to take it back is to change the password in your router. Android app 0.1.0 cannot show it, so give it to app users another way.
 
 | Shown under your message | Meaning |
 |---|---|
@@ -313,7 +316,7 @@ Anyone can enter any name. To be sure, tap **Verify** on both devices while you 
 ### Limits of the browser page
 
 - No notifications. Open the page to see what is new.
-- No calls and no Bluetooth.
+- No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth.
 - The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it. The app is safer.
 - The page keeps the last 1500 messages.
 
@@ -543,7 +546,8 @@ Try these in order:
 | "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
 | "Your device clock is wrong" | Set the phone's date and time |
 | App: "Your phone’s clock and the server’s clock do not match" | Check the date and time on the phone and on the server computer |
-| App: "Sent something this version cannot open" | Most likely a file sent from a browser. The app cannot open files yet |
+| App: "Sent something this version cannot open" | Most likely a file or a Wi-Fi password sent from a browser. The app cannot open either yet |
+| "This browser cannot play it" or "This sound cannot be played" | Update the phone and the browser. If it is a file, save it and open it with another app |
 | "The chat was opened in another page" | The account is open in a second page. Close it and reload |
 | My chats are gone in the browser | Open exactly the address you used before. If the computer's address changed, giving the old one back returns your account and messages. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
 | Neighbours' servers do not appear | Check that the key is the same, then enter the address under **A computer does not appear?** |

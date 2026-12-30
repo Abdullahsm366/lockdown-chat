@@ -1,8 +1,10 @@
-<!-- server 0.3.2 -->
+<!-- server 0.3.3 -->
 New in this version:
 
 - The server can offer the Android app to phones without internet: put `app.apk` next to the program or in the data folder.
 - The browser page plays voice messages, sound and video that others send. It cannot record. An interrupted file upload continues from where it stopped.
+- You can share a Wi-Fi password with one person in a private chat. The control page asks which network the phones are on when the computer is on more than one.
+- New look for the pages, and a browser no longer keeps the old look after an update.
 - Each sender has a size limit, so large messages cannot fill the servers of a neighbourhood.
 - Updated privacy policy.
 

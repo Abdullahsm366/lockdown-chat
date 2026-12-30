@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -282,10 +283,22 @@ func wlanScan() (wifiList, error) {
 			log.Print("wifi access: ", err)
 		}
 	}
-	for i := range ifs {
-		scan(&ifs[i].GUID)
+	// Windows asks drivers to finish a scan within 4 seconds, but the first one after a quiet time
+	// can come back empty or with the connected network alone. Then look again.
+	for round := 0; round < 3; round++ {
+		for i := range ifs {
+			scan(&ifs[i].GUID)
+		}
+		time.Sleep(4 * time.Second)
+		others := false
+		for i := range ifs {
+			nets, _ := wlanNetworks(h, &ifs[i].GUID)
+			others = others || slices.ContainsFunc(nets, func(n wlanNetwork) bool { return n.SSIDLen > 0 && n.Flags&1 == 0 })
+		}
+		if others {
+			break
+		}
 	}
-	time.Sleep(4 * time.Second) // Windows asks drivers to finish a scan within 4 seconds
 	for i := range ifs {
 		id := ifs[i].GUID.String()
 		l.Devs = append(l.Devs, wifiDev{ID: id, Name: windows.UTF16ToString(ifs[i].Desc[:]), On: ifs[i].State == 1})

@@ -215,6 +215,10 @@ function incoming(b64, confirm) {
   if (!p) x.broken = true;
   else if (p.k === "text" && typeof p.text === "string") x.text = p.text;
   else if (p.k === "file" && typeof p.blob === "string") x.file = { name: String(p.name).slice(0, 200), mime: String(p.mime), size: Number(p.size) || 0, blob: p.blob, key: String(p.key), ...(p.ms > 0 && { ms: Number(p.ms) }), ...(typeof p.thumb === "string" && p.thumb.length <= 8192 && { thumb: p.thumb }) };
+  else if (p.k === "wifi") {
+    if (room) return true; // a password never belongs in the public room
+    if (goodWifi(p)) x.wifi = { ssid: p.ssid, pass: p.sec === "open" ? "" : p.pass, sec: p.sec }; else x.broken = true;
+  }
   else if (p.k === "voice" && typeof p.data === "string") {
     let data; try { data = LDC.unb64(p.data); } catch { data = new Uint8Array(); }
     const f = data.length <= VOICE_MAX && Ogg.file(data);
@@ -222,6 +226,12 @@ function incoming(b64, confirm) {
     x.broken = true;
   } else x.unknown = true;
   return add(x);
+}
+
+const bytes = (s) => new TextEncoder().encode(s).length;
+function goodWifi(p) {
+  return typeof p.ssid === "string" && p.ssid !== "" && bytes(p.ssid) <= 32 && !/[\p{Cc}]/u.test(p.ssid)
+    && (p.sec === "open" || ["wpa", "sae"].includes(p.sec) && typeof p.pass === "string" && p.pass !== "" && bytes(p.pass) <= 128 && !/[\p{Cc}]/u.test(p.pass));
 }
 
 function add(x) {
@@ -350,7 +360,7 @@ function drawPeople() {
     if (id !== "room") b.append(el("span", "dot" + (here(id) ? " on" : "")));
     b.append(el("span", "grow", nameOf(id) + (dup[nameOf(id)] > 1 ? " (" + id.slice(0, 6) + ")" : "")));
     if (unread[id]) b.append(el("span", "count", unread[id]));
-    b.onclick = () => { current = id; delete unread[id]; $("chat").classList.add("open"); $("safety").hidden = true; warn(""); draw(); };
+    b.onclick = () => { if (current !== id) closeWifi(); current = id; delete unread[id]; $("chat").classList.add("open"); $("safety").hidden = true; warn(""); draw(); };
     return b;
   }));
   $("unhide").hidden = !muted.length;
@@ -362,7 +372,7 @@ function drawHead() {
   const room = current === "room";
   $("title").textContent = nameOf(current);
   $("sub").textContent = room ? t("Everyone on the network can read this.") : online.has(current) ? t("Here now · encrypted") : area.has(current) ? t("On a neighbour's server · encrypted") : t("Away · gets your message on return");
-  $("verify").hidden = $("mute").hidden = room;
+  $("verify").hidden = $("mute").hidden = $("wifi").hidden = room;
 }
 
 const STATE = { wait: t("Waiting for the server"), stored: t("Stored on the server"), got: t("Received"), fail: t("Not sent") };
@@ -380,6 +390,11 @@ function drawTalk() {
       const f = opened.get(x.id);
       if (f) d.append(f.node);
       else { const b = el("button", "", t("Play voice message ({0})", length(x.voice))); b.onclick = () => playVoice(x, b); d.append(b); }
+    }
+    if (x.wifi) {
+      d.append(el("small", "", t("Wi-Fi network name")), el("b", "", x.wifi.ssid));
+      if (x.wifi.sec === "open") d.append(el("small", "", t("No password")));
+      else { const p = el("code", "pass", x.wifi.pass); p.dir = "ltr"; d.append(el("small", "", t("Wi-Fi password")), p); }
     }
     if (x.file) {
       const f = opened.get(x.id);
@@ -418,6 +433,18 @@ $("write").onsubmit = (e) => {
   $("text").focus();
 };
 $("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("write").requestSubmit(); } };
+const closeWifi = () => { $("wifiForm").reset(); $("wifiForm").hidden = true; };
+$("wifi").onclick = () => { if ($("wifiForm").hidden) { $("wifiForm").hidden = false; $("wfName").focus(); } else closeWifi(); };
+$("wfCancel").onclick = closeWifi;
+$("wifiForm").onsubmit = (e) => {
+  e.preventDefault();
+  if (current === "room") return closeWifi();
+  const ssid = $("wfName").value.trim(), pass = $("wfPass").value, n = bytes(pass);
+  const wifi = { ssid, pass, sec: pass ? "wpa" : "open" };
+  if (!goodWifi(wifi)) return warn(t("Write the network name. It can hold up to 32 letters, fewer in some languages."));
+  if (pass && (n < 8 || n > 64)) return warn(t("A Wi-Fi password has at least 8 characters."));
+  if (sendPayload({ k: "wifi", ...wifi }, { wifi })) { warn(""); closeWifi(); $("msgs").scrollTop = $("msgs").scrollHeight; }
+};
 $("attach").onclick = () => $("file").click();
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) sendFile(f); };
 // The account text holds the private keys. A browser keeps them per address, so this is how a person stays the same at another one.

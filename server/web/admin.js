@@ -72,10 +72,10 @@ function draw() {
   const sel = $("addr"), ips = s.addrs.map((a) => a.ip).join();
   if (sel.dataset.ips !== ips) {
     const old = sel.value;
-    sel.replaceChildren(...s.addrs.map((a) => { const o = el("option", "", `${a.ip} (${KIND[a.kind] || a.iface})`); o.value = a.ip; return o; }));
+    sel.replaceChildren(...s.addrs.map((a) => { const o = el("option", "", `${NETWORK[a.kind] || a.iface} · ${a.ip}`); o.value = a.ip; return o; }));
     if (s.addrs.some((a) => a.ip === old)) sel.value = old;
     // A network that this computer starts to broadcast is the one the owner wants to invite to.
-    const own = s.addrs.find((a) => a.kind === "hotspot");
+    const own = s.hotspot.state === "on" && s.addrs.find((a) => a.kind === "hotspot"); // not one that Windows itself was sharing
     if (own && !hadOwn) sel.value = own.ip;
     hadOwn = !!own;
     $("addrBox").hidden = s.addrs.length < 2;
@@ -128,6 +128,7 @@ function draw() {
   $("info").textContent = t("Version {0} · messages kept {1} days · files {2} MB", s.version, s.keepDays, (s.blobBytes / 1048576).toFixed(1));
 }
 
+const NETWORK = { wired: t("The router this computer reaches by cable"), wifi: t("The Wi-Fi this computer is connected to"), hotspot: t("The Wi-Fi this computer broadcasts") };
 const KIND = { wired: t("Cable"), wifi: t("Wi-Fi card"), hotspot: t("Broadcast by this computer") };
 const BT = {
   starting: t("Bluetooth is starting…"), no_radio: t("This computer's Bluetooth is off or missing. Turn it on, and it will be tried again automatically."),

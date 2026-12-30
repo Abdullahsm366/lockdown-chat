@@ -11,8 +11,9 @@
 <body>
 <main id="join" class="welcome">
   <header class="sky">
-    <div class="row"><div class="grow"><img class="logo" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><select class="lang" aria-label="Language"></select></div>
-    <p>Chat over the neighbourhood network, without internet.</p>
+    <div class="wide row"><div class="grow"><img class="logo" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><select class="lang" aria-label="Language"></select></div>
+    <div class="hero"><h1>Chat over the neighbourhood network, without internet.</h1></div>
+    <img class="scene" src="/art/scene.svg" alt="">
   </header>
   <div class="panel stack">
   <div><label for="name">Your name <small>what people here will see</small></label><input type="text" id="name" maxlength="40" autocomplete="nickname"></div>
@@ -35,12 +36,12 @@
     </ol>
   </div>
   </div>
-  <footer class="soft foot">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
+  <footer class="foot">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 </main>
 
 <div id="chat" class="chat" hidden>
   <section class="side" aria-label="Chats">
-    <div class="top row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><select class="lang" aria-label="Language"></select></div>
+    <div class="top bar row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><select class="lang" aria-label="Language"></select></div>
     <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
     <div id="people" class="people"></div>
     <button id="unhide" class="top" hidden></button>
@@ -59,7 +60,7 @@
     </details>
   </section>
   <section class="talk" aria-label="Conversation">
-    <div class="top row">
+    <div class="top bar row">
       <button id="back" class="back">Back</button>
       <div class="grow"><h2 id="title"></h2><small id="sub"></small></div>
       <button id="verify">Verify</button>
@@ -68,9 +69,17 @@
     <p id="safety" class="warn" hidden></p>
     <div id="msgs" class="msgs" aria-live="polite"></div>
     <p id="err" class="warn" role="alert" hidden></p>
+    <form id="wifiForm" class="top stack" hidden>
+      <p><b>Share a Wi-Fi password</b></p>
+      <small>Only this person can read it, but they can pass it on. To take it back, change the password in your router.</small>
+      <div><label for="wfName">Wi-Fi network name</label><input type="text" id="wfName" maxlength="32" autocomplete="off"></div>
+      <div><label for="wfPass">Wi-Fi password (leave it empty if there is none)</label><input type="text" id="wfPass" class="ltr" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="row"><button class="main">Share</button><button type="button" id="wfCancel">Cancel</button></div>
+    </form>
     <form id="write" class="write">
       <input type="file" id="file" hidden>
       <button type="button" id="attach">File</button>
+      <button type="button" id="wifi">Wi-Fi</button>
       <textarea id="text" rows="1" placeholder="Write a message" aria-label="Message text"></textarea>
       <button class="main">Send</button>
     </form>
