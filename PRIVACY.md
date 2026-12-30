@@ -12,7 +12,7 @@ This policy describes what the Lockdown Chat app for Android (version 0.2) and i
 
 ## What reaches the publisher
 
-The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote.
+The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
 
 The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there.
 
@@ -60,7 +60,7 @@ A name does not prove who someone is. Compare the "safety number" face to face t
 
 ## Photos, videos and files
 
-- When you choose "photo" or "video", the app makes it smaller and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent.
+- When you choose "photo" or "video", the app makes it smaller if it is large, and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent.
 - When you choose "file", it is sent exactly as it is, with its name and any hidden data in it.
 - Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file.
 - In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message.
@@ -207,4 +207,4 @@ The code of the app and the server is published for anyone to review: https://gi
 
 If what the program does with data changes, we will update this policy with the new version. The text inside your copy applies to that copy.
 
-Contact: https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there).
+Contact: contactme@lockdown.chat, or https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there).
