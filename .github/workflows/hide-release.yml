@@ -1,0 +1,30 @@
+name: Turn a release into a draft
+# Runs only when started by hand from the Actions page. The files and the tag are kept.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: server-v0.3.0
+permissions:
+  contents: write
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - run: gh release edit "$TAG" --draft
+      - name: Check that the public page is gone
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://github.com/$GH_REPO/releases/download/$TAG/SHA256SUMS.txt")
+            echo "$code"
+            test "$code" = 404 && exit 0
+            sleep 10
+          done
+          exit 1
