@@ -133,7 +133,7 @@ At the first start the page shows three steps: connect the computer to the route
 | The square code (QR) | Opens the chat on a phone |
 | The written address | For people who cannot scan. They type it in the phone's browser exactly as shown, with `http://` |
 | **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
-| **Network** | Appears when the computer is on more than one network. Choose the one the phones use. The code changes with it |
+| **This computer is on more than one network. Which one are the phones on?** | This question appears above the code when the computer is on more than one network. Choose the one the phones use. The code changes with it |
 | **Let the code connect phones to your Wi-Fi** | Open it, enter the router's Wi-Fi name and password, and press **Save Wi-Fi**. Two codes then appear: the first joins the network, the second opens the chat. Anyone who scans the code can read the password, so use a network set aside for the neighbourhood and not your private one |
 
 **Who can join?**
@@ -466,7 +466,7 @@ The best setup for each house that takes part is two separate devices: one on th
 3. Set it to Access Point mode and not Router mode, so that the phones and the computer stay on one network.
 4. Give it a clear network name such as `Block-Chat`, and use 2.4 GHz, which reaches further than 5 GHz.
 5. Connect the roof device to a LAN port too, and aim it at the house opposite. 5 GHz suits it, with a clear line of sight.
-6. On the control page choose the right address, then scan the code with a phone connected to the outdoor access point.
+6. If the control page asks which network the phones are on, choose the router's, then scan the code with a phone connected to the outdoor access point.
 
 ### Router settings that matter
 
@@ -531,7 +531,7 @@ Try these in order:
 1. The phone is on the same network as the server, and not on the guest network.
 2. Turn mobile data off for a moment. Some phones leave Wi-Fi that has no internet.
 3. The address starts with `http://` and not `https://`, and includes the number after the colon if one is shown.
-4. The network chosen under **Network**, below the code, is the phone's network.
+4. If the question "Which one are the phones on?" appears above the code, the chosen network is the phone's network.
 5. Windows treats the network as Private, and the firewall allows the program.
 6. AP isolation is off in the router.
 7. Turn off any VPN on the phone and the computer.
