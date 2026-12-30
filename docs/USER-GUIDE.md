@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.5.0 and Android app 0.1.0 · 30 December 2026
+By Abdullah sm · Server 0.5.1 and Android app 0.2.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -19,7 +19,7 @@ Lockdown Chat lets a neighbourhood keep talking when the internet is down. A com
 - [4. The control page: every option](#4-the-control-page-every-option)
 - [5. Which technology to use](#5-which-technology-to-use)
 - [6. Chat from a phone's browser (iPhone and Android)](#6-chat-from-a-phones-browser-iphone-and-android)
-- [7. The Android app](#7-the-android-app)
+- [7. The phone app](#7-the-phone-app)
 - [8. Calls](#8-calls)
 - [9. Link the computers of a neighbourhood](#9-link-the-computers-of-a-neighbourhood)
 - [10. Connect boosters to the computer and router](#10-connect-boosters-to-the-computer-and-router)
@@ -34,19 +34,19 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. On a real Windows PC, versions 0.3.2, 0.4.0, 0.4.1 and 0.4.2 ran, two users exchanged messages from its browser in 0.3.2 and 0.4.0, and a real phone connected to 0.3.2 through the router. Version 0.5.0 was tried on Linux with Chromium. Not yet tried on a real Mac, in Safari, or in a real internet outage |
-| Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux, not with a real router or phone |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
 | Updating the server without internet | Works. Tried on Linux between two servers, not on a real Windows PC or Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
-| Voice messages | The browser page plays them if one arrives. They cannot be recorded yet, neither in the browser nor in Android app 0.1.0 |
+| Voice messages | The Android app records them, and the browser page plays them. Tried on an Android emulator, not on a real phone. The browser cannot record them |
 | Finding and joining Wi-Fi networks from the control page | The search found a network on a real Windows PC. Joining was tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, and needs an extra device. Tried in simulations, not on real devices |
-| Android app | Version 0.1.0 is ready. Tried on an Android 15 emulator with the real server: connecting, and messages both ways. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
-| iPhone app | Does not exist yet. iPhones use the browser page |
-| Voice and video calls | Do not work yet |
+| Android app | Version 0.2.0 is ready but cannot be downloaded from the Releases page yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
+| iPhone app | An early test version, 0.1.0, for messages only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
+| Voice and video calls | In Android app 0.2.0, between two people on the neighbourhood network. Starting and ending a call was tried on the emulator, and 30 seconds of video and voice outside it. Not tried between two real phones |
 
 No independent expert has reviewed the encryption. Do not rely on this software alone if exposure of your messages would put you or others in danger.
 
@@ -140,7 +140,7 @@ At the first start the page shows three steps: connect the computer to the route
 | **This computer is on more than one network. Which one are the phones on?** | This question appears above the code when the computer is on more than one network. Choose the one the phones use. The code changes with it |
 | **Let the code connect phones to your Wi-Fi** | Open it, enter the router's Wi-Fi name and password, and press **Save Wi-Fi**. Two codes then appear: the first joins the network, the second opens the chat. Anyone who scans the code can read the password, so use a network set aside for the neighbourhood and not your private one |
 
-**Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account as shown in section 6. The square code opens the numeric address.
+**Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account first as shown in section 6. The control page has the same reminder under the fixed address. The square code opens the numeric address.
 
 **Who can join?**
 
@@ -256,7 +256,7 @@ Give the key to server owners only. Someone who has it cannot read private messa
 | **Server name** | What neighbours see, such as "Corner house" |
 | **Hide the name from nearby devices that have not joined** | They see "Lockdown Chat" instead |
 | **Broadcast this server's name and address, so that nearby phones find it by themselves** | On at first. Announces the name and address to everyone on the network, and over Bluetooth if that is on and your computer can do it. If you turn it off, phones join by the code or by typing the address, and linked servers may need your address typed in |
-| **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. Android app 0.1.0 does not show it, so scan the code |
+| **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. Android app 0.2.0 does not show it, so scan the code |
 | **Updates** | The state of your version, and adding an update file. Explained below |
 | **Start with the computer and keep it awake** | Starts the server when someone signs in, and holds off idle sleep. Off at first |
 | The Android app file | Shows where to put the app's file so that phones can download it without internet (section 7) |
@@ -267,19 +267,19 @@ Do not use your family name or house number as the server's name if you do not w
 
 ### Updates
 
-<img src="images/panel-updates.png" alt="The updates section after a newer version arrived. The number 0.5.1 is an example from a test run" width="420">
+<img src="images/panel-updates.png" alt="The updates section after a newer version arrived. The number 0.5.2 is an example from a test run" width="420">
 
 An update travels from server to server without internet, so it is enough that one house adds it. The program does not look for updates on the internet.
 
 1. Where there is internet, download the update file from the project's Releases page. Its name starts with `lockdown-update-`. If it is not there, no update has been published yet.
 2. On the control page, press **Add an update file** and choose the file as it is, without extracting it.
-3. The file reaches the linked servers by itself, and each owner sees a button such as **Update to version 0.5.1**.
+3. The file reaches the linked servers by itself, and each owner sees a button such as **Update to version 0.5.2**.
 4. Each owner presses the button on their own computer. The server restarts, and phones reconnect by themselves. Messages stay saved.
 
 - Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
-- If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so.
-- This button is new in 0.5.0. If you have an older version, download 0.5.0 yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
-- An update file can also carry the Android app, which people then download from the server's page. Android app 0.1.0 does not update itself. Install the new file by hand.
+- If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so. It also comes back if the new version keeps stopping before it has run for ten minutes.
+- The first published version with this button is 0.5.1. If you have an older version, download 0.5.1 yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder. The first update file comes with the version after it.
+- An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. Android app 0.2.0 does not update itself. Install the new file by hand.
 
 ### Warnings at the top of the page
 
@@ -295,19 +295,19 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 
 | Technology | Good for | Carries today | How to turn it on |
 |---|---|---|---|
-| The router's Wi-Fi | The house and its surroundings | Messages and files | Put the computer and phones on the same network |
-| Network cable | Computer to router or repeater | Messages and files | Plug it in. No setup |
-| Broadcast from the computer | Emergencies without a router | Messages and files | **Start broadcasting** on the control page |
-| Bluetooth on the computer | Nearby Android phones | Messages | **Turn Bluetooth on** on the control page |
+| The router's Wi-Fi | The house and its surroundings | Messages, files and calls | Put the computer and phones on the same network |
+| Network cable | Computer to router or repeater | Messages, files and calls | Plug it in. No setup |
+| Broadcast from the computer | Emergencies without a router | Messages, files and calls | **Start broadcasting** on the control page |
+| Bluetooth on the computer | Nearby phones with the app | Messages. No files or calls | **Turn Bluetooth on** on the control page |
 | LoRa or two-way radio on the computer | Two distant houses that Wi-Fi cannot link | Short messages only, slowly | **Add a LoRa or two-way radio** on the control page, with a device at each end |
-| Bluetooth between phones | The Android app without any server | Messages | Works inside the app |
+| Bluetooth between phones | The app without any server | Messages. No files or calls | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
 The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS or satellites today. LoRa and two-way radio work from the computer only, not from the phone app. The app may list some of them under "In your phone, not used yet".
 
 ## 6. Chat from a phone's browser (iPhone and Android)
 
-There is nothing to install. This is the only way for an iPhone today.
+There is nothing to install. This is the easiest way for an iPhone today. An early iPhone app is described at the end of section 7.
 
 ### Joining
 
@@ -352,7 +352,7 @@ If the address has changed and you had not saved the text, ask the server's owne
 - **If they are not connected**, write as usual. The message waits on the server for seven days.
 - **File:** sends a picture or file up to 25 MB. The receiver taps **Open**, then **Save**. Sound and video play inside the chat if the browser supports their format. If the connection breaks while sending, the page tries again and goes on from where it stopped, as long as it stays open.
 - **Voice message:** if you receive one, tap **Play voice message**. The number beside it is its length. An iPhone needs iOS 18.4 or later, and a Mac needs macOS 15.4 or later, [according to Apple's notes](https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes). We have not tried this on Apple devices.
-- **Wi-Fi:** this button appears in private chats only. It sends a network's name and password to that person. Fill them in and tap **Share**. Nobody else can read it, but the person can pass it on, and the only way to take it back is to change the password in your router. Android app 0.1.0 cannot show it, so give it to app users another way.
+- **Wi-Fi:** this button appears in private chats only. It sends a network's name and password to that person. Fill them in and tap **Share**. Nobody else can read it, but the person can pass it on, and the only way to take it back is to change the password in your router. People who use Android app 0.2.0 see it too.
 
 | Shown under your message | Meaning |
 |---|---|
@@ -374,20 +374,20 @@ Anyone can enter any name. To be sure, tap **Verify** on both devices while you 
 ### Limits of the browser page
 
 - No notifications. Open the page to see what is new.
-- No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth.
+- No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth. Calls and recording are in the Android app.
 - The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it, and then take your keys, read your private messages and write as you. **Use it only on a network you trust.**
 - The browser ties your account to the computer's address, such as 192.168.1.10. If another computer has the same address, even on another network, it could read what the browser stored for that address.
 - The page keeps the last 1500 messages.
 
-## 7. The Android app
+## 7. The phone app
 
-> **Tried on an emulator, with no confirmed test on a real phone.** This section describes version 0.1.0. Connecting to the server and exchanging messages worked on an Android 15 emulator. Bluetooth and relaying between phones have not been tried on real hardware, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **Tried on an emulator, with no confirmed test on a real phone.** This section describes Android app 0.2.0, with a short part about the iPhone at the end. On an Android 15 emulator these worked: connecting to the server, sending and receiving messages, pictures and voice messages, and updating from 0.1.0 with the data kept. Bluetooth, relaying, the camera and sound quality have not been tried on real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
-It needs Android 8 or later. It adds four things to the browser page: notifications, Bluetooth, the radar, and relaying neighbours' messages. It cannot send pictures or files. If someone sends you a file from the browser, you see "Sent something this version cannot open" while the sender sees "Received". Ask them for text, or open the file in a browser.
+It needs Android 8 or later. It adds to the browser page: notifications, Bluetooth, the radar, relaying neighbours' messages, calls, and recording voice messages.
 
 ### Installing from outside the app stores
 
-**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown in the Settings section. The file's original name starts with `lockdown-chat-0.1.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
+**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown in the Settings section. The file's original name starts with `lockdown-chat-0.2.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
 
 <img src="images/phone-apk.png" alt="The app download link on the joining page" width="260">
 
@@ -412,7 +412,8 @@ It needs Android 8 or later. It adds four things to the browser page: notificati
 | Nearby devices | To find phones over Bluetooth | No messages over Bluetooth |
 | Location | Android requires it to list Wi-Fi networks. The app does not store where you are | No networks on the radar |
 | Notifications | To alert you to messages | No alerts |
-| Camera | Asked for at the first scan | You type the server's address by hand |
+| Camera | Asked for the first time you scan a code, take a picture or make a video call | You type the server's address by hand, and your calls are voice only |
+| Microphone | Asked for at the first call or voice message | No calls and no voice messages |
 
 3. In the **Network** tab, tap **Join a neighborhood server** and scan the code.
 
@@ -456,9 +457,32 @@ Tap the status under any message you sent to see how far it got:
 
 <img src="images/app-room.png" alt="The neighbourhood room" width="230"> <img src="images/app-network.png" alt="The Network tab" width="230"> <img src="images/app-settings.png" alt="Settings" width="230">
 
+### Pictures, videos, files and voice
+
+<img src="images/app-media.png" alt="A picture, a file and a voice message in a chat" width="230"> <img src="images/app-recording.png" alt="Recording a voice message" width="230"> <img src="images/app-wifi-code.png" alt="Sharing Wi-Fi with a code" width="230">
+
+The **+** button beside the message box opens a menu: **Take a photo**, **Record a video**, **Photos and videos**, **File**, and **Share Wi-Fi**.
+
+- **Photos and videos:** the app makes them smaller before sending if they are large, and removes the place where they were taken.
+- **File:** sent as it is, with everything stored inside it. A picture chosen this way keeps the place where it was taken, if it has one.
+- **The limit** is 25 MB. If the connection breaks, sending or downloading goes on from where it stopped.
+- They travel through the server only, not over Bluetooth. If you are not connected, they stay on your phone until you are. The server keeps them for seven days.
+- A small picture in a private chat, up to 1 MB, downloads by itself. Everything else downloads when you tap it. Then use **Save to phone** or **Open with another app**.
+- Everyone on the network can open what you send in the neighborhood room.
+
+**Voice messages** work in private chats only and last up to 30 seconds. Hold the microphone, speak, and let go to send. Or tap it briefly to keep recording with your hands free, then tap the arrow to send or the ✕ to discard. The receiver can change the playback speed.
+
+### Sharing a Wi-Fi password
+
+1. In a private chat, tap **+** and then **Share Wi-Fi**.
+2. Enter the network's name and password, because Android does not let the app read the saved one. Or tap **Take it from a picture of a code** and choose a screenshot of the sharing screen in your phone's Wi-Fi settings.
+3. Tap **Show QR code** so that someone beside you can scan it with any phone's camera, even without this app. Or tap **Send to** and the person gets it encrypted, with a **Join** button.
+
+Whoever gets the password, or takes a picture of the code, can pass it on. The only way to take it back is to change it in the router. Joining from the code has not been tried on a real phone.
+
 ### The Network tab
 
-It shows the server you are connected to, how many others are on it, how many of the known neighborhood computers are running, the servers on your network, and the ones you added. You can type a server's address instead of scanning, but scanning is safer because typing trusts the first server that answers.
+It shows the server you are connected to, how many others are on it, how many of the known neighborhood computers are running, the servers on your network, and the ones you added. You can type a server's address instead of scanning, but scanning is safer because typing trusts the first server that answers. The app does not join a server older than 0.4.3 by a typed address.
 
 In the app you are the same person on every server of the neighbourhood, unlike in the browser. If your server stops, the app is built to connect by itself to another server of the same neighbourhood that it finds on the Wi-Fi network. This has not been tried between real houses.
 
@@ -476,11 +500,39 @@ In the app you are the same person on every server of the neighbourhood, unlike 
 
 If a friend is out of reach of both the Wi-Fi and your phone's Bluetooth, a third phone carries the message and hands it over when it comes near your friend or a server. A message passes through 7 phones at most and stays valid for 7 days. No arrival time is guaranteed, because it depends on people moving around. The more people run the app, the better the chance.
 
+### The early iPhone app
+
+This is a first version, 0.1.0. It needs iOS 26 and an iPhone 11 or later.
+
+- **It has:** joining a server, the neighborhood room, private chats, seeing how far your message got, the radar, and relaying.
+- **It does not have yet:** calls, files, pictures or voice messages.
+- **The radar** shows Bluetooth and the computers on your own network only, because an iPhone does not let apps list nearby Wi-Fi networks.
+- The system pauses the app after you leave it, so messages wait on the server until you open it.
+- **Installing** happens outside Apple's App Store and needs a signature from an Apple account. A signature from a free account ends after 7 days, and renewing it needs internet, so do not rely on it alone in a long outage.
+
+It worked in the iPhone simulator with the real server. There is no result from a real iPhone yet, and Bluetooth has not been tried. It is not on the Releases page.
+
 ## 8. Calls
 
-Calls do not work in this version, in the app or in the browser. The server is ready to carry them. The missing part is the phone app.
+<img src="images/app-call-in.png" alt="An incoming call" width="230"> <img src="images/app-call-voice.png" alt="A call that changed to voice" width="230"> <img src="images/app-call-chat.png" alt="The connection is too weak for voice" width="230">
 
-The plan has three levels that change by themselves with the quality of the path: voice and video, then voice and chat, then chat only. Use messages until that is released.
+Calls are between two people who both have Android app 0.2.0 and are both connected to a server in the neighbourhood. They do not work from the browser, over Bluetooth, in the neighborhood room, or in iPhone app 0.1.0.
+
+1. Open the private chat. Tap the phone button for voice or the camera button for video.
+2. The other phone rings for 45 seconds. They choose **Accept**, **Voice only** or **Decline**.
+3. If they do not answer, they see "Missed call" in the chat, with a **Call** button.
+
+The call changes by itself with the quality of the path between you:
+
+| Level | When |
+|---|---|
+| **Video** | The path is fast and steady |
+| **Voice + chat** | The path is good enough for voice. Video returns if it improves |
+| **Chat** | The path is too weak for voice. Keep typing on the same screen. Voice returns if it improves |
+
+You can choose a lower level yourself, for example to save battery. Under the levels you see the path of the call from house to house, with the time of each link in milliseconds (ms). A smaller number is better. At the bottom are mute, the speaker and, in a video call, switching the camera.
+
+> **Calls have not been tried between two real phones.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. Sound quality, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
 
 ## 9. Link the computers of a neighbourhood
 
@@ -605,7 +657,13 @@ Try these in order:
 | "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
 | "Your device clock is wrong" | Set the phone's date and time |
 | App: "Your phone’s clock and the server’s clock do not match" | Check the date and time on the phone and on the server computer |
-| App: "Sent something this version cannot open" | Most likely a file or a Wi-Fi password sent from a browser. The app cannot open either yet |
+| App: "Sent something this version cannot open" | Update your app. Version 0.1.0 shows this for a file, a voice message or a Wi-Fi network |
+| App: "This server is too old to join safely by address" | Scan the server's code instead of typing its address, or ask its owner to update it |
+| The call buttons do not appear | You are not connected to a server now. Calls do not work over Bluetooth or in the neighborhood room |
+| "Not on the neighborhood network now. Calls need it" | The person is not connected to any server in the neighbourhood. Write a message, and it waits for them |
+| "The connection is too weak for voice" | Keep typing. Voice comes back by itself if the path improves |
+| "Stopped at … It continues by itself from there" | Sending the file was interrupted. Keep the app open and move closer to the Wi-Fi |
+| "The microphone did not open" | Close the other app that is using it, and check the microphone permission |
 | "This browser cannot play it" or "This sound cannot be played" | Update the phone and the browser. If it is a file, save it and open it with another app |
 | "The chat was opened in another page" | The account is open in a second page. Close it and reload |
 | My chats are gone in the browser | Open exactly the address you used before. If the computer's address changed, giving the old one back returns your account and messages. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
