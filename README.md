@@ -43,7 +43,7 @@ Server 0.4.1 and Android app 0.1.0.
 - Every message is signed with Ed25519.
 - The neighbourhood room is signed but **not encrypted**. Everyone on the network can read it.
 - Servers and phones that pass a private message on cannot read it, but they can see who sent it, to whom, when, and roughly how large it is.
-- The browser page is served over plain `http`. Someone who controls the network could change it. The Android app is safer.
+- The browser page is served over plain `http`. Someone who controls the network could change it.
 - Names are not verified. Compare safety numbers face to face.
 
 ## Download

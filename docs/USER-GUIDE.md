@@ -349,7 +349,7 @@ Anyone can enter any name. To be sure, tap **Verify** on both devices while you 
 
 - No notifications. Open the page to see what is new.
 - No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth.
-- The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it. The app is safer.
+- The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it.
 - The page keeps the last 1500 messages.
 
 ## 7. The Android app
