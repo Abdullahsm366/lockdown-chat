@@ -1,0 +1,218 @@
+import AVFoundation
+import LockdownCore
+import SwiftUI
+
+struct HoodView: View {
+    @Environment(AppModel.self) private var m
+    @State private var address = ""
+
+    private func phaseText(_ s: NodeState) -> String {
+        switch s.phase {
+        case .none: tr("ph_none")
+        case .noWifi: tr("ph_nowifi")
+        case .searching: tr("ph_search")
+        case .connecting: tr("ph_conn")
+        case .online: tr("ph_online", s.serverName)
+        case .stopped: tr("ph_stopped")
+        }
+    }
+
+    var body: some View {
+        let s = m.state
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                TabTitle(text: tr("tab_room")).padding(.horizontal, -20)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(phaseText(s)).font(.title22).accessibilityIdentifier("phase")
+                    Text(s.phase == .online ? tr("online_count", String(s.online.count)) : tr("offline_hint")).font(.text).foregroundStyle(Tint.radarMuted)
+                }.foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Tint.sky, in: .rect(cornerRadius: 20))
+                if s.phase == .online && s.areaKnown > 0 {
+                    Text(tr("area_count", String(s.area.count + 1), String(max(s.areaKnown, s.area.count + 1)))).font(.heading)
+                    Text(verbatim: ([s.serverName] + s.area.map { $0.name.isEmpty ? String($0.id.prefix(8)) : $0.name }).map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")).font(.second).foregroundStyle(Color(.inkSoft))
+                }
+                if let p = s.problem { Notice(title: tr(p), text: "").clipShape(.rect(cornerRadius: 12)) }
+                if s.localDenied { Notice(title: tr("need_lan"), text: tr("need_lan_b"), button: tr("open_settings"), action: openSettings).clipShape(.rect(cornerRadius: 12)) }
+                Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton())
+                Button(tr("room_title")) { m.path.append(.chat(Engine.roomChat)) }.buttonStyle(QuietButton())
+
+                let near = s.found.filter { $0.id != s.serverId || s.phase != .online }
+                if !near.isEmpty { Text(tr("on_network")).font(.heading).padding(.top, 12) }
+                ForEach(near, id: \.id) { f in
+                    row(f, tr("d_srv"), "connect") { var x = s.servers.first { $0.id == f.id } ?? f; x.host = f.host; x.port = f.port; m.node.connect(x) }
+                }
+                if !s.servers.isEmpty { Text(tr("saved_servers")).font(.heading).padding(.top, 12) }
+                ForEach(s.servers, id: \.id) { v in row(v, "\u{2066}\(v.host)\u{2069}", "delete") { if let id = v.id { m.node.forget(id) } } }
+
+                Text(tr("or_address")).font(.heading).padding(.top, 12)
+                TextField("192.168.1.10", text: $address).modifier(Field()).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("address")
+                Text(tr("address_hint")).font(.small).foregroundStyle(Color(.inkSoft))
+                if !address.isEmpty {
+                    let typed = ServerInfo.fromAddress(address)
+                    Button(tr("connect")) { if let typed { m.node.connect(typed); address = "" } }.buttonStyle(PrimaryButton()).disabled(typed == nil).accessibilityIdentifier("connect")
+                }
+            }.padding(.horizontal, 20).padding(.bottom, 24)
+        }.background(Color(.bg)).scrollDismissesKeyboard(.interactively)
+    }
+
+    private func row(_ v: ServerInfo, _ sub: String, _ button: String, _ go: @escaping () -> Void) -> some View {
+        Line(title: v.name.isEmpty ? tr("server_word") : v.name, sub: sub) { KindBadge(kind: .server, name: nil) } trail: { Button(tr(button), action: go).font(.strong).frame(minHeight: 44) }.padding(.horizontal, -20)
+    }
+}
+
+/// Scans the code on the home computer.
+struct JoinView: View {
+    @Environment(AppModel.self) private var m
+    @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    @State private var refused = false
+    @State private var wrong = false
+    @State private var wifi: ServerInfo?
+    @State private var copied = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let w = wifi { network(w) } else if allowed && !refused {
+                    Text(tr("scan_where")).font(.text)
+                    Scanner { text in
+                        guard let s = ServerInfo.fromQR(text) else { wrong = true; return false }
+                        if s.ssid != nil { wifi = s } else { join(s) }
+                        return true
+                    } failed: { refused = true }
+                    .aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 20))
+                    if wrong { Text(tr("scan_wrong")).font(.strong).foregroundStyle(Color(.danger)) }
+                } else {
+                    Text(tr("scan_nocam")).font(.text)
+                    if refused { Button(tr("open_settings"), action: openSettings).buttonStyle(QuietButton()) }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+        }
+        .background(Color(.bg)).foregroundStyle(Color(.ink)).navigationTitle(tr("scan_server")).navigationBarTitleDisplayMode(.inline)
+        .task { if !allowed { allowed = await AVCaptureDevice.requestAccess(for: .video); refused = !allowed } }
+    }
+
+    private func join(_ s: ServerInfo) { m.node.connect(s); m.path = []; m.tab = .hood }
+
+    /// The app cannot join a Wi-Fi by itself, so it shows what the person needs.
+    @ViewBuilder private func network(_ w: ServerInfo) -> some View {
+        Text(tr("wifi_first", w.ssid ?? "")).font(.title22)
+        Text(tr("wifi_first_b")).font(.text).foregroundStyle(Color(.inkSoft))
+        if let p = w.pass {
+            Text(verbatim: p).font(.system(.title3, design: .monospaced)).textSelection(.enabled).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12)).environment(\.layoutDirection, .leftToRight)
+            Button(tr(copied ? "copied" : "copy_pass")) {
+                // Gone from the clipboard after two minutes, and not shared with other devices
+                UIPasteboard.general.setItems([["public.utf8-plain-text": p]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                copied = true
+            }.buttonStyle(QuietButton())
+        }
+        Button(tr("wifi_ready")) { join(w) }.buttonStyle(PrimaryButton())
+    }
+}
+
+private struct Scanner: UIViewRepresentable {
+    /// True ends the scan.
+    let found: (String) -> Bool
+    let failed: () -> Void
+
+    final class Preview: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    }
+    final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
+        let session = AVCaptureSession(), queue = DispatchQueue(label: "camera")
+        var found: (String) -> Bool = { _ in false }
+        private var last = "", done = false
+        func metadataOutput(_ o: AVCaptureMetadataOutput, didOutput all: [AVMetadataObject], from c: AVCaptureConnection) {
+            guard !done, let t = (all.first as? AVMetadataMachineReadableCodeObject)?.stringValue, t != last else { return }
+            last = t
+            if found(t) { done = true; UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> Preview {
+        let v = Preview(), c = context.coordinator, out = AVCaptureMetadataOutput()
+        v.backgroundColor = .black
+        guard let cam = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: cam), c.session.canAddInput(input) else {
+            DispatchQueue.main.async(execute: failed); return v
+        }
+        c.session.addInput(input); c.session.addOutput(out)
+        out.setMetadataObjectsDelegate(c, queue: .main)
+        out.metadataObjectTypes = [.qr]
+        v.preview.session = c.session; v.preview.videoGravity = .resizeAspectFill
+        c.queue.async { c.session.startRunning() }
+        return v
+    }
+    func updateUIView(_ v: Preview, context: Context) { context.coordinator.found = found }
+    static func dismantleUIView(_ v: Preview, coordinator c: Coordinator) { c.queue.async { c.session.stopRunning() } }
+}
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var m
+    @State private var name = ""
+    var body: some View {
+        let s = m.state, clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                TabTitle(text: tr("tab_settings")).padding(.horizontal, -20)
+                Text(tr("name")).font(.strong)
+                TextField("", text: $name).modifier(Field()).accessibilityLabel(tr("name"))
+                if clean != s.myName { Button(tr("save_name")) { m.node.setName(clean) }.buttonStyle(PrimaryButton()).disabled(!Card.validName(clean)) }
+                Switcher(title: tr("visible"), sub: tr(s.visible ? "visible_on" : "visible_off"), on: Binding(get: { s.visible }, set: { m.node.setVisible($0) }))
+                Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))
+                if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }
+                Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton())
+                Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton())
+                Button(tr("terms")) { m.path.append(.legal("terms")) }.buttonStyle(QuietButton())
+                Button(tr("licenses")) { m.path.append(.licenses) }.buttonStyle(QuietButton())
+                ByLine().foregroundStyle(Color(.inkSoft))
+            }.padding(.horizontal, 20).padding(.bottom, 24)
+        }.background(Color(.bg)).scrollDismissesKeyboard(.interactively).onAppear { name = s.myName ?? "" }
+    }
+}
+
+/// What this app uses on an iPhone today, and what the system or this version leaves out.
+struct TechView: View {
+    var body: some View {
+        SubPage(title: tr("your_tech")) {
+            group("tg_used", ["wifi", "t_ble", "t_cam"])
+            group("tg_later", ["t_calls", "t_media"])
+            group("tg_none", ["t_scan", "t_direct"])
+        }
+    }
+    @ViewBuilder private func group(_ t: String, _ items: [String]) -> some View {
+        Text(tr(t)).font(.heading).padding(.top, 10)
+        ForEach(items, id: \.self) { k in
+            VStack(alignment: .leading, spacing: 2) { Text(tr(k)).font(.strong); Text(tr(k + "_note")).font(.second).foregroundStyle(Color(.inkSoft)) }
+            Divider()
+        }
+    }
+}
+
+struct LicensesView: View {
+    private static let text = ["OFL-Alexandria", "OFL-Vazirmatn", "GPL-3.0"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } }
+    var body: some View {
+        SubPage(title: tr("licenses")) { ForEach(Self.text, id: \.self) { Text(verbatim: $0).font(.system(.footnote)); Divider() } }.environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+struct LegalView: View {
+    let which: String
+    private struct Block: Decodable { let type: String, text: String }
+    private struct Section: Decodable { let heading: String, blocks: [Block] }
+    private struct Doc: Decodable { let intro: [Block], sections: [Section] }
+    private var doc: Doc? { Bundle.main.url(forResource: "legal", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: Doc].self, from: $0) }?[which] }
+    var body: some View {
+        SubPage(title: tr(which)) {
+            if let doc {
+                blocks(doc.intro)
+                ForEach(doc.sections, id: \.heading) { s in Text(s.heading).font(.heading).padding(.top, 10); blocks(s.blocks) }
+            }
+        }
+    }
+    private func blocks(_ b: [Block]) -> some View {
+        ForEach(Array(b.enumerated()), id: \.offset) { _, x in
+            HStack(alignment: .top, spacing: 10) { if x.type == "li" { Text(verbatim: "•") }; Text(x.text) }.font(.second)
+        }
+    }
+}

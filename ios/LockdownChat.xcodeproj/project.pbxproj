@@ -1,0 +1,190 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		10C4D0000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; TargetAttributes = { 10C4D0000000000000000015 = { TestTargetID = 10C4D0000000000000000014; }; }; };
+			buildConfigurationList = 10C4D000000000000000001E;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = 10C4D0000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (10C4D0000000000000000032);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 10C4D0000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (10C4D0000000000000000014, 10C4D0000000000000000015);
+		};
+		10C4D0000000000000000002 = { isa = PBXGroup; children = (10C4D0000000000000000004, 10C4D0000000000000000005, 10C4D0000000000000000006, 10C4D0000000000000000003); sourceTree = "<group>"; };
+		10C4D0000000000000000003 /* Products */ = { isa = PBXGroup; children = (10C4D000000000000000000A, 10C4D000000000000000000B); name = Products; sourceTree = "<group>"; };
+		10C4D0000000000000000004 /* App */ = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		10C4D0000000000000000005 /* UITests */ = { isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		10C4D0000000000000000006 /* Info.plist */ = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		10C4D000000000000000000A /* LockdownChat.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LockdownChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C4D000000000000000000B /* LockdownChatUITests.xctest */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LockdownChatUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C4D0000000000000000014 /* LockdownChat */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C4D000000000000000001F;
+			buildPhases = (10C4D0000000000000000028, 10C4D0000000000000000029, 10C4D000000000000000002A);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (10C4D0000000000000000004);
+			name = LockdownChat;
+			packageProductDependencies = (10C4D000000000000000003C);
+			productName = LockdownChat;
+			productReference = 10C4D000000000000000000A;
+			productType = "com.apple.product-type.application";
+		};
+		10C4D0000000000000000028 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D0000000000000000029 /* Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (10C4D0000000000000000050); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D000000000000000002A /* Resources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D0000000000000000050 = { isa = PBXBuildFile; productRef = 10C4D000000000000000003C; };
+		10C4D000000000000000003C /* LockdownCore */ = { isa = XCSwiftPackageProductDependency; productName = LockdownCore; };
+		10C4D0000000000000000015 /* LockdownChatUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C4D0000000000000000020;
+			buildPhases = (10C4D000000000000000002C, 10C4D000000000000000002D, 10C4D000000000000000002E);
+			buildRules = ();
+			dependencies = (10C4D000000000000000005A);
+			fileSystemSynchronizedGroups = (10C4D0000000000000000005);
+			name = LockdownChatUITests;
+			packageProductDependencies = (10C4D0000000000000000040);
+			productName = LockdownChatUITests;
+			productReference = 10C4D000000000000000000B;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		10C4D000000000000000002C /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D000000000000000002D /* Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (10C4D0000000000000000054); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D000000000000000002E /* Resources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		10C4D0000000000000000054 = { isa = PBXBuildFile; productRef = 10C4D0000000000000000040; };
+		10C4D0000000000000000040 /* LockdownCore */ = { isa = XCSwiftPackageProductDependency; productName = LockdownCore; };
+		10C4D0000000000000000032 /* Core */ = { isa = XCLocalSwiftPackageReference; relativePath = Core; };
+		10C4D000000000000000005B = { isa = PBXContainerItemProxy; containerPortal = 10C4D0000000000000000001; proxyType = 1; remoteGlobalIDString = 10C4D0000000000000000014; remoteInfo = LockdownChat; };
+		10C4D000000000000000005A = { isa = PBXTargetDependency; target = 10C4D0000000000000000014; targetProxy = 10C4D000000000000000005B; };
+		10C4D000000000000000001E = {
+			isa = XCConfigurationList;
+			buildConfigurations = (10C4D0000000000000000064, 10C4D0000000000000000065);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C4D000000000000000001F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (10C4D0000000000000000066, 10C4D0000000000000000067);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C4D0000000000000000020 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (10C4D0000000000000000068, 10C4D0000000000000000069);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C4D0000000000000000064 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MARKETING_VERSION = 0.1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		10C4D0000000000000000065 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MARKETING_VERSION = 0.1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		10C4D0000000000000000066 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = chat.lockdown.app;
+				PRODUCT_NAME = LockdownChat;
+				INFOPLIST_FILE = Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Lockdown Chat";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Abdullah sm";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Accent;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Debug;
+		};
+		10C4D0000000000000000067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = chat.lockdown.app;
+				PRODUCT_NAME = LockdownChat;
+				INFOPLIST_FILE = Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Lockdown Chat";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Abdullah sm";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Accent;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Release;
+		};
+		10C4D0000000000000000068 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = chat.lockdown.app.uitests;
+				PRODUCT_NAME = LockdownChatUITests;
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = LockdownChat;
+			};
+			name = Debug;
+		};
+		10C4D0000000000000000069 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = chat.lockdown.app.uitests;
+				PRODUCT_NAME = LockdownChatUITests;
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = LockdownChat;
+			};
+			name = Release;
+		};
+	};
+	rootObject = 10C4D0000000000000000001;
+}

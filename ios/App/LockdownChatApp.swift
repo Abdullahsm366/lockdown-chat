@@ -1,0 +1,35 @@
+import SwiftUI
+
+@main
+struct LockdownChatApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .onAppear { delegate.model = model }
+                .onChange(of: phase, initial: true) { _, p in if p != .inactive { model.active(p == .active) } }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var model: AppModel?
+
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        let chat = r.notification.request.content.threadIdentifier
+        await MainActor.run { model?.openChat(chat) }
+    }
+}
+
+func tr(_ key: String, _ a: CVarArg...) -> String {
+    let s = NSLocalizedString(key, comment: "")
+    return a.isEmpty ? s : String(format: s, locale: .current, arguments: a)
+}

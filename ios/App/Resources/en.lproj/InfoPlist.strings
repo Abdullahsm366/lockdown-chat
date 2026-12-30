@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "To find the home computer on your Wi-Fi and exchange messages through it.";
+"NSBluetoothAlwaysUsageDescription" = "To find people around you who use the app and exchange messages with them.";
+"NSCameraUsageDescription" = "To scan the code on the home computer.";

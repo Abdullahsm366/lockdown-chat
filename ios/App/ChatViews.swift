@@ -1,0 +1,226 @@
+import LockdownCore
+import SwiftUI
+
+extension NodeState {
+    /// How this person can be reached now, promising nothing we do not know.
+    func reach(_ id: String) -> String {
+        let near = nearby.contains(id), on = online.contains(id)
+        return tr(near && on ? "reach_both" : near ? "reach_ble" : on ? "reach_server" : phase == .online ? "reach_wait_server" : "reach_wait_phone")
+    }
+    func noRoute(_ chat: String) -> Bool { phase != .online && (chat == Engine.roomChat ? nearby.isEmpty : !nearby.contains(chat)) }
+}
+
+struct ChatsView: View {
+    @Environment(AppModel.self) private var m
+    @State private var query = ""
+
+    var body: some View {
+        let s = m.state, talked = Set(s.chats.map(\.id))
+        let match = { (n: String) in query.isEmpty || n.localizedCaseInsensitiveContains(query) }
+        let people = s.names.filter { $0.key != s.myId && !talked.contains($0.key) && !s.blocked.contains($0.key) }
+        let rest = people.filter { match($0.value) }.sorted {
+            let a = s.online.contains($0.key) || s.nearby.contains($0.key), b = s.online.contains($1.key) || s.nearby.contains($1.key)
+            return a != b ? a : $0.value.localizedStandardCompare($1.value) == .orderedAscending
+        }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                TabTitle(text: tr("tab_chats"))
+                Button { m.path.append(.chat(Engine.roomChat)) } label: { room(s) }.buttonStyle(.plain).accessibilityIdentifier("room")
+                if people.count + s.chats.count > 6 {
+                    TextField(tr("search_people"), text: $query).modifier(Field()).autocorrectionDisabled().padding(.horizontal, 20).padding(.bottom, 8)
+                }
+                ForEach(s.chats.filter { match($0.name ?? "") }) { c in
+                    Button { m.path.append(.chat(c.id)) } label: {
+                        Line(title: c.name ?? tr("unknown_person"), sub: c.last.mine ? tr("you_prefix", shownText(c.last)) : shownText(c.last)) { Initial(name: c.name, size: 48) } trail: {
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text(clock(c.last.time)).font(.small).foregroundStyle(Color(.inkSoft))
+                                if c.unread > 0 { Count(n: c.unread) }
+                            }
+                        }
+                    }.buttonStyle(.plain)
+                }
+                if !rest.isEmpty { Text(tr("neighbours")).font(.heading).padding(.horizontal, 20).padding(.top, 16) }
+                ForEach(rest, id: \.key) { id, name in
+                    Button { m.path.append(.chat(id)) } label: { Line(title: name, sub: s.reach(id)) { Initial(name: name, size: 48) } trail: {} }.buttonStyle(.plain)
+                }
+                if s.chats.isEmpty && people.isEmpty { Text(tr("nobody")).font(.text).foregroundStyle(Color(.inkSoft)).padding(20) }
+            }.padding(.bottom, 20)
+        }.background(Color(.bg))
+    }
+
+    private func room(_ s: NodeState) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack { Text(tr("room_title")).font(.title22); Spacer(); if s.roomUnread > 0 { Count(n: s.roomUnread) } }
+            if let l = s.roomLast { Text(verbatim: l.mine ? tr("you_prefix", shownText(l)) : "\(s.names[l.sender] ?? tr("no_card")): \(shownText(l))").font(.text).lineLimit(1) }
+            Text(tr("room_public")).font(.small).foregroundStyle(Tint.radarMuted)
+        }
+        .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Tint.sky, in: .rect(cornerRadius: 20)).padding(.horizontal, 16).padding(.vertical, 10)
+    }
+}
+
+private struct Count: View {
+    let n: Int
+    var body: some View { Text(verbatim: n > 99 ? "99+" : "\(n)").font(.small).foregroundStyle(Color(.onLamp)).padding(.horizontal, 8).frame(minWidth: 26, minHeight: 26).background(Color(.lamp), in: .capsule) }
+}
+
+/// A private conversation, or the neighbourhood room.
+struct ConversationView: View {
+    @Environment(AppModel.self) private var m
+    let chat: String
+    @State private var list: [Message] = []
+    @State private var draft = ""
+    private var isRoom: Bool { chat == Engine.roomChat }
+
+    var body: some View {
+        let s = m.state, name = s.names[chat], blocked = s.blocked.contains(chat)
+        VStack(spacing: 0) {
+            if isRoom { Text(tr("room_warn")).font(.second).foregroundStyle(Tint.warnText).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10).background(Tint.warnBg) }
+            else if s.noRoute(chat) { Notice(title: tr("no_route"), text: tr("no_route_b")) }
+            ScrollView {
+                LazyVStack(spacing: isRoom ? 18 : 10) {
+                    if isRoom { if list.isEmpty { Text(tr("room_empty")).font(.text).foregroundStyle(Color(.inkSoft)).frame(maxWidth: .infinity, alignment: .leading) } }
+                    else { Label(tr("encrypted"), systemImage: "lock").font(.small).foregroundStyle(Color(.inkSoft)) }
+                    ForEach(list) { x in if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender]) } else { Bubble(x: x) { m.path.append(.message(x.key)) } } }
+                }.padding(16)
+            }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+            composer(enabled: isRoom || (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom && s.noRoute(chat) ? tr("no_route_b") : nil)
+        }
+        .background(Color(.bg)).foregroundStyle(Color(.ink))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(isRoom ? tr("room_title") : name ?? tr("unknown_person")).font(.heading).lineLimit(1)
+                    if !isRoom { Text(s.reach(chat)).font(.small).foregroundStyle(Color(.inkSoft)).lineLimit(1) }
+                }
+            }
+            if !isRoom { ToolbarItem(placement: .topBarTrailing) { Button { m.path.append(.safety(chat)) } label: { Image(systemName: "lock.shield") }.accessibilityLabel(tr("safety")) } }
+        }
+        .task(id: s.revision) {
+            let chat = chat
+            list = await m.node.read({ $0.messages(chat) }, fallback: list)
+            m.node.opened(chat)
+        }
+        .onDisappear { m.node.opened(nil) }
+    }
+
+    private func composer(enabled: Bool, hint: String, note: String?) -> some View {
+        let on = enabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            if let note { Text(note).font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 16) }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(hint, text: $draft, axis: .vertical).lineLimit(1...5).padding(.vertical, 8).modifier(Field()).disabled(!enabled).accessibilityIdentifier("composer")
+                Button { m.node.send(chat, draft); draft = "" } label: {
+                    Image(systemName: "paperplane.fill").foregroundStyle(on ? Color(.onLamp) : Color(.outline)).frame(width: 52, height: 52).background(on ? Color(.lamp) : Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                }.disabled(!on).accessibilityLabel(tr("send")).accessibilityIdentifier("send")
+            }.padding(.horizontal, 12).padding(.bottom, 10)
+        }.background(Color(.bg))
+    }
+}
+
+private struct RoomRow: View {
+    let x: Message, name: String?
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Initial(name: name, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) { Text(name ?? tr("no_card")).font(.strong); Text(clock(x.time)).font(.small).foregroundStyle(Color(.inkSoft)) }
+                Text(shownText(x)).font(.text).textSelection(.enabled)
+                if x.mine && x.status == .saved { Text(tr("st_saved")).font(.small).foregroundStyle(Color(.inkSoft)) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+private struct Bubble: View {
+    let x: Message
+    let details: () -> Void
+    var body: some View {
+        let saved = x.mine && x.status == .saved
+        let shape = UnevenRoundedRectangle(topLeadingRadius: x.mine ? 20 : 4, bottomLeadingRadius: 20, bottomTrailingRadius: 20, topTrailingRadius: x.mine ? 4 : 20)
+        VStack(alignment: x.mine ? .trailing : .leading, spacing: 0) {
+            Text(shownText(x)).font(.text).textSelection(.enabled).padding(.horizontal, 15).padding(.vertical, 10)
+                .background(saved ? Color(.bg) : x.mine ? Color(.bubbleMine) : Color(.surfaceRaised), in: shape)
+                .overlay { if saved { shape.stroke(Color(.outline), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) } }
+                .frame(maxWidth: 286, alignment: x.mine ? .trailing : .leading)
+            if x.mine {
+                Button(action: details) {
+                    HStack(spacing: 5) { Image(systemName: statusIcon(x)); Text(verbatim: "\(statusText(x)) · \(clock(x.time))") }
+                        .font(.small).foregroundStyle(statusColor(x)).multilineTextAlignment(.trailing).padding(6).frame(minHeight: 32).contentShape(.rect)
+                }.buttonStyle(.plain)
+            } else {
+                Text(verbatim: x.via == ServerClient.via ? clock(x.time) : "\(clock(x.time)) · \(tr("via_ble"))").font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 6).padding(.vertical, 4)
+            }
+        }.frame(maxWidth: .infinity, alignment: x.mine ? .trailing : .leading)
+    }
+}
+
+private func statusText(_ x: Message) -> String {
+    let server = x.via == ServerClient.via
+    return switch x.status {
+    case .saved: tr("st_saved")
+    case .expired: tr("st_expired")
+    case .onWay: tr(server ? "st_server" : "st_way")
+    default: tr(server ? "st_delivered" : "st_delivered_ble")
+    }
+}
+private func statusIcon(_ x: Message) -> String {
+    switch x.status { case .saved: "clock"; case .expired: "exclamationmark.triangle"; case .onWay: x.via == ServerClient.via ? "house" : "iphone"; default: "checkmark" }
+}
+private func statusColor(_ x: Message) -> Color {
+    switch x.status { case .saved: Color(.warning); case .expired: Color(.danger); case .onWay: Color(.accent); default: Color(.inkSoft) }
+}
+
+/// Where is your message?
+struct MessageView: View {
+    @Environment(AppModel.self) private var m
+    let key: String
+    @State private var x: Message?
+    var body: some View {
+        SubPage(title: tr("where_title")) {
+            if let x {
+                Text(shownText(x)).font(.text).lineLimit(4).padding(15).frame(maxWidth: .infinity, alignment: .leading).background(Color(.bubbleMine), in: .rect(cornerRadius: 20)).padding(.bottom, 8)
+                step(true, tr("w_phone"), clock(x.time))
+                if x.status == .onWay || (x.status == .delivered && x.via == ServerClient.via) { step(true, tr(x.via == ServerClient.via ? "w_server" : "w_near"), "") }
+                step(x.status == .delivered, x.status == .delivered ? statusText(x) : tr("w_not_yet"), "")
+                if x.status == .expired {
+                    Text(tr("w_expired")).font(.text)
+                    Button(tr("resend")) { m.node.resend(key); m.path.removeLast() }.buttonStyle(PrimaryButton())
+                } else if x.status != .delivered {
+                    Text(tr("w_keep", String(m.state.keepDays))).font(.second).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                }
+                Text(tr("w_read")).font(.small).foregroundStyle(Color(.inkSoft))
+            }
+        }.task(id: m.state.revision) { let key = key; x = await m.node.read({ $0.message(key) }, fallback: nil) }
+    }
+    private func step(_ done: Bool, _ title: String, _ sub: String) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: "checkmark").opacity(done ? 1 : 0).foregroundStyle(Color(.onLamp)).frame(width: 34, height: 34)
+                .background(done ? Color(.lamp) : Color(.bg), in: .circle).overlay(Circle().stroke(done ? Color(.lamp) : Color(.outline), lineWidth: 2)).accessibilityHidden(true)
+            VStack(alignment: .leading) { Text(title).font(.strong); if !sub.isEmpty { Text(sub).font(.second).foregroundStyle(Color(.inkSoft)) } }
+        }.padding(.vertical, 6)
+    }
+}
+
+struct SafetyView: View {
+    @Environment(AppModel.self) private var m
+    let id: String
+    @State private var sure = false
+    var body: some View {
+        let blocked = m.state.blocked.contains(id)
+        SubPage(title: tr("safety")) {
+            Text(m.state.names[id] ?? tr("unknown_person")).font(.heading)
+            Text(tr("safety_body")).font(.text).foregroundStyle(Color(.inkSoft))
+            if let a = Bytes.unhex(m.state.myId), let b = Bytes.unhex(id) {
+                let g = Crypto.safetyNumber(a, b).split(separator: " ").map(String.init)
+                Grid(horizontalSpacing: 18, verticalSpacing: 10) {
+                    GridRow { ForEach(0..<3) { Text(verbatim: g[$0]) } }
+                    GridRow { ForEach(3..<6) { Text(verbatim: g[$0]) } }
+                }.font(.title22).minimumScaleFactor(0.6).frame(maxWidth: .infinity).padding(20).background(Color(.surfaceRaised), in: .rect(cornerRadius: 20)).environment(\.layoutDirection, .leftToRight)
+            }
+            Button(tr(blocked ? "unblock" : "block")) { m.node.setBlocked(id, !blocked) }.buttonStyle(QuietButton()).padding(.top, 16)
+            Button(tr(sure ? "delete_sure" : "delete_chat")) { if sure { m.node.deleteChat(id); m.path = [] } else { sure = true } }.buttonStyle(QuietButton(color: Color(.danger)))
+        }
+    }
+}

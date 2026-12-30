@@ -1,0 +1,668 @@
+{
+ "privacy": {
+  "title": "Privacy Policy",
+  "intro": [
+   {
+    "type": "p",
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.4.0) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+   }
+  ],
+  "sections": [
+   {
+    "heading": "In short",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking."
+     },
+     {
+      "type": "li",
+      "text": "Private messages are encrypted between you and the recipient. The neighborhood room is not secret: everyone on the network can read it."
+     },
+     {
+      "type": "li",
+      "text": "Messages are kept on neighborhood servers for 7 days by default, and these servers copy them to each other."
+     },
+     {
+      "type": "li",
+      "text": "Your name is visible to people around you and to neighborhood members, and your phone passes on other people's messages unless you turn that off."
+     },
+     {
+      "type": "li",
+      "text": "No independent expert has reviewed the encryption yet. Do not rely on it alone if exposure of your messages would put you or others in danger."
+     }
+    ]
+   },
+   {
+    "heading": "What reaches the publisher",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote."
+     },
+     {
+      "type": "p",
+      "text": "The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there."
+     },
+     {
+      "type": "p",
+      "text": "Sites you download the app from, such as GitHub, have their own policies."
+     }
+    ]
+   },
+   {
+    "heading": "What is kept on your phone",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Your identity: keys that the app creates on your phone, and the name you type. It does not have to be your real name."
+     },
+     {
+      "type": "li",
+      "text": "Your messages, the names and public keys of people the app has learned about, and the people you blocked."
+     },
+     {
+      "type": "li",
+      "text": "The servers you added: their name, address, join code and Wi-Fi network name."
+     },
+     {
+      "type": "li",
+      "text": "The certificate fingerprints of other servers in the same neighborhood, to check them when you move around, and your answer about each computer that asked to connect over Bluetooth."
+     },
+     {
+      "type": "li",
+      "text": "Voice messages, and the photos, videos and files that you send or download, in the app's private storage."
+     },
+     {
+      "type": "li",
+      "text": "The last Wi-Fi network you chose to share from the app, with its password."
+     },
+     {
+      "type": "li",
+      "text": "Encrypted or public messages that your phone carries for others for a limited time."
+     },
+     {
+      "type": "p",
+      "text": "Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically."
+     }
+    ]
+   },
+   {
+    "heading": "Your name and the radar",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Your phone broadcasts a Bluetooth signal that holds a random code, not your name. When a phone with the app connects to it, the two exchange names and public keys automatically. This exchange itself is not encrypted."
+     },
+     {
+      "type": "li",
+      "text": "People around you see your name on their radar with your signal strength, from which they may estimate how close you are."
+     },
+     {
+      "type": "li",
+      "text": "Turning off \"Show my name to people nearby\" stops Bluetooth completely. It does not hide your name from the server you connect to."
+     },
+     {
+      "type": "li",
+      "text": "When you connect to a server, your name reaches every member of the neighborhood network, and they can tell that you are connected."
+     },
+     {
+      "type": "li",
+      "text": "Your card (your name and public key) can travel with your messages to the phones that carry them, and stays stored there."
+     },
+     {
+      "type": "li",
+      "text": "The radar shows the names of surrounding Wi-Fi networks and Bluetooth devices as those devices broadcast them. They are displayed, not stored."
+     }
+    ]
+   },
+   {
+    "heading": "The neighborhood room is not secret",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Room messages are signed by their sender but not encrypted. They can be read by every member, by everyone who runs a server on the network, by the phones that pass them on, and by people who join later while the messages are still kept. The same applies to files sent there. Do not post anything you would not want everyone to know."
+     }
+    ]
+   },
+   {
+    "heading": "Private messages",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The content of a private message is encrypted on your device and opened on the recipient's device. Servers and phones in between cannot read it."
+     },
+     {
+      "type": "p",
+      "text": "However, whoever carries the message can see the identity of the sender and the recipient, the time it was sent and its approximate size, and an identity can be linked to a name. So \"who messaged whom, and when\" is not hidden from server owners or from those who pass the message on."
+     },
+     {
+      "type": "p",
+      "text": "A name does not prove who someone is. Compare the \"safety number\" face to face to be sure. Anyone who gets into your unlocked phone, or the recipient's, can read the messages stored on it."
+     }
+    ]
+   },
+   {
+    "heading": "Calls and voice messages",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Voice and video calls are encrypted between the two phones and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes."
+     },
+     {
+      "type": "li",
+      "text": "The app does not record calls and the server does not store them. The other person may record with other means."
+     },
+     {
+      "type": "li",
+      "text": "If a call is not answered, a missed-call notice may stay in the chat. It is kept and copied like any private message."
+     },
+     {
+      "type": "li",
+      "text": "A voice message is recorded only while you record it in the app, and is kept in the chat. In a private chat it is encrypted. In the neighborhood room everyone can hear it."
+     }
+    ]
+   },
+   {
+    "heading": "Photos, videos and files",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "When you choose \"photo\" or \"video\", the app makes it smaller and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent."
+     },
+     {
+      "type": "li",
+      "text": "When you choose \"file\", it is sent exactly as it is, with its name and any hidden data in it."
+     },
+     {
+      "type": "li",
+      "text": "Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file."
+     },
+     {
+      "type": "li",
+      "text": "In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
+     },
+     {
+      "type": "li",
+      "text": "Received files stay in the app's private storage. They go to your phone's gallery or folders only if you press Save, and to another app only if you open them with it."
+     }
+    ]
+   },
+   {
+    "heading": "Sharing a Wi-Fi password",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "You can send a Wi-Fi name and password in a private chat, from the app or from the chat page in a browser. The app can also show them as a QR code, or read them from a picture of a code that you choose. Nothing is sent until you press the button for it, and neither offers it in the neighborhood room."
+     },
+     {
+      "type": "li",
+      "text": "In a private chat they are encrypted like any private message, and servers keep them in that encrypted form for the same period."
+     },
+     {
+      "type": "li",
+      "text": "They stay readable in the chat history on both sides. The recipient can pass them on, and you cannot take them back. To stop the password from working, change it in your router."
+     },
+     {
+      "type": "li",
+      "text": "Anyone who scans or photographs the QR code gets the password."
+     },
+     {
+      "type": "li",
+      "text": "When you send them or show the code, the app remembers that network to save you typing. It stays on your phone, even after you delete the chat, until you press \"Forget this network\", share another network or clear the app's data."
+     },
+     {
+      "type": "li",
+      "text": "If you join a network that someone shared with you, the app hands its name and password to Android, which may save them."
+     }
+    ]
+   },
+   {
+    "heading": "What a neighborhood server keeps, and for how long",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages."
+     },
+     {
+      "type": "li",
+      "text": "Photos, videos and files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there."
+     },
+     {
+      "type": "li",
+      "text": "Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on."
+     },
+     {
+      "type": "li",
+      "text": "Name, public key and last-seen time: about 30 days after the person was last seen on the network."
+     },
+     {
+      "type": "li",
+      "text": "Whether this server let the person in: with their name, for the same 30 days."
+     },
+     {
+      "type": "li",
+      "text": "Blocked people: until the server owner removes the block."
+     },
+     {
+      "type": "p",
+      "text": "The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten."
+     },
+     {
+      "type": "p",
+      "text": "The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address temporarily, to connect and to prevent flooding, and does not store it in its database."
+     }
+    ]
+   },
+   {
+    "heading": "Copies between neighborhood servers",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, text or voice, private or public, may therefore be on every computer in the neighborhood network, along with members' cards. Files and videos are copied only to servers they are requested from or pass through."
+     },
+     {
+      "type": "p",
+      "text": "Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another."
+     }
+    ]
+   },
+   {
+    "heading": "Nearby computers over Bluetooth",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server owner can turn on Bluetooth on their computer. It is off until they do. While it is on:"
+     },
+     {
+      "type": "li",
+      "text": "The computer looks for nearby phones with the app and contacts them. If you have not added that server, the app asks you once whether to join, and does not give the computer your name before you agree. It remembers your answer."
+     },
+     {
+      "type": "li",
+      "text": "If you agree, or if you added that server earlier, your phone and the computer exchange names and public keys, encrypted messages, and room messages."
+     },
+     {
+      "type": "li",
+      "text": "If the server also lets you in, you become a member, and your name and public key spread to the neighborhood's servers. If joining it is open to anyone, the same can happen to people whose cards your phone carries."
+     },
+     {
+      "type": "li",
+      "text": "The server owner sees the names of the phones connected to the computer over Bluetooth."
+     },
+     {
+      "type": "li",
+      "text": "To stop Bluetooth in the app completely, turn off \"Show my name to people nearby\"."
+     }
+    ]
+   },
+   {
+    "heading": "LoRa and two-way radio",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:"
+     },
+     {
+      "type": "li",
+      "text": "The server sends by radio short private messages for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
+     },
+     {
+      "type": "li",
+      "text": "Anyone in range with a suitable receiver can read the room messages, names and public keys, and can see who sends to whom and when. Range can extend well beyond the neighborhood. The content of private messages stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "What is sent by radio can be recorded and kept by strangers, and the 7-day period does not apply to their copies."
+     },
+     {
+      "type": "li",
+      "text": "A two-way radio also sends the owner's call sign with every packet, which may identify the owner."
+     },
+     {
+      "type": "li",
+      "text": "What the server receives by radio is stored and copied like any other message."
+     },
+     {
+      "type": "li",
+      "text": "The server stores the device's address and the call sign in its settings until the owner removes the radio."
+     },
+     {
+      "type": "p",
+      "text": "You cannot choose from the app or the chat page whether a message goes by radio. Ask the server owner if this matters to you."
+     }
+    ]
+   },
+   {
+    "heading": "Your phone passes on other people's messages",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "This feature is on from the start. Your phone carries other people's messages for up to 7 days, up to about 2,000 messages or 16 MB."
+     },
+     {
+      "type": "li",
+      "text": "Your phone can read only the public ones. In the same way, other people's phones carry your messages."
+     },
+     {
+      "type": "li",
+      "text": "Your phone automatically allows phones connected to it over Bluetooth to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages."
+     },
+     {
+      "type": "li",
+      "text": "To stop carrying messages for others: Settings, then \"Relay messages for others\". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire."
+     }
+    ]
+   },
+   {
+    "heading": "Android permissions",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Nearby devices and local network: to find phones and servers and connect to them."
+     },
+     {
+      "type": "li",
+      "text": "Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search on older versions. The app does not read, store or send your location."
+     },
+     {
+      "type": "li",
+      "text": "Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app."
+     },
+     {
+      "type": "li",
+      "text": "Microphone: during a call, and while you record a voice message. Not at any other time."
+     },
+     {
+      "type": "li",
+      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it."
+     }
+    ]
+   },
+   {
+    "heading": "The chat page in a browser",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer."
+     },
+     {
+      "type": "li",
+      "text": "The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device."
+     },
+     {
+      "type": "li",
+      "text": "\"Move my account\" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it."
+     },
+     {
+      "type": "li",
+      "text": "Clearing the site's data in the browser deletes your identity and messages there."
+     },
+     {
+      "type": "p",
+      "text": "If the server owner adds the Wi-Fi password to the QR code, everyone who scans the code can read it."
+     }
+    ]
+   },
+   {
+    "heading": "Control of the server computer",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "This part concerns the server owner. These actions happen only when the owner asks for them on the control page, except the last one."
+     },
+     {
+      "type": "li",
+      "text": "Searching for networks: the results appear on the control page and the program does not store them. Windows may ask for location permission, because it treats nearby networks as a location. The program does not read the computer's location."
+     },
+     {
+      "type": "li",
+      "text": "Joining a network: the program hands the password to the operating system, which may save it. The program does not save it."
+     },
+     {
+      "type": "li",
+      "text": "Broadcasting a network: the program holds its name and password while it is running and does not write them to its database. On Linux the system keeps them until the network is stopped. They also appear in the QR code, so everyone who scans it can read them."
+     },
+     {
+      "type": "li",
+      "text": "The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, without encryption, until the owner removes them."
+     },
+     {
+      "type": "li",
+      "text": "Keeping the server running: this option is off at first. When the owner turns it on, the program starts when they sign in to the computer and holds off automatic sleep. Turning it off undoes both."
+     },
+     {
+      "type": "li",
+      "text": "The server stores its own last local addresses, to warn the owner when the address changes."
+     }
+    ]
+   },
+   {
+    "heading": "Deletion, and what cannot be deleted",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "You can delete any private chat from your phone, along with its files in the app. Copies you saved to your phone stay. This version has no button that deletes only the room's messages."
+     },
+     {
+      "type": "li",
+      "text": "Deleting from your phone does not delete the message from the recipient's phone or from servers, and does not stop a message that has not arrived yet. A message cannot be taken back once sent."
+     },
+     {
+      "type": "li",
+      "text": "Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered."
+     },
+     {
+      "type": "li",
+      "text": "Blocking works on your phone only. A block by a server owner works on that server only, not on the rest of the neighborhood."
+     },
+     {
+      "type": "li",
+      "text": "The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. What is on a server is deleted when its period ends; for anything else, ask the server owner."
+     }
+    ]
+   },
+   {
+    "heading": "People who run a server",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The server owner, not the publisher, controls the data kept on their device, how long it is kept and who can join. They are responsible for protecting it and for complying with their country's rules about it."
+     }
+    ]
+   },
+   {
+    "heading": "Open source and modified copies",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The code of the app and the server is published for anyone to review: https://github.com/Abdullahsm366/lockdown-chat. This policy describes the official versions only. A copy changed by someone else may behave differently."
+     }
+    ]
+   },
+   {
+    "heading": "Changes and contact",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "If what the program does with data changes, we will update this policy with the new version. The text inside your copy applies to that copy."
+     },
+     {
+      "type": "p",
+      "text": "Contact: https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there)."
+     }
+    ]
+   }
+  ]
+ },
+ "terms": {
+  "title": "Terms of Use",
+  "intro": [
+   {
+    "type": "p",
+    "text": "These terms cover the use of the official versions of the Lockdown Chat app and the local server program. Publisher: Abdullah sm. Effective date: the day this version is published. If you do not agree to them, do not use the official versions."
+   }
+  ],
+  "sections": [
+   {
+    "heading": "What the program is",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A tool for communication between nearby devices over Wi-Fi and Bluetooth, without internet. The publisher does not run any network or server, does not see what is sent on them, and cannot stop them or delete their content. Each network is run by the people who operate its devices."
+     }
+    ]
+   },
+   {
+    "heading": "Everyone is responsible for their own country's rules",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The program is available to people everywhere, and rules differ from one country to another. Therefore:"
+     },
+     {
+      "type": "li",
+      "text": "Each user is solely responsible for knowing and complying with their country's laws and local decisions when downloading and using the program, including those on encryption, communications and content."
+     },
+     {
+      "type": "li",
+      "text": "Everyone who runs a server, repeater, antenna or router as part of the network is solely responsible for complying with their country's rules, including those on frequencies, transmission power, licenses and keeping people's data."
+     },
+     {
+      "type": "li",
+      "text": "If using the program or any part of it is not allowed where you are, do not use it there."
+     },
+     {
+      "type": "p",
+      "text": "The publisher does not give legal advice, and does not state that the program, or any device used with it, is allowed in a particular country."
+     }
+    ]
+   },
+   {
+    "heading": "Your responsibility for what you send",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others."
+     },
+     {
+      "type": "p",
+      "text": "The publisher does not review messages. Anyone can block another person on their own phone, and a server owner can block any person on their server."
+     }
+    ]
+   },
+   {
+    "heading": "If you run a server",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "You decide who joins, how long messages are kept and who gets the neighborhood network key. Give the key only to people you trust."
+     },
+     {
+      "type": "li",
+      "text": "Your device holds copies of the neighborhood's messages: private ones are encrypted, room messages are readable. Protect the device, and do not use the names and connection times you see to harm anyone."
+     },
+     {
+      "type": "li",
+      "text": "Tell people who join your server that you own it, and tell them about any change to how long messages are kept."
+     },
+     {
+      "type": "li",
+      "text": "Use only networks and devices that you own or have permission to use."
+     }
+    ]
+   },
+   {
+    "heading": "Your phone is part of the network",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Your phone passes on other people's messages automatically, which uses some battery. You can turn this off in Settings. Messages from others that pass through your phone are the responsibility of the people who wrote them."
+     }
+    ]
+   },
+   {
+    "heading": "Where to download the program",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "The program is distributed outside app stores. Its official source: https://github.com/Abdullahsm366/lockdown-chat."
+     },
+     {
+      "type": "li",
+      "text": "A home server may offer a copy of the app for download without internet. The server owner put it there, so download it only from someone you trust, and compare it with the official version if you can."
+     },
+     {
+      "type": "li",
+      "text": "Modified copies, and copies from any other source, are not the publisher's responsibility."
+     },
+     {
+      "type": "li",
+      "text": "The program does not update itself. Checking for new versions and installing them is up to you."
+     }
+    ]
+   },
+   {
+    "heading": "The code is open source",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The program's code is published under an open source license: GPL-3.0. The license governs copying, using, modifying and distributing the code. Nothing in these terms limits a right that the license grants, and if the two conflict, the license prevails."
+     },
+     {
+      "type": "p",
+      "text": "If you distribute a modified copy, you are responsible for it. Do not present it to people as the official version."
+     }
+    ]
+   },
+   {
+    "heading": "Do not rely on it in an emergency",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "A message may not arrive, may be delayed, or may expire before it arrives. This depends on distance, on the devices and on who is around you."
+     },
+     {
+      "type": "li",
+      "text": "The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers."
+     },
+     {
+      "type": "li",
+      "text": "The program is in its early versions, and no independent expert has reviewed its encryption yet."
+     }
+    ]
+   },
+   {
+    "heading": "Warranty and liability",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The program is provided as is and free of charge, with no warranty that it will work, be secure or suit a particular purpose. To the extent the law allows, neither the publisher nor contributors to the code are liable for damage resulting from its use, its failure or lost messages, for the actions of users and server owners, or for their breach of their countries' rules."
+     }
+    ]
+   },
+   {
+    "heading": "Privacy",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The Privacy Policy explains what is kept and who can see it, and comes with these terms. Read it before using the program, especially the parts about the neighborhood room and the visibility of your name."
+     }
+    ]
+   },
+   {
+    "heading": "Changes and contact",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "These terms may change with a new version. The text inside your copy applies to that copy."
+     },
+     {
+      "type": "p",
+      "text": "Contact: https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there)."
+     }
+    ]
+   }
+  ]
+ }
+}

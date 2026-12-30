@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Alexandria-Bold.ttf</string>
+		<string>Alexandria-SemiBold.ttf</string>
+		<string>Vazirmatn-Regular.ttf</string>
+		<string>Vazirmatn-Medium.ttf</string>
+		<string>Vazirmatn-Bold.ttf</string>
+	</array>
+	<key>NSBonjourServices</key>
+	<array><string>_lockdownchat._tcp</string></array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To find the home computer on your Wi-Fi and exchange messages through it.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>To find people around you who use the app and exchange messages with them.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To scan the code on the home computer.</string>
+	<key>UIBackgroundModes</key>
+	<array><string>bluetooth-central</string><string>bluetooth-peripheral</string></array>
+</dict>
+</plist>

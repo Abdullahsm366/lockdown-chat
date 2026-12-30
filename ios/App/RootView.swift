@@ -1,0 +1,127 @@
+import LockdownCore
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var m
+
+    var body: some View {
+        @Bindable var m = m
+        if !m.state.loaded {
+            ZStack {
+                Tint.sky.ignoresSafeArea()
+                if m.state.failed { Text(tr("locked")).font(.text).foregroundStyle(.white).multilineTextAlignment(.center).padding(32) }
+            }
+        } else if m.state.myName == nil || m.welcoming { Welcome() } else {
+            NavigationStack(path: $m.path) {
+                TabView(selection: $m.tab) {
+                    SwiftUI.Tab(tr("tab_radar"), systemImage: "dot.radiowaves.left.and.right", value: Tab.radar) { RadarView() }
+                    SwiftUI.Tab(tr("tab_chats"), systemImage: "bubble.left.and.bubble.right", value: Tab.chats) { ChatsView() }
+                        .badge(m.state.chats.reduce(m.state.roomUnread) { $0 + $1.unread })
+                    SwiftUI.Tab(tr("tab_room"), systemImage: "house", value: Tab.hood) { HoodView() }
+                    SwiftUI.Tab(tr("tab_settings"), systemImage: "gearshape", value: Tab.settings) { SettingsView() }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Page.self) { page in
+                    switch page {
+                    case .join: JoinView()
+                    case .tech: TechView()
+                    case .licenses: LicensesView()
+                    case .legal(let w): LegalView(which: w)
+                    case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)
+                    case .chat(let id): ConversationView(chat: id)
+                    case .safety(let id): SafetyView(id: id)
+                    case .message(let k): MessageView(key: k)
+                    }
+                }
+            }
+            .tint(Color(.accent)).foregroundStyle(Color(.ink))
+        }
+    }
+}
+
+/// First run: welcome, name, then why the system will ask for permissions.
+private struct Welcome: View {
+    @Environment(AppModel.self) private var m
+    @State private var step = 0
+    @State private var name = ""
+    private var valid: Bool { Card.validName(name.trimmingCharacters(in: .whitespacesAndNewlines)) }
+
+    var body: some View {
+        switch step {
+        case 0:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ZStack(alignment: .bottom) {
+                        Stars { p, s in abs(p.x - s.width / 2) < 84 && p.y > 24 }
+                        Image("Mark").resizable().scaledToFit().frame(width: 160).accessibilityHidden(true)
+                    }.frame(height: 220).frame(maxWidth: .infinity)
+                    Text(verbatim: "Lockdown Chat").font(.title22).frame(maxWidth: .infinity)
+                    Spacer(minLength: 40)
+                    Text(tr("welcome_title")).font(.display).accessibilityAddTraits(.isHeader)
+                    Text(tr("welcome_body")).font(.text).foregroundStyle(Tint.radarMuted)
+                    Button(tr("start")) { m.welcoming = true; step = m.state.myName == nil ? 1 : 2 }.buttonStyle(PrimaryButton(onSky: true)).padding(.top, 12)
+                    ByLine().foregroundStyle(Tint.radarMuted)
+                }.foregroundStyle(.white).padding(24)
+            }.background { Tint.sky.ignoresSafeArea() }
+        case 1:
+            Sheet(title: tr("name_title")) {
+                Text(tr("name_label")).font(.strong)
+                TextField("", text: $name).modifier(Field()).textContentType(.nickname).submitLabel(.next).accessibilityIdentifier("name").accessibilityLabel(tr("name_label"))
+                    .onChange(of: name) { if name.count > 60 { name = String(name.prefix(60)) } }
+                Text(tr("name_hint")).font(.second).foregroundStyle(Color(.inkSoft))
+                Text(tr("name_only_here")).font(.second).foregroundStyle(Color(.inkSoft))
+                Switcher(title: tr("visible"), sub: tr(m.state.visible ? "visible_on" : "visible_off"), on: Binding(get: { m.state.visible }, set: { m.node.setVisible($0) }))
+                Button(tr("next")) { m.node.setName(name); step = 2 }.buttonStyle(PrimaryButton()).disabled(!valid).padding(.top, 16)
+            }
+        default:
+            Sheet(title: tr("perm_title")) {
+                reason("network", "perm_lan", "perm_lan_b"); reason("dot.radiowaves.left.and.right", "perm_ble", "perm_ble_b"); reason("bell", "perm_note", "perm_note_b")
+                Text(tr("perm_later")).font(.second).foregroundStyle(Color(.inkSoft))
+                Button(tr("continue")) {
+                    m.node.start()
+                    m.welcoming = false
+                    Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+                }.buttonStyle(PrimaryButton()).padding(.top, 16)
+            }
+        }
+    }
+
+    private func reason(_ icon: String, _ t: String, _ b: String) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: icon).foregroundStyle(Color(.accent)).frame(width: 28).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) { Text(tr(t)).font(.strong); Text(tr(b)).font(.second).foregroundStyle(Color(.inkSoft)) }
+        }.padding(.vertical, 6)
+    }
+}
+
+/// A page of the welcome, without navigation.
+struct Sheet<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).font(.title22).accessibilityAddTraits(.isHeader).padding(.bottom, 8)
+                content
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+        }.background(Color(.bg)).foregroundStyle(Color(.ink))
+    }
+}
+
+/// A page above the tabs.
+struct SubPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+        }.background(Color(.bg)).foregroundStyle(Color(.ink)).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct TabTitle: View {
+    let text: String
+    var body: some View { Text(text).font(.tabTitle).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 12) }
+}
+
+struct ByLine: View { var body: some View { Text(tr("by_line", "Abdullah sm")).font(.small).frame(maxWidth: .infinity).padding(.top, 8) } }
