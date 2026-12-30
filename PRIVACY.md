@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3.2) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3.3) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -49,6 +49,13 @@ However, whoever carries the message can see the identity of the sender and the 
 
 A name does not prove who someone is. Compare the "safety number" face to face to be sure. Anyone who gets into your unlocked phone, or the recipient's, can read the messages stored on it.
 
+## Sharing a Wi-Fi password
+
+On the chat page in a browser, you can send a Wi-Fi name and password in a private chat. This happens only when you fill in the form and press Share, and the page does not offer it in the neighborhood room.
+
+- They are encrypted like any private message, and servers keep them in that encrypted form for the same period.
+- They stay readable in the chat history in both browsers. The recipient can pass them on, and you cannot take them back. To stop the password from working, change it in your router.
+
 ## What a neighborhood server keeps, and for how long
 
 - Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages.
@@ -95,7 +102,7 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 ## The chat page in a browser
 
 - The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer.
-- The page keeps your keys and your last 1,500 messages, including voice messages you received, in the browser's storage without additional encryption. Do not use it on someone else's device.
+- The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
 - "Move my account" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
 
