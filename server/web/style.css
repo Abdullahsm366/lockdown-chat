@@ -12,6 +12,7 @@ a { color: var(--accent); }
 h1 { font-size: 1.35rem; }
 h2 { font-size: 1.1rem; }
 button, input, select, textarea { font: inherit; color: inherit; }
+select.lang { min-height: 44px; padding: 0 10px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); }
 button { min-height: 44px; padding: 0 16px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); cursor: pointer; }
 button.main { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); font-weight: 600; }
 button.danger { color: var(--danger); }

@@ -13,7 +13,7 @@
   <header class="row noprint">
     <img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat">
     <div class="grow"><h1 id="name"></h1><p id="status" class="soft" role="status"></p></div>
-    <button class="lang"></button>
+    <select class="lang" aria-label="Language"></select>
     <button id="stop" class="danger">Stop server</button>
   </header>
   <p id="lost" class="warn" hidden>Lost contact with the server. If you stopped it, start the program again.</p>
@@ -87,6 +87,7 @@
       <div id="btBox" class="stack">
         <div class="row"><h3 class="grow">Bluetooth</h3><button id="btSwitch"></button></div>
         <p id="btState" role="status"></p>
+        <small>While Bluetooth is on and anyone can join, a nearby phone with the app becomes a member by itself, and so do the people whose cards it carries.</small>
         <ul id="btLinks" class="list"></ul>
       </div>
     </section>
@@ -111,9 +112,9 @@
       <small id="info"></small>
     </section>
   </div>
-  <footer class="soft foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span></footer>
+  <footer class="soft foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 </main>
-<script src="/ar.js"></script>
+<script src="/lang.js"></script>
 <script src="/i18n.js"></script>
 <script src="/admin/admin.js"></script>
 </body>

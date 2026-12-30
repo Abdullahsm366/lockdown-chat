@@ -136,14 +136,18 @@ func (a *App) public() *http.ServeMux {
 	for _, f := range []string{"client.js", "crypto.js", "i18n.js", "style.css"} {
 		mux.HandleFunc("GET /"+f, page(f))
 	}
-	// Optional translation. The published source has none, and the pages then stay in English.
-	mux.HandleFunc("GET /ar.js", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := fs.Stat(sub, "ar.js"); err != nil {
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			return
+	// The legal pages, with those of another language in a folder of their own when the build has them.
+	for _, pattern := range []string{"legal/*.*", "legal/*/*.*"} {
+		files, _ := fs.Glob(sub, pattern)
+		for _, f := range files {
+			mux.HandleFunc("GET /"+f, page(f))
 		}
-		http.ServeFileFS(w, r, sub, "ar.js")
-	})
+	}
+	langs, err := loadLanguages(sub)
+	if err != nil {
+		panic(err) // the files are part of the program
+	}
+	mux.HandleFunc("GET /lang.js", langScript(sub, langs))
 	files := http.FileServerFS(sub)
 	mux.HandleFunc("GET /brand/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") {

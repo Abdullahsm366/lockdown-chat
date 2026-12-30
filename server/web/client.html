@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="join" class="center stack">
-  <div class="row"><div class="grow"><img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><button class="lang"></button></div>
+  <div class="row"><div class="grow"><img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><select class="lang" aria-label="Language"></select></div>
   <p class="soft">Chat over the neighbourhood network, without internet.</p>
   <div><label for="name">Your name</label><input type="text" id="name" maxlength="40" autocomplete="nickname"></div>
   <div id="codeBox" hidden><label for="code">Join code <small>from the server owner</small></label><input type="text" id="code" class="ltr" autocomplete="off" autocapitalize="characters"></div>
@@ -24,12 +24,12 @@
       <li>Tap Install, then open the app while on the same Wi-Fi network.</li>
     </ol>
   </div>
-  <footer class="soft foot">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span></footer>
+  <footer class="soft foot">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 </main>
 
 <div id="chat" class="chat" hidden>
   <section class="side" aria-label="Chats">
-    <div class="top row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><button class="lang"></button></div>
+    <div class="top row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><select class="lang" aria-label="Language"></select></div>
     <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
     <div id="people" class="people"></div>
   </section>
@@ -51,7 +51,7 @@
     </form>
   </section>
 </div>
-<script src="/ar.js"></script>
+<script src="/lang.js"></script>
 <script src="/i18n.js"></script>
 <script src="/crypto.js"></script>
 <script src="/client.js"></script>
