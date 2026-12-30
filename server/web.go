@@ -30,19 +30,20 @@ var webFS embed.FS
 const caps = "chat,file,live"
 
 type App struct {
-	always   Always
-	st       *Store
-	hub      *Hub
-	mesh     *Mesh
-	httpPort int
-	tlsPort  int
-	port80   bool
-	certFP   string
-	apk      string // optional Android app file that phones can download without internet
-	mdns     *Discovery
-	bridge   *Bridge
-	hotspot  *Hotspot
-	stop     func()
+	apkBeside string // an app.apk next to the program, used when the data folder has none
+	always    Always
+	st        *Store
+	hub       *Hub
+	mesh      *Mesh
+	httpPort  int
+	tlsPort   int
+	port80    bool
+	certFP    string
+	apk       string // optional Android app file that phones can download without internet
+	mdns      *Discovery
+	bridge    *Bridge
+	hotspot   *Hotspot
+	stop      func()
 }
 
 func (a *App) base(ip string) string {
@@ -164,17 +165,28 @@ func (a *App) public() *http.ServeMux {
 	})
 	mux.HandleFunc("GET /v1/ws", a.hub.ServeWS)
 	mux.HandleFunc("GET /app.apk", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := os.Stat(a.apk); err != nil {
+		path := a.apkFile()
+		if path == "" {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 		w.Header().Set("Content-Disposition", `attachment; filename="lockdown-chat.apk"`)
-		http.ServeFile(w, r, a.apk)
+		http.ServeFile(w, r, path)
 	})
 	mux.HandleFunc("PUT /v1/blob/{id}", a.putBlob)
 	mux.HandleFunc("GET /v1/blob/{id}", a.getBlob)
 	return mux
+}
+
+// apkFile finds the Android app that this server offers to phones, or gives "".
+func (a *App) apkFile() string {
+	for _, p := range []string{a.apk, a.apkBeside} {
+		if s, err := os.Stat(p); p != "" && err == nil && s.Mode().IsRegular() {
+			return p
+		}
+	}
+	return ""
 }
 
 // appRoutes serves the TLS port: phone apps and neighbouring servers.
@@ -308,9 +320,8 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	links, manual := a.mesh.View()
 	area, _, known := a.mesh.Area()
 	waiting, bytes := a.st.Stats()
-	_, apkErr := os.Stat(a.apk)
 	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
-		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": apkErr == nil, "apkPath": a.apk,
+		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
 		"always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
 		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version})

@@ -1,0 +1,295 @@
+package chat.lockdown.core
+
+import okhttp3.*
+import org.json.JSONException
+import org.json.JSONObject
+import java.net.URI
+import java.net.URLDecoder
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+
+/** What is known about a server from a QR code, the network or manual entry. */
+data class ServerInfo(
+    val host: String, val tlsPort: Int, val serverId: String? = null, val fp: String? = null, val name: String = "",
+    val code: String? = null, val wifiSsid: String? = null, val wifiPass: String? = null,
+) {
+    companion object {
+        private val HEX64 = Regex("[0-9a-f]{64}")
+        fun isHex64(s: String?) = s != null && HEX64.matches(s)
+
+        /** http://IP:PORT/#id=..&tls=..&fp=..&c=..&w=..&p=.. */
+        fun fromQr(text: String): ServerInfo? = try {
+            val u = URI(text.trim())
+            val q = (u.rawFragment ?: "").split('&').filter { '=' in it }
+                .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+            val fp = q["fp"]?.lowercase()
+            val port = q["tls"]?.toIntOrNull()
+            if (u.scheme !in listOf("http", "https") || u.host == null || port == null || port !in 1..65535 || !isHex64(fp) || !isHex64(q["id"])) null
+            else ServerInfo(u.host.trim('[', ']'), port, q["id"], fp, "", q["c"]?.ifBlank { null }, q["w"]?.ifBlank { null }, q["p"]?.ifBlank { null })
+        } catch (_: Exception) { null }
+    }
+}
+
+/** [fp] is its certificate fingerprint, if that server signed it. */
+class AreaServer(val id: String, val name: String, val hops: Int, val fp: String? = null)
+
+/** Sync cursors stored per server. */
+interface ServerCursors {
+    fun cursor(serverId: String, kind: String): Long
+    fun setCursor(serverId: String, kind: String, seq: Long)
+}
+
+/** One session with a server. All handling runs on the engine thread through [post]. */
+class ServerClient(
+    private val engine: Engine, private val store: Store, private val cursors: ServerCursors, private val info: ServerInfo,
+    private val myCard: () -> Card, private val now: () -> Long, private val post: (() -> Unit) -> Unit,
+    private val later: (Long, () -> Unit) -> Unit, private val listener: Listener, socketFactory: SocketFactory? = null,
+) : Link {
+    interface Listener {
+        fun onReady(serverId: String, name: String, fp: String, keepDays: Int)
+        fun onPresence(online: Set<String>)
+        fun onNotice(code: String)
+        /** The server's clock, before anything that depends on time. */
+        fun onServerTime(ms: Long) {}
+        /** Servers running in the neighbourhood besides this one, and how many were ever known. */
+        fun onArea(servers: List<AreaServer>, known: Int) {}
+        fun onPath(to: String, links: List<PathLink>) {}
+        fun onLive(from: String, data: ByteArray) {}
+        fun onNotOnline(to: String?) {}
+        /** [retry] = false means automatic retry is useless or not allowed. */
+        fun onClosed(code: String?, retry: Boolean)
+    }
+
+    override val label = VIA
+    private var seenFp: String? = null
+    private var serverId = ""
+    private var serverName = ""
+    private var ready = false
+    private var closed = false
+    private var fatal: String? = null
+    private val online = HashSet<String>()
+    /** People on the neighbourhood's other servers. */
+    private val away = HashSet<String>()
+    private var videoIn = 0L
+    private var videoOut = 0L
+    private var videoConfirmed = 0L
+    val videoBacklog get() = videoOut - videoConfirmed
+    private val unsent = LinkedHashMap<String, Carried>()
+    private val refused = HashSet<String>()
+    private var tokens = BURST
+    private var pumping = false
+    private var ws: WebSocket? = null
+
+    private val trust = object : X509TrustManager {
+        override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = throw CertificateException()
+        override fun checkServerTrusted(c: Array<X509Certificate>, a: String) {
+            val got = Bytes.hex(Crypto.sha256(c.firstOrNull()?.encoded ?: throw CertificateException("no certificate")))
+            if (info.fp != null && got != info.fp) { fatal = "fingerprint_changed"; throw CertificateException("fingerprint mismatch") }
+            seenFp = got
+        }
+        override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
+    }
+
+    private val http: OkHttpClient = OkHttpClient.Builder().apply {
+        socketFactory?.let(::socketFactory)
+        val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+        sslSocketFactory(ssl.socketFactory, trust)
+        hostnameVerifier { _, _ -> true } // Identity is the certificate fingerprint, not its name
+        proxy(java.net.Proxy.NO_PROXY)
+        connectTimeout(8, TimeUnit.SECONDS)
+        readTimeout(0, TimeUnit.SECONDS)
+        pingInterval(20, TimeUnit.SECONDS)
+    }.build()
+
+    fun connect() {
+        val url = try { HttpUrl.Builder().scheme("https").host(info.host).port(info.tlsPort).addPathSegments("v1/ws").build() }
+            catch (_: IllegalArgumentException) { return post { finish("unreachable") } }
+        ws = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) = post { if (!closed) handle(text) }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); post { finish(null) } }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = post { finish(null) }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = post { finish("unreachable") }
+        })
+        later(HANDSHAKE_MS) { if (!ready) finish("timeout") }
+    }
+
+    fun close() = finish("closed_by_app")
+
+    private fun finish(reason: String?) {
+        if (closed) return
+        closed = true
+        engine.detach(this)
+        ws?.cancel()
+        http.dispatcher.executorService.shutdown()
+        http.connectionPool.evictAll()
+        val code = fatal ?: reason
+        listener.onClosed(code, code !in NO_RETRY)
+    }
+
+    private fun tx(o: JSONObject) { ws?.send(o.toString()) }
+
+    private fun handle(text: String) {
+        if (text.length > MAX_FRAME) return finish("bad_server")
+        try {
+            val o = JSONObject(text)
+            when (o.getString("t")) {
+                "hello" -> hello(o)
+                "ready" -> { o.optString("name").take(60).let { if (it.isNotEmpty()) serverName = it }; ready(o.optInt("keepDays", 7)) }
+                "members" -> if (ready) {
+                    val a = o.getJSONArray("list")
+                    store.atomically {
+                        for (i in 0 until a.length()) cardFrom(a.getJSONObject(i))?.let(engine::learnCard)
+                        // Only the last page has it
+                        if (o.has("seq")) cursors.setCursor(serverId, MEMBERS, o.getLong("seq"))
+                    }
+                }
+                "presence" -> if (ready) {
+                    o.optJSONArray("online")?.let { a -> online.clear(); for (i in 0 until a.length()) online += a.getString(i) }
+                    o.optString("id").takeIf { it.isNotEmpty() }?.let { if (o.getBoolean("on")) online += it else online -= it }
+                    present()
+                }
+                "area" -> if (ready) {
+                    val a = o.getJSONArray("servers")
+                    o.optJSONArray("on")?.let { l -> for (i in 0 until l.length()) away += l.getString(i) }
+                    o.optJSONArray("off")?.let { l -> for (i in 0 until l.length()) away -= l.getString(i) }
+                    listener.onArea(List(a.length()) { a.getJSONObject(it).run { AreaServer(getString("id"), optString("name").take(60), optInt("hops"), vouched(getString("id"), optString("fp"), optString("fpSig"))) } }, o.optInt("known"))
+                    present()
+                }
+                "path" -> if (ready) {
+                    val a = o.optJSONArray("links") ?: org.json.JSONArray()
+                    listener.onPath(o.getString("to"), List(minOf(a.length(), 50)) { a.getJSONObject(it).run { PathLink(optString("name").take(60), optInt("ms", -1)) } })
+                }
+                "live" -> if (ready) o.getString("data").unb64()?.let {
+                    if (o.optInt("p") == 2) { videoIn += it.size; tx(JSONObject().put("t", "got").put("n", videoIn)) }
+                    listener.onLive(o.getString("from"), it)
+                }
+                "got" -> videoConfirmed = o.getLong("n")
+                "env" -> if (ready) {
+                    val got = o.getString("env").unb64()?.let { engine.receive(it, Engine.MAX_HOPS, VIA, this) }
+                    // Unacknowledged, it stays on the server and comes again
+                    if (got != Engine.Outcome.TOO_EARLY) tx(JSONObject().put("t", "ack").put("seq", o.getLong("seq")))
+                }
+                "room" -> if (ready) {
+                    o.getString("env").unb64()?.let { engine.receive(it, Engine.MAX_HOPS, VIA, this); Envelope.keyOf(it)?.let(::uploaded) }
+                    cursors.setCursor(serverId, ROOM, o.getLong("seq"))
+                }
+                "relay" -> if (ready) o.getString("env").unb64()?.let {
+                    // Already stored on this server, so it is not sent back
+                    Envelope.keyOf(it)?.let(::uploaded)
+                    engine.receive(it, Engine.MAX_HOPS, VIA, this)
+                }
+                "stored" -> envFor(o)?.let { unsent.remove(it); uploaded(it); engine.handedOver(it, VIA) }
+                "error" -> error(o)
+            }
+        } catch (_: JSONException) { finish("bad_server") }
+    }
+
+    /** A neighbour's fingerprint counts only if that neighbour signed it with its own identity. */
+    private fun vouched(id: String, fp: String, sig: String): String? =
+        fp.takeIf { ServerInfo.isHex64(it) && ServerInfo.isHex64(id) && Crypto.verify(Bytes.unhex(id), "LDC1-fp\n$fp".toByteArray(), sig.unb64() ?: ByteArray(0)) }
+
+    private fun present() = listener.onPresence(online + away - engine.me.id)
+
+    /** Call traffic: never stored or repeated. [priority] 0 signals, 1 audio, 2 video. */
+    fun live(to: String, priority: Int, data: ByteArray): Boolean {
+        if (!ready || closed) return false
+        if (priority == 2) videoOut += data.size
+        tx(JSONObject().put("t", "live").put("to", to).put("p", priority).put("data", data.b64()))
+        return true
+    }
+    fun askPath(to: String) { if (ready && !closed) tx(JSONObject().put("t", "path").put("to", to)) }
+
+    private fun hello(o: JSONObject) {
+        val id = o.getString("serverId"); val nonce = o.getString("nonce")
+        if (serverId.isNotEmpty() || !ServerInfo.isHex64(id) || !ServerInfo.isHex64(nonce)) return finish("bad_server")
+        if (info.serverId != null && info.serverId != id) { fatal = "server_changed"; return finish(null) }
+        o.optLong("now").takeIf { it > 0 }?.let(listener::onServerTime)
+        serverId = id
+        serverName = o.optString("name").take(60)
+        tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("sig", engine.me.authSignature(id, nonce))
+            .put("joinProof", info.code?.let { engine.me.joinProof(it, nonce) } ?: "")
+            .put("roomAfter", cursors.cursor(id, ROOM)).put("membersAfter", cursors.cursor(id, MEMBERS)))
+    }
+
+    private fun ready(keepDays: Int) {
+        if (serverId.isEmpty() || ready) return finish("bad_server")
+        ready = true
+        engine.attach(this)
+        listener.onReady(serverId, serverName, seenFp ?: info.fp ?: "", keepDays)
+        engine.live().filter { cursors.cursor(serverId, UP + it.env.dedupeKey) == 0L }.forEach { unsent[it.env.dedupeKey] = it }
+        store.acks().filter { cursors.cursor(serverId, UP + it.key) == 0L }.forEach(::offerAck)
+        grantsChanged()
+        refill()
+        pump()
+    }
+
+    override fun offerAck(a: Ack) {
+        if (!ready || closed) return
+        tx(JSONObject().put("t", "ack.for").put("key", a.key).put("sig", a.sig))
+        uploaded(a.key)
+    }
+
+    private var hadGrants = false
+    override fun grantsChanged() {
+        if (!ready || closed) return
+        val g = engine.grants()
+        if (g.isEmpty() && !hadGrants) return
+        hadGrants = g.isNotEmpty()
+        tx(JSONObject().put("t", "proxy").put("list", org.json.JSONArray(g.map { JSONObject().put("card", it.card.toJson()).put("until", it.untilMs).put("sig", it.sig) })))
+    }
+
+    override fun offer(c: Carried) { unsent[c.env.dedupeKey] = c; pump() }
+
+    /** Sends slower than the server's limit; an envelope waits here until its stored reply. */
+    private val inFlight = HashSet<String>()
+    private fun pump() {
+        if (!ready || closed) return
+        for ((k, c) in unsent.entries.toList()) {
+            if (tokens <= 0) return
+            if (k in refused || !inFlight.add(k)) continue
+            tokens--
+            tx(JSONObject().put("t", "send").put("env", c.env.bytes.b64()))
+        }
+    }
+
+    private fun refill() { later(REFILL_MS) { if (!closed) { if (tokens < BURST) tokens++; pump(); refill() } } }
+
+    private fun uploaded(key: String) = cursors.setCursor(serverId, UP + key, now())
+
+    /** The server replies with id and to only, so match them with what we sent. */
+    private fun envFor(o: JSONObject): String? {
+        val id = o.optString("id"); val to = o.optString("to")
+        return unsent.values.firstOrNull { it.env.idHex == id && (to.isEmpty() || it.env.recipientId == to || it.env.type == Envelope.ROOM) }?.env?.dedupeKey
+    }
+
+    private fun error(o: JSONObject) {
+        val code = o.getString("code")
+        val key = envFor(o)
+        // An error about someone I relay for, not about my own connection
+        if (o.has("who")) return listener.onNotice("proxy_$code")
+        if (code == "not_online") return listener.onNotOnline(o.optString("to").ifEmpty { null })
+        if (code in FATAL) { fatal = code; return finish(null) }
+        if (key != null) when (code) {
+            "slow_down", "queue_full" -> later(RETRY_MS) { inFlight -= key; pump() }
+            "expired", "bad_envelope" -> { unsent.remove(key); uploaded(key); if (code == "expired") engine.expired(key) }
+            else -> refused += key // stays saved, to arrive another way
+        }
+        listener.onNotice(code)
+    }
+
+    companion object {
+        const val VIA = "server"
+        const val ROOM = "room"; const val MEMBERS = "members"; const val UP = "up:"
+        private const val MAX_FRAME = 256 * 1024
+        private const val BURST = 60
+        private const val REFILL_MS = 1200L
+        private const val RETRY_MS = 5000L
+        private const val HANDSHAKE_MS = 20_000L
+        val FATAL = setOf("bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced")
+        val NO_RETRY = setOf("bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
+    }
+}

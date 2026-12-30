@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. There is no central server and no account.
+Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. There is no central server and no account.
 
 > **Early, experimental software.** No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
@@ -14,15 +14,16 @@ Chat with the people around you when the internet is down. Home computers runnin
 | Folder | Contents |
 |---|---|
 | [`server/`](server/) | The home server, written in Go. One program, controlled from the browser. |
+| [`android/`](android/) | The Android app, written in Kotlin with Jetpack Compose. Android 8 or later. |
 | [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | The user guide: setup, linking houses, boosters and fixing problems. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the system fits together, known gaps and what comes next. |
 | [`server/docs/PROTOCOL.md`](server/docs/PROTOCOL.md) | The protocol, with test vectors, for anyone writing a compatible app. |
 
-The Android app (Kotlin) is in development and will be added here as `android/`. There is no iPhone app yet. Until then, phones use the chat page that the server opens in their browser.
+There is no iPhone app yet. An iPhone, or any phone without the app, uses the chat page that the server opens in its browser. Calls do not work yet.
 
 ## Status
 
-Server 0.3.0.
+Server 0.3.1 and Android app 0.1.0.
 
 | Tested | How |
 |---|---|
@@ -30,6 +31,7 @@ Server 0.3.0.
 | Chat and control pages | Chromium |
 | Windows build | Under Wine, not on real Windows |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
+| Android app | Android 15 emulator with the real server, and automated tests |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
 **Not tested yet:** real Windows or macOS computers, real phones, real Wi-Fi, Bluetooth or hotspot hardware, and Safari.
@@ -40,7 +42,7 @@ Server 0.3.0.
 - Every message is signed with Ed25519.
 - The neighbourhood room is signed but **not encrypted**. Everyone on the network can read it.
 - Servers and phones that pass a private message on cannot read it, but they can see who sent it, to whom, when, and roughly how large it is.
-- The browser page is served over plain `http`. Someone who controls the network could change it.
+- The browser page is served over plain `http`. Someone who controls the network could change it. The Android app is safer.
 - Names are not verified. Compare safety numbers face to face.
 
 ## Download
@@ -57,6 +59,13 @@ go test ./...
 sh build.sh          # every system, into server/dist
 ```
 
+Android (JDK 21, Android SDK 37.2):
+
+```sh
+cd android
+./gradlew test assembleDebug
+```
+
 ## Your responsibility
 
 Rules on radio use, encryption and communication differ between countries. Each person who uses, runs or distributes this software is responsible for following the rules where they are.
@@ -65,6 +74,6 @@ Rules on radio use, encryption and communication differ between countries. Each 
 
 Created by Abdullah sm. Copyright (C) 2026 Abdullah sm.
 
-Released under [GPL-3.0](LICENSE). Bundled fonts (Alexandria, Vazirmatn) are under the SIL Open Font License 1.1. Third-party libraries keep their own licences, listed in [`server/LICENSES.txt`](server/LICENSES.txt).
+Released under [GPL-3.0](LICENSE). Bundled fonts (Alexandria, Vazirmatn) are under the SIL Open Font License 1.1. Third-party libraries keep their own licences, listed in [`server/LICENSES.txt`](server/LICENSES.txt) and [`licenses.txt`](android/app/src/main/assets/licenses.txt) in the app.
 
 See also the [privacy policy](PRIVACY.md) and [terms of use](TERMS.md). To report a security problem, see [SECURITY.md](SECURITY.md).

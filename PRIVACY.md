@@ -12,7 +12,7 @@ This policy describes what the Lockdown Chat app for Android (version 0.1), the 
 
 ## What reaches the publisher
 
-The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, and over Bluetooth to nearby phones and neighborhood computers that run Lockdown Chat. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote.
+The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote.
 
 The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there.
 
@@ -23,6 +23,7 @@ Sites you download the app from, such as GitHub, have their own policies.
 - Your identity: keys that the app creates on your phone, and the name you type. It does not have to be your real name.
 - Your messages, the names and public keys of people the app has learned about, and the people you blocked.
 - The servers you added: their name, address, join code and Wi-Fi network name.
+- The certificate fingerprints of other servers in the same neighborhood, to check them when you move around, and your answer about each computer that asked to connect over Bluetooth.
 - Encrypted or public messages that your phone carries for others for a limited time.
 
 Private keys are stored encrypted. The app does not add its own encryption to messages and names on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically.
@@ -70,10 +71,11 @@ Each server counts the period from when its own copy arrived, so a copy may rema
 
 A server owner can turn on Bluetooth on their computer. It is off until they do. While it is on:
 
-- The computer looks for nearby phones with the app and connects to them automatically, even if you never added that server. The two exchange names and public keys, encrypted messages, and room messages.
-- If joining that server is open to anyone, your phone becomes a member this way, and your name and public key spread to the neighborhood's servers. The same can happen to people whose cards your phone carries.
+- The computer looks for nearby phones with the app and contacts them. If you have not added that server, the app asks you once whether to join, and does not give the computer your name before you agree. It remembers your answer.
+- If you agree, or if you added that server earlier, your phone and the computer exchange names and public keys, encrypted messages, and room messages.
+- If the server also lets you in, you become a member, and your name and public key spread to the neighborhood's servers. If joining it is open to anyone, the same can happen to people whose cards your phone carries.
 - The server owner sees the names of the phones connected to the computer over Bluetooth.
-- To prevent this, turn off "Show my name to people nearby", which stops Bluetooth in the app.
+- To stop Bluetooth in the app completely, turn off "Show my name to people nearby".
 
 ## Your phone passes on other people's messages
 

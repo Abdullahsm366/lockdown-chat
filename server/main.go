@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	version = "0.3.0"
+	version = "0.3.1"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
@@ -119,7 +119,11 @@ func run() error {
 		return err
 	}
 	hub.bridge = bridge
-	app := &App{bridge: bridge, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
+	beside := ""
+	if exe, err := os.Executable(); err == nil {
+		beside = filepath.Join(filepath.Dir(exe), "app.apk")
+	}
+	app := &App{apkBeside: beside, bridge: bridge, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
 	var once sync.Once
 	app.stop = func() { once.Do(func() { time.Sleep(300 * time.Millisecond); cancel() }) }
 	app.mdns = &Discovery{app: app}

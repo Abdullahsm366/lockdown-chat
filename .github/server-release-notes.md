@@ -1,5 +1,8 @@
-<!-- server 0.3.0 -->
-First public build of the home server. The Android app is not included yet, so phones use the chat page in their browser.
+<!-- server 0.3.1 -->
+New in this version:
+
+- The server can offer the Android app to phones without internet: put `app.apk` next to the program or in the data folder.
+- Updated privacy policy: the Android app asks before it joins a computer over Bluetooth.
 
 **This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It has not been tried on real Windows or macOS computers, with real phones, or with real Wi-Fi, Bluetooth or hotspot hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 

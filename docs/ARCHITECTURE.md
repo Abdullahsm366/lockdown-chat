@@ -11,7 +11,7 @@ Lockdown Chat lets a neighbourhood keep talking when the internet is down. Every
 | Part | Responsible for | Cannot do | Status |
 |---|---|---|---|
 | House server | Storing, delivering and copying messages, relaying call data | Read private messages | Written; tested in a simulation of 50 servers and 500 users |
-| Android app | Identity, encryption, relaying between Bluetooth and servers | Calls and files, so far | Written; not tried on a phone |
+| Android app | Identity, encryption, relaying between Bluetooth and servers | Make calls or open files, so far | Written; tried on an emulator, not on a phone |
 | Browser page | Chat and files for people without the app, including iPhone owners | Calls, Bluetooth, running with the screen locked | Tried in Chromium, not in Safari |
 | Router and access points | The path between houses and to phones | Take part in encryption | No field trial or range measurement |
 | iPhone app | | | Not started |
@@ -33,7 +33,7 @@ The neighbourhood room is signed but not secret: everyone on the network can rea
 
 A message is stored at each stop until the recipient is reached, for up to 7 days.
 
-A call is not stored. Both people must be on Wi-Fi at the same moment. When the path weakens, video stops first, then audio, and chat remains. Only the relaying inside the server is built today; the call screen and call encryption in the app are not. The browser page cannot make calls, because browsers block the microphone on a page without a trusted certificate. Calls do not travel over Bluetooth.
+A call is not stored. Both people must be on Wi-Fi at the same moment. When the path weakens, video stops first, then audio, and chat remains. The relaying inside the server and the call engine with its encryption are built and tested on a computer. The app does not yet have the microphone, camera and call screens. The browser page cannot make calls, because browsers block the microphone on a page without a trusted certificate. Calls do not travel over Bluetooth.
 
 ## User journeys
 
@@ -41,39 +41,38 @@ A call is not stored. Both people must be on Wi-Fi at the same moment. When the 
 
 ## Known gaps
 
-### Reproduced by running the Android core against the server
+### Still open
 
-These results come from the Android source of 30 December 2026, 19:26 UTC. Later versions may already have fixed some of them. The server is the updated 0.3.0 of the same evening (protocol draft 7); the 62-member, join code and slow-server tests were run again on it.
-
-| What happens | Cause | Fix belongs to |
-|---|---|---|
-| With 62 members the phone never connects; with 46 it does | The server sends members in pages; the app expects a number that only the last page carries | Android |
-| A file sent to an Android user shows "Received" to the sender and nothing to the recipient | The app confirms a type it cannot display | Android |
-| If the recipient's clock is two days slow, the message is lost for good | The app rejects it and does not ask again once the clock is right | Android |
-| If the server's clock is two days slow, messages stay on the phone. The server now warns its owner. It accepts such messages once at least three recent senders, and more than half of them, are over a day ahead of it | The server refuses times far from its own clock | Eased in the server |
-| After 8 days a message is no longer sent but still shows "Saved" | There is no "Not delivered" state | Android |
-
-### Found by reading the code, not run
-
-- **Moving between houses:** the phone connects by itself only to servers it has saved.
+- **No field trial:** nothing has run on a real phone, or over real Wi-Fi or Bluetooth. The Android app has been tried on an Android 15 emulator only.
+- **Calls:** the call engine and its encryption are tested, but the app has no microphone, camera or call screens yet.
+- **Files in the Android app:** the app tells the recipient that a message of an unsupported type arrived. It cannot open the file.
 - **Browser page:** the account is tied to the computer's address. To stay the same person at another house, they copy an account text from the old page to the new one. If the computer's address has already changed, the old page no longer opens, so the text must be copied before that. The messages shown on the old page do not move.
+- **Joining:** each server decides who may join it. The neighbourhood room is shared, so a person who joined through an open server can read it.
 - **Blocking:** it applies to one server and changes that server's join code, so a printed code stops working for new people.
 - **Removing a computer:** it needs a new network key on every server.
-- **Joining:** each server decides who may join it. The neighbourhood room is shared, so a person who joined through an open server can read it.
+- **Slow server clock:** if the server's clock is two days slow, messages stay on the phone. The server warns its owner, and accepts such messages once at least three recent senders, and more than half of them, are over a day ahead of it.
 - **Copied data folder:** two computers with a copy of the same server folder share one identity and cannot link. The server warns its owner when it notices this.
-- **Joining rush:** a server accepts up to 600 new people per hour from one address, so a router that hides many phones behind one address no longer blocks them after 40.
 - **Power cuts:** an optional setting starts the server with the computer, but only after someone signs in. It is off until the owner turns it on.
 - **Updates without internet:** each owner adds the app file by hand. Servers do not pass it on, and phones cannot tell that a newer version exists.
 
-### Fixed on 30 December 2026
+### Found by running the parts together, now fixed
 
-A server protected by a join code used to accept, without the code, a stranger who had joined through an open neighbour. The same test against the updated server now refuses that person.
+Each fault was first reproduced by running the Android core against the real server on a computer. The first four were run again on 30 December 2026 and pass. The last two were checked by reading the code.
+
+| What used to happen | Now |
+|---|---|
+| With 62 members the phone never connected | It connects |
+| A file sent to an Android user showed "Received" to the sender and nothing to the recipient | The recipient sees that a message of an unsupported type arrived |
+| If the recipient's clock was two days slow, the message was lost for good | It arrives once the clock is right |
+| A server protected by a join code accepted, without the code, a stranger who had joined through an open neighbour | That person is refused |
+| After 7 days an undelivered message still showed "Saved" | It is marked as not delivered |
+| The phone connected by itself only to servers it had saved | It also connects to servers of the same neighbourhood that it finds nearby, when a trusted server has vouched for them |
 
 ## What comes next
 
 ![Five stages, each with a condition to meet before the next](img/roadmap.png)
 
-1. **Fix what breaks a journey.** Every fault above is reproduced in a test, then passes.
+1. **Fix what breaks a journey.** Done on 30 December 2026 for the faults listed above.
 2. **One real house.** A computer, two Android phones and an iPhone. Every message arrives after each device is switched off and on.
 3. **Three houses.** Fixed addresses, outdoor access points and measured range. A person stays the same person after moving between houses.
 4. **Calls and updates.** Calls at three levels in the app, and updates without internet.

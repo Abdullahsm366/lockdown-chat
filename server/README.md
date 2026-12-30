@@ -68,7 +68,7 @@ Reserve the computer's address in the router's settings (DHCP). If the address c
 
 The data folder is `%AppData%\LockdownChatServer` on Windows, `~/Library/Application Support/LockdownChatServer` on macOS and `~/.config/LockdownChatServer` on Linux. It holds the server's keys. Do not send it to anyone.
 
-To offer the Android app to phones without internet, put its file in the data folder as `app.apk`.
+To offer the Android app to phones without internet, name its file `app.apk` and put it next to the program, or in the data folder. The file in the data folder is used first.
 
 ## Build
 

@@ -124,7 +124,7 @@ function draw() {
 
   for (const [id, v] of [["sname", s.name], ["wname", s.wifiName], ["wpass", s.wifiPass]]) if (!$(id).dataset.edited) $(id).value = v;
   if (!$("hide").dataset.edited) $("hide").checked = s.hideName;
-  $("apk").textContent = s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, put its file here: {0}", ltr(s.apkPath));
+  $("apk").textContent = s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, name its file app.apk and put it next to this program, or here: {0}", ltr(s.apkPath));
   $("info").textContent = t("Version {0} · messages kept {1} days · files {2} MB", s.version, s.keepDays, (s.blobBytes / 1048576).toFixed(1));
 }
 

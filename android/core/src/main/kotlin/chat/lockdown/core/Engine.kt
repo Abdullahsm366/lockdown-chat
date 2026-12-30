@@ -1,0 +1,223 @@
+package chat.lockdown.core
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** State of my message as shown. It only advances on evidence. */
+enum class Status { SAVED, ON_WAY, DELIVERED, /** arrived but no key opened it */ UNREADABLE, /** seven days passed without a receipt */ EXPIRED }
+
+/** An envelope kept for relaying: mine until they arrive, and others' that I carry. */
+class Carried(val env: Envelope, val hops: Int, val mine: Boolean, val expiresMs: Long)
+
+data class ChatMessage(
+    val key: String, val chatId: String, val senderId: String, val mine: Boolean, val text: String,
+    val timeMs: Long, val status: Status, val via: String,
+)
+
+interface Store {
+    fun isSeen(key: String): Boolean
+    /** Short tag of the deduplication key, see PeerSession.tagOf */
+    fun isSeenTag(tag: String): Boolean
+    fun markSeen(key: String, untilMs: Long)
+    fun card(id: String): Card?
+    fun putCard(card: Card)
+    fun isBlocked(id: String): Boolean
+    fun carried(): List<Carried>
+    fun putCarried(c: Carried)
+    fun dropCarried(key: String)
+    fun acks(): List<Ack>
+    /** @return false if already known. */
+    fun putAck(a: Ack, untilMs: Long): Boolean
+    fun addMessage(m: ChatMessage)
+    fun message(key: String): ChatMessage?
+    fun setStatus(key: String, status: Status, via: String)
+    /** Everything inside is saved together or not at all. */
+    fun <T> atomically(block: () -> T): T
+}
+
+/** A transport connected now: a server, or a nearby phone over Bluetooth. */
+interface Link {
+    val label: String
+    /** Offer an envelope to the other side. */
+    fun offer(c: Carried)
+    fun offerAck(a: Ack)
+    /** The mail permissions of phones connected to me have changed. */
+    fun grantsChanged() {}
+}
+
+/** A nearby phone that let me collect its mail. */
+class Grant(val card: Card, val untilMs: Long, val sig: String)
+
+const val ROOM_CHAT = "room"
+
+/** The heart of the app, independent of transports and of Android. Call from one thread. */
+class Engine(val me: Identity, private val store: Store, private val now: () -> Long, private val onMessage: (ChatMessage) -> Unit = {}) {
+    /** Does this phone carry other people's messages? Its owner decides. */
+    var relay = true
+    private val links = LinkedHashSet<Link>()
+    private val roomRate = HashMap<String, ArrayDeque<Long>>()
+
+    private val grants = LinkedHashMap<String, Grant>()
+
+    fun grant(g: Grant) { if (!relay) return; grants[g.card.id] = g; links.toList().forEach(Link::grantsChanged) }
+    fun revoke(id: String) { if (grants.remove(id) != null) links.toList().forEach(Link::grantsChanged) }
+    fun grants(): List<Grant> { grants.values.removeAll { it.untilMs <= now() }; return grants.values.toList().takeLast(8) }
+
+    fun attach(link: Link) { links += link }
+    fun detach(link: Link) { links -= link }
+
+    /** @return the saved message, or null if the recipient's card is unknown. */
+    fun sendText(chatId: String, text: String): ChatMessage? {
+        val plain = JSONObject().put("k", "text").put("text", text).toString().toByteArray()
+        val env = if (chatId == ROOM_CHAT) Envelope.room(me, plain, now(), TTL)
+        else Envelope.private(me, store.card(chatId) ?: return null, plain, now(), TTL)
+        val m = ChatMessage(env.dedupeKey, chatId, me.id, true, text, env.createdMs, Status.SAVED, "")
+        launch(env, m)
+        return m
+    }
+
+    /** Tells someone who did not answer that I called. Stored like any message. */
+    fun sendMissed(peerId: String, callId: String): ChatMessage? {
+        val plain = JSONObject().put("k", "missed").put("call", callId).toString().toByteArray()
+        val env = Envelope.private(me, store.card(peerId) ?: return null, plain, now(), TTL)
+        return ChatMessage(env.dedupeKey, peerId, me.id, true, MISSED, env.createdMs, Status.SAVED, "").also { launch(env, it) }
+    }
+
+    private fun launch(env: Envelope, m: ChatMessage?) {
+        val c = Carried(env, MAX_HOPS, true, expiry(env))
+        store.atomically {
+            store.markSeen(env.dedupeKey, c.expiresMs + SEEN_EXTRA)
+            store.putCarried(c)
+            m?.let(store::addMessage)
+        }
+        links.toList().forEach { it.offer(c) }
+    }
+
+    /** The next hop refused it for good, or its time ran out. */
+    fun expired(key: String) {
+        store.dropCarried(key)
+        val m = store.message(key) ?: return
+        if (m.mine && (m.status == Status.SAVED || m.status == Status.ON_WAY)) store.setStatus(key, Status.EXPIRED, m.via)
+    }
+
+    enum class Outcome { NEW, DUPLICATE, REJECTED, /** Dated over a day ahead of this phone's clock. */ TOO_EARLY }
+
+    /** Takes envelope bytes from any transport. REJECTED means damaged, expired or refused. */
+    fun receive(bytes: ByteArray, hops: Int, via: String, from: Link?): Outcome {
+        val env = Envelope.parse(bytes) ?: return Outcome.REJECTED
+        val key = env.dedupeKey
+        if (store.isSeen(key)) return Outcome.DUPLICATE
+        val expires = expiry(env)
+        if (env.createdMs > now() + DAY) return Outcome.TOO_EARLY
+        if (expires <= now()) return Outcome.REJECTED
+        if (store.isBlocked(env.senderId)) return Outcome.REJECTED
+        // The server applies its own limit, and its sync after an absence comes in one burst
+        if (env.type == Envelope.ROOM && from !is ServerClient && !allowRoom(env.senderId)) return Outcome.REJECTED
+
+        val forMe = env.type != Envelope.ROOM && env.recipient.contentEquals(me.signPub)
+        val content = if (forMe || env.type == Envelope.ROOM) parse(env.plaintext(me)) else null
+        var shown: ChatMessage? = null
+        var carry: Carried? = null
+        store.atomically {
+            store.markSeen(key, expires + SEEN_EXTRA)
+            if (env.type == Envelope.RECEIPT) { if (forMe && content != null) applyReceipt(env, content, via) }
+            else if (content == null && forMe) shown = ChatMessage(key, env.senderId, env.senderId, false, "", minOf(env.createdMs, now()), Status.UNREADABLE, via).also(store::addMessage)
+            else if (forMe && content?.optString("k") == "missed") {
+                shown = ChatMessage(key, env.senderId, env.senderId, false, MISSED, minOf(env.createdMs, now()), Status.DELIVERED, via).also(store::addMessage)
+            }
+            else if (content?.optString("k") == "text") {
+                val text = content.optString("text").take(MAX_TEXT)
+                if (text.isNotBlank()) {
+                    val chat = if (env.type == Envelope.ROOM) ROOM_CHAT else env.senderId
+                    shown = ChatMessage(key, chat, env.senderId, false, text, minOf(env.createdMs, now()), Status.DELIVERED, via).also(store::addMessage)
+                }
+            }
+            // A receipt goes out for it, so the recipient must at least see that something came
+            else if (content != null && content.optString("k") != "call") {
+                shown = ChatMessage(key, if (env.type == Envelope.ROOM) ROOM_CHAT else env.senderId, env.senderId, false, UNSUPPORTED, minOf(env.createdMs, now()), Status.DELIVERED, via).also(store::addMessage)
+            }
+            if (!forMe && relay) {
+                carry = Carried(env, (hops - 1).coerceIn(0, MAX_HOPS), false, expires).also(store::putCarried)
+            }
+        }
+        shown?.let(onMessage)
+        if (forMe && content != null) {
+            if (env.type == Envelope.PRIVATE) acknowledge(env)
+            // It reached me outside the server, so tell its carriers it arrived
+            if (from !is ServerClient) receiveAck(Ack.of(me, env), null)
+        }
+        carry?.let { c -> if (c.hops > 0) links.toList().filter { it !== from }.forEach { it.offer(c) } }
+        return Outcome.NEW
+    }
+
+    /** A proof of arrival that stops carrying an envelope. Passes between phones up to the server. */
+    fun receiveAck(a: Ack, from: Link?): Boolean {
+        if (!a.isValid() || !store.putAck(a, now() + 9 * DAY)) return false
+        // My own message is only released by the recipient's encrypted receipt, which changes its state
+        val own = a.envelopeKey.startsWith(me.id)
+        if (!own || store.carried().any { it.env.dedupeKey == a.envelopeKey && it.env.type == Envelope.RECEIPT }) store.dropCarried(a.envelopeKey)
+        links.toList().filter { it !== from }.forEach { it.offerAck(a) }
+        return true
+    }
+
+    private fun acknowledge(env: Envelope) {
+        val card = store.card(env.senderId) ?: return
+        val plain = JSONObject().put("k", "receipt").put("ids", JSONArray().put(env.idHex)).toString().toByteArray()
+        launch(Envelope.private(me, card, plain, now(), TTL, Envelope.RECEIPT), null)
+    }
+
+    private fun applyReceipt(env: Envelope, content: JSONObject, via: String) {
+        val ids = content.optJSONArray("ids") ?: return
+        for (i in 0 until minOf(ids.length(), 500)) {
+            val key = "${me.id}:${ids.optString(i)}"
+            val m = store.message(key) ?: continue
+            // A receipt from anyone but the recipient is worthless
+            if (!m.mine || m.chatId != env.senderId) continue
+            store.setStatus(key, Status.DELIVERED, via)
+            store.dropCarried(key)
+        }
+    }
+
+    /** The next hop really has it: a server sent stored, or a phone confirmed the write. */
+    fun handedOver(key: String, via: String) {
+        val m = store.message(key) ?: return
+        if (m.mine && m.status == Status.SAVED) store.setStatus(key, Status.ON_WAY, via)
+    }
+
+    fun learnCard(card: Card): Boolean {
+        if (!card.isValid()) return false
+        val old = store.card(card.id)
+        if (old == null || card.ts > old.ts) store.putCard(card)
+        return true
+    }
+
+    fun live(): List<Carried> = store.carried().filter { it.expiresMs > now() }
+
+    private fun expiry(e: Envelope) = e.createdMs + minOf(e.ttlSeconds, TTL) * 1000
+
+    private fun allowRoom(sender: String): Boolean {
+        val q = roomRate.getOrPut(sender) { ArrayDeque() }
+        while (q.isNotEmpty() && q.first() < now() - 60_000) q.removeFirst()
+        if (q.size >= ROOM_PER_MINUTE) return false
+        q.addLast(now())
+        if (roomRate.size > 5000) roomRate.entries.removeAll { it.value.isEmpty() || it.value.last() < now() - 60_000 }
+        return true
+    }
+
+    private fun parse(b: ByteArray?): JSONObject? = try { b?.let { JSONObject(String(it)) } } catch (_: JSONException) { null }
+
+    companion object {
+        const val MAX_HOPS = 7
+        const val DAY = 86_400_000L
+        const val TTL = 7 * 86_400L
+        const val SEEN_EXTRA = 2 * DAY
+        const val MAX_TEXT = 8000
+        /** Stands in the text of a missed call. The UI shows its own words for it. */
+        const val MISSED = "\u0001missed"
+        /** A file or a kind of message this version cannot show. */
+        const val UNSUPPORTED = "\u0001unsupported"
+        /** Above the server's limit (10), because sync after an outage comes in one burst. */
+        const val ROOM_PER_MINUTE = 200
+    }
+}
