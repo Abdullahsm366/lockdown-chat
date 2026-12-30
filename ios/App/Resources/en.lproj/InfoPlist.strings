@@ -1,3 +1,5 @@
 "NSLocalNetworkUsageDescription" = "To find the home computer on your Wi-Fi and exchange messages through it.";
 "NSBluetoothAlwaysUsageDescription" = "To find people around you who use the app and exchange messages with them.";
-"NSCameraUsageDescription" = "To scan the code on the home computer.";
+"NSCameraUsageDescription" = "To scan the code on the home computer, and to take the photos and videos that you choose to send.";
+"NSMicrophoneUsageDescription" = "To record voice messages, and sound in the videos that you take here.";
+"NSPhotoLibraryAddUsageDescription" = "To save a photo or video that you received, when you ask for it.";

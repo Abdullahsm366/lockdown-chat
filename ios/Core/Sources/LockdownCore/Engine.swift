@@ -23,6 +23,9 @@ public struct Message: Identifiable, Equatable {
     public let status: Status, via: String
     public var id: String { key }
     public var file: FileNote? { kind == .file ? FileNote.from(text: text) : nil }
+    public init(key: String, chat: String, sender: String, mine: Bool, kind: Kind, text: String, time: Int64, status: Status, via: String) {
+        self.key = key; self.chat = chat; self.sender = sender; self.mine = mine; self.kind = kind; self.text = text; self.time = time; self.status = status; self.via = via
+    }
     public var voiceMs: Int { kind == .voice ? Int(text) ?? 0 : 0 }
 }
 

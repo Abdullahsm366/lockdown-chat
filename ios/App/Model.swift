@@ -20,6 +20,8 @@ struct NodeState {
     var phase = ServerPhase.none, serverName = "", serverId: String?
     /// Key of the text that explains what went wrong.
     var problem: String?
+    /// Files on their way, by their name in the message.
+    var transfers: [String: Transfers.Progress] = [:], maxFile: Int64 = 25 << 20
     var servers: [ServerInfo] = [], found: [ServerInfo] = []
     var area: [AreaServer] = [], areaKnown = 0
     var online: Set<String> = [], nearby: Set<String> = [], blocked: Set<String> = []
@@ -34,7 +36,7 @@ struct NodeState {
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String) }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String) }
 enum Tab: Hashable { case radar, chats, hood, settings }
 
 @MainActor @Observable
@@ -45,14 +47,17 @@ final class AppModel {
     /// Stays true until the last welcome page is done.
     var welcoming = false
     @ObservationIgnored private(set) var node: Node!
+    @ObservationIgnored private(set) var voice: Voice!
     @ObservationIgnored private var task = UIBackgroundTaskIdentifier.invalid
 
-    init() { node = Node { [weak self] s in Task { @MainActor in self?.state = s } } }
+    init() { node = Node { [weak self] s in Task { @MainActor in self?.state = s } }; voice = Voice(node) }
 
     func openChat(_ id: String) { tab = .chats; path = [.chat(id)] }
 
     func active(_ on: Bool) {
         node.setForeground(on)
+        // The app does not listen or play in the background
+        if !on { voice.finish(send: false); voice.stop() }
         if on { endTask() } else if task == .invalid {
             // The system gives about half a minute to finish sending
             task = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endTask() }

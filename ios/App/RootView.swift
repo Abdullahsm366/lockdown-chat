@@ -31,6 +31,7 @@ struct RootView: View {
                     case .chat(let id): ConversationView(chat: id)
                     case .safety(let id): SafetyView(id: id)
                     case .message(let k): MessageView(key: k)
+                    case .file(let k): FileView(key: k)
                     }
                 }
             }

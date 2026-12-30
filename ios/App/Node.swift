@@ -26,6 +26,7 @@ final class Node {
     private var invite: Card?
     private var retry: DispatchWorkItem?
     private var publishing = false, revision = 0
+    private var files: Transfers!, packing: [String: Task<Void, Never>] = [:]
     /// This phone's clock and the server's are more than a day apart.
     private var clocksDiffer = false
 
@@ -51,6 +52,10 @@ final class Node {
                 try Keys.save(me)
             }
             store["started"] = "1"
+            files = try Transfers(Self.dir, store, queue: queue, now: { [unowned self] in self.now() }, host: .init(
+                server: { [unowned self] in self.phase == .online ? self.client : nil },
+                waiting: { [unowned self] in self.store.outgoing().compactMap(\.file).filter { self.packing[$0.blob] == nil && Transfers.size(Self.file($0)) == $0.size } },
+                uploaded: { [unowned self] in self.uploaded($0, $1) }, changed: { [unowned self] in self.publish() }))
         } catch {
             // Nothing is replaced: the phone may be locked since it restarted. Try again soon.
             failed = true; publish()
@@ -59,6 +64,10 @@ final class Node {
         }
         failed = false
         store.cleanup(now())
+        Media.clean()
+        // A video whose shrinking was cut short
+        for m in store.outgoing() where m.file.map({ Transfers.size(Self.file($0)) == $0.size }) != true { store.deleteMessage(m.key) }
+        files.sweep(Set(store.files().map(\.blob)))
         engine = Engine(me, store) { [unowned self] in self.now() }
         engine.relay = store["relay"] != "0"
         engine.onMessage = { [unowned self] in self.arrived($0) }
@@ -71,7 +80,7 @@ final class Node {
     }
 
     private func housekeeping() {
-        queue.asyncAfter(deadline: .now() + 3600) { self.store.cleanup(self.now()); self.rotate(); self.housekeeping(); self.touch() }
+        queue.asyncAfter(deadline: .now() + 3600) { self.store.cleanup(self.now()); self.files.sweep(Set(self.store.files().map(\.blob))); self.rotate(); self.housekeeping(); self.touch() }
     }
 
     private func rotate() {
@@ -94,6 +103,8 @@ final class Node {
 
     private func arrived(_ m: Message) {
         touch()
+        // Small pictures from people I talk to come by themselves
+        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, store.wroteTo(m.sender) { files.fetch(n) }
         guard m.chat != Engine.roomChat, !(foreground && openChat == m.chat) else { return }
         let c = UNMutableNotificationContent()
         c.title = store.card(m.sender)?.name ?? tr("n_unknown")
@@ -138,7 +149,80 @@ final class Node {
         let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Engine.maxText))
         on { n in if n.card != nil, !t.isEmpty { n.engine.send(chat, t); n.touch() } }
     }
-    func resend(_ key: String) { on { n in if let m = n.store.message(key), m.mine, m.kind == .text, n.engine.send(m.chat, m.text) != nil { n.store.deleteMessage(key); n.touch() } } }
+    func resend(_ key: String) { on { n in
+        guard let m = n.store.message(key), m.mine else { return }
+        switch m.kind {
+        case .text: if n.engine.send(m.chat, m.text) == nil { return }
+        case .voice: if n.store.media(key).flatMap({ n.engine.sendVoice(m.chat, ms: m.voiceMs, $0) }) == nil { return }
+        case .file:
+            // Its copy on the server is gone by now, so it goes up again under a new key
+            guard let old = m.file else { return }
+            let new = FileNote(name: old.name, mime: old.mime, size: old.size, ms: old.ms, w: old.w, h: old.h, thumb: old.thumb)
+            guard (try? FileManager.default.moveItem(at: Self.file(old), to: Self.file(new))) != nil else { return }
+            n.hold(m.chat, new); n.files.next()
+        default: return
+        }
+        n.store.deleteMessage(key); n.touch()
+    } }
+
+    // MARK: Voice and files
+
+    static let dir = URL.applicationSupportDirectory.appending(path: "Lockdown/files", directoryHint: .isDirectory)
+    static func file(_ n: FileNote) -> URL { dir.appending(path: n.blob) }
+
+    func sendVoice(_ chat: String, _ ms: Int, _ clip: Data) { on { $0.engine.sendVoice(chat, ms: ms, clip); $0.touch() } }
+    func heard(_ key: String) { on { $0.store.setHeard(key); $0.touch() } }
+
+    /// Shows a file of mine in its conversation before it is on a server.
+    private func hold(_ chat: String, _ n: FileNote) {
+        store.add(Message(key: Store.out + n.blob, chat: chat, sender: me.id, mine: true, kind: .file, text: n.text, time: now(), status: .saved, via: ""))
+    }
+    func sendFile(_ chat: String, _ p: Picked) {
+        let thumb = p.thumb.map(Media.thumb) ?? ""
+        on { n in
+            let note = FileNote(name: p.name, mime: p.mime, size: p.size, ms: p.ms, w: p.w, h: p.h, thumb: thumb), name = note.blob, to = Self.file(note)
+            if p.isVideo {
+                n.packing[name] = Task { [weak n] in
+                    let ok = await Media.shrink(p, to: to) { at in n?.on { if $0.packing[name] != nil { $0.files.show(name, .init(.packing, Int64(at * 100), 100)) } } }
+                    n?.on { $0.packed(name, chat, note, ok) }
+                }
+                n.hold(chat, note)
+                n.files.show(name, .init(.packing, 0, 100))
+            } else {
+                guard (try? FileManager.default.moveItem(at: p.url, to: to)) != nil else { return }
+                n.hold(chat, note); n.files.next()
+            }
+            n.touch()
+        }
+    }
+    private func packed(_ name: String, _ chat: String, _ note: FileNote, _ ok: Bool) {
+        packing[name] = nil
+        let size = Transfers.size(Self.file(note)) ?? 0
+        // Taken back meanwhile
+        guard store.message(Store.out + name) != nil else { return files.delete(name) }
+        guard ok, size > 0, size <= maxFile else { files.show(name, .init(.failed)); return }
+        hold(chat, note.renamed(name, size: size))
+        files.show(name, nil); touch(); files.next()
+    }
+    private func uploaded(_ local: String, _ note: FileNote) {
+        guard let m = store.message(Store.out + local) else { return }
+        if engine.sendFile(m.chat, note) != nil { store.deleteMessage(m.key) }
+        touch()
+    }
+    /// Fetches a file that came, or tries one that failed again.
+    func fetchFile(_ key: String) { on { n in
+        guard let f = n.store.message(key)?.file else { return }
+        let free = (try? Self.dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
+        if free < f.size * 2 + 20_000_000 { n.problem = "e_space"; n.publish() } else { n.files.fetch(f) }
+    } }
+    /// Stops a download, or takes back a file that is not on a server yet.
+    func stopFile(_ key: String) { on { n in
+        guard let f = n.store.message(key)?.file else { return }
+        guard key.hasPrefix(Store.out) else { return n.files.stop(f.blob) }
+        n.packing.removeValue(forKey: f.blob)?.cancel()
+        n.files.delete(f.blob); n.store.deleteMessage(key); n.touch()
+    } }
+    private var maxFile: Int64 { (client?.maxBlob ?? 25 << 20) - 16 }
     func opened(_ chat: String?) { on { $0.openChat = chat; if let chat { $0.markRead(chat) } } }
     private func markRead(_ chat: String) {
         guard store.unread(chat) > 0 else { return }
@@ -149,7 +233,10 @@ final class Node {
         touch()
     }
     func setBlocked(_ id: String, _ v: Bool) { on { $0.store.setBlocked(id, v); $0.touch() } }
-    func deleteChat(_ id: String) { on { $0.store.deleteChat(id); $0.touch() } }
+    func deleteChat(_ id: String) { on { n in
+        for f in n.store.files(id) { n.packing.removeValue(forKey: f.blob)?.cancel(); n.files.delete(f.blob) }
+        n.store.deleteChat(id); n.touch()
+    } }
     func connect(_ s: ServerInfo) { on { n in if let id = s.id { n.halted.remove(id) }; n.dropServer(); n.attempts = 0; n.problem = nil; n.dial(s) } }
     func forget(_ id: String) { on { n in n.store.dropServer(id); if n.current?.id == id { n.dropServer(); n.current = nil; n.reconnect(0.5) }; n.publish() } }
     func answerInvite(_ id: String, _ join: Bool) { on { n in n.store["join:\(id)"] = join ? "1" : "0"; if n.invite?.id == id { n.invite = nil }; n.publish() } }
@@ -192,7 +279,7 @@ final class Node {
             self.store["keepDays"] = String(days)
             self.store.putServer(full, self.now())
             self.current = full; self.phase = .online; self.problem = self.clocksDiffer ? "e_clock" : nil; self.attempts = 0; self.nextServer = 0
-            self.touch()
+            self.touch(); self.files.next()
         }
         e.presence = { [weak self] in self?.online = $0; self?.publish() }
         e.changed = { [weak self] in self?.touch() }
@@ -210,6 +297,7 @@ final class Node {
         e.closed = { [weak self] code, again in
             guard let self else { return }
             self.client = nil; self.online = []; self.area = []; self.areaKnown = 0
+            self.files.dropped()
             if code == "closed_by_app" { return }
             self.problem = Self.explain(code) ?? self.problem
             if !again, let id = s.id { self.halted.insert(id) }
@@ -278,6 +366,7 @@ final class Node {
         let people = mesh.people
         s.loaded = true; s.myId = me.id; s.myName = card?.name
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
+        s.transfers = files.all; s.maxFile = maxFile
         s.phase = phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
         s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = store.blocked()
@@ -304,6 +393,8 @@ func shownText(_ m: Message) -> String {
     switch m.kind {
     case .missed: tr(m.mine ? "missed_mine" : "missed")
     case .unsupported: tr("unsupported")
+    case .voice: tr("voice_msg", minutes(m.voiceMs))
+    case .file: m.file.map { $0.isPicture ? tr("photo") : $0.isVideo ? tr("video") : "\u{2068}\($0.name)\u{2069}" } ?? tr("a_file")
     case .text: m.status == .unreadable ? tr("unreadable") : m.text
     }
 }

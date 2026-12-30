@@ -1,4 +1,5 @@
 import LockdownCore
+import PhotosUI
 import SwiftUI
 
 extension NodeState {
@@ -69,6 +70,13 @@ struct ConversationView: View {
     let chat: String
     @State private var list: [Message] = []
     @State private var draft = ""
+    @State private var unheard = Set<String>()
+    @State private var attached: Attachment?
+    @State private var library = false, browsing = false, camera: CameraUse?
+    @State private var item: PhotosPickerItem?
+    /// Waits until the camera has closed, because two sheets cannot trade places.
+    @State private var shot: Attachment?
+    private enum CameraUse: String, Identifiable { case photo, film; var id: String { rawValue } }
     private var isRoom: Bool { chat == Engine.roomChat }
 
     var body: some View {
@@ -80,9 +88,10 @@ struct ConversationView: View {
                 LazyVStack(spacing: isRoom ? 18 : 10) {
                     if isRoom { if list.isEmpty { Text(tr("room_empty")).font(.text).foregroundStyle(Color(.inkSoft)).frame(maxWidth: .infinity, alignment: .leading) } }
                     else { Label(tr("encrypted"), systemImage: "lock").font(.small).foregroundStyle(Color(.inkSoft)) }
-                    ForEach(list) { x in if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender]) } else { Bubble(x: x) { m.path.append(.message(x.key)) } } }
+                    ForEach(list) { x in if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender], fresh: unheard.contains(x.key)) } else { Bubble(x: x, fresh: unheard.contains(x.key)) { m.path.append(.message(x.key)) } } }
                 }.padding(16)
             }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+            if let p = m.voice.problem { Notice(title: tr(p), text: "", button: p == "need_mic" ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.voice.problem = nil } }
             composer(enabled: isRoom || (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom && s.noRoute(chat) ? tr("no_route_b") : nil)
         }
         .background(Color(.bg)).foregroundStyle(Color(.ink))
@@ -98,10 +107,15 @@ struct ConversationView: View {
         }
         .task(id: s.revision) {
             let chat = chat
-            list = await m.node.read({ $0.messages(chat) }, fallback: list)
+            (list, unheard) = await m.node.read({ ($0.messages(chat), $0.unheard(chat)) }, fallback: (list, unheard))
             m.node.opened(chat)
         }
-        .onDisappear { m.node.opened(nil) }
+        .onDisappear { m.node.opened(nil); m.voice.finish(send: false) }
+        .photosPicker(isPresented: $library, selection: $item, matching: .any(of: [.images, .videos]))
+        .onChange(of: item) { if let item { attached = .library(item) }; item = nil }
+        .fileImporter(isPresented: $browsing, allowedContentTypes: [.item]) { if case .success(let u) = $0 { attached = .file(u) } }
+        .fullScreenCover(item: $camera, onDismiss: { attached = shot; shot = nil }) { use in Camera(video: use == .film) { shot = $0; camera = nil }.ignoresSafeArea() }
+        .sheet(item: $attached) { AttachView(what: $0, chat: chat) }
     }
 
     private func composer(enabled: Bool, hint: String, note: String?) -> some View {
@@ -110,37 +124,60 @@ struct ConversationView: View {
             Divider()
             if let note { Text(note).font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 16) }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(hint, text: $draft, axis: .vertical).lineLimit(1...5).padding(.vertical, 8).modifier(Field()).disabled(!enabled).accessibilityIdentifier("composer")
-                Button { m.node.send(chat, draft); draft = "" } label: {
+                if m.voice.recording == chat { RecordingBar() } else {
+                    attachMenu.disabled(!enabled)
+                    TextField(hint, text: $draft, axis: .vertical).lineLimit(1...5).padding(.vertical, 8).modifier(Field()).disabled(!enabled).accessibilityIdentifier("composer")
+                }
+                if !isRoom && enabled && draft.isEmpty { TalkButton(chat: chat) } else { Button { m.node.send(chat, draft); draft = "" } label: {
                     Image(systemName: "paperplane.fill").foregroundStyle(on ? Color(.onLamp) : Color(.outline)).frame(width: 52, height: 52).background(on ? Color(.lamp) : Color(.surfaceRaised), in: .rect(cornerRadius: 12))
-                }.disabled(!on).accessibilityLabel(tr("send")).accessibilityIdentifier("send")
+                }.disabled(!on).accessibilityLabel(tr("send")).accessibilityIdentifier("send") }
             }.padding(.horizontal, 12).padding(.bottom, 10)
         }.background(Color(.bg))
+    }
+
+    private var attachMenu: some View {
+        Menu {
+            if Camera.exists {
+                Button(tr("take_photo"), systemImage: "camera") { camera = .photo }
+                Button(tr("record_video"), systemImage: "video") { camera = .film }
+            }
+            Button(tr("from_gallery"), systemImage: "photo.on.rectangle") { library = true }
+            Button(tr("a_file"), systemImage: "doc") { browsing = true }
+        } label: { Image(systemName: "paperclip").foregroundStyle(Color(.accent)).frame(width: 44, height: 52).contentShape(.rect) }
+            .accessibilityLabel(tr("more")).accessibilityIdentifier("attach")
+    }
+}
+
+/// What a message holds: words, a recording or a file.
+private struct Content: View {
+    let x: Message, fresh: Bool
+    var body: some View {
+        if x.kind == .voice { VoiceRow(x: x, fresh: fresh && !x.mine) } else if let n = x.file { FileCard(x: x, n: n) } else { Text(shownText(x)).font(.text).textSelection(.enabled) }
     }
 }
 
 private struct RoomRow: View {
-    let x: Message, name: String?
+    let x: Message, name: String?, fresh: Bool
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Initial(name: name, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) { Text(name ?? tr("no_card")).font(.strong); Text(clock(x.time)).font(.small).foregroundStyle(Color(.inkSoft)) }
-                Text(shownText(x)).font(.text).textSelection(.enabled)
+                Content(x: x, fresh: fresh)
                 if x.mine && x.status == .saved { Text(tr("st_saved")).font(.small).foregroundStyle(Color(.inkSoft)) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.accessibilityElement(children: .combine)
+        }.accessibilityElement(children: x.kind == .voice || x.kind == .file ? .contain : .combine)
     }
 }
 
 private struct Bubble: View {
-    let x: Message
+    let x: Message, fresh: Bool
     let details: () -> Void
     var body: some View {
         let saved = x.mine && x.status == .saved
         let shape = UnevenRoundedRectangle(topLeadingRadius: x.mine ? 20 : 4, bottomLeadingRadius: 20, bottomTrailingRadius: 20, topTrailingRadius: x.mine ? 4 : 20)
         VStack(alignment: x.mine ? .trailing : .leading, spacing: 0) {
-            Text(shownText(x)).font(.text).textSelection(.enabled).padding(.horizontal, 15).padding(.vertical, 10)
+            Content(x: x, fresh: fresh).padding(.horizontal, 15).padding(.vertical, 10)
                 .background(saved ? Color(.bg) : x.mine ? Color(.bubbleMine) : Color(.surfaceRaised), in: shape)
                 .overlay { if saved { shape.stroke(Color(.outline), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) } }
                 .frame(maxWidth: 286, alignment: x.mine ? .trailing : .leading)
@@ -190,6 +227,7 @@ struct MessageView: View {
                 } else if x.status != .delivered {
                     Text(tr("w_keep", String(m.state.keepDays))).font(.second).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
                 }
+                if x.kind == .file { Text(tr("w_file")).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Text(tr("w_read")).font(.small).foregroundStyle(Color(.inkSoft))
             }
         }.task(id: m.state.revision) { let key = key; x = await m.node.read({ $0.message(key) }, fallback: nil) }

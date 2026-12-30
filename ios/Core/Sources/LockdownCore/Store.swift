@@ -149,7 +149,7 @@ public final class Store {
         }
     }
     /// Whether I ever wrote to this person.
-    func wroteTo(_ id: String) -> Bool { !q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { _ in 1 }.isEmpty }
+    public func wroteTo(_ id: String) -> Bool { !q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { _ in 1 }.isEmpty }
     public func names() -> [String: String] { Dictionary(q("SELECT id,name FROM cards") { ($0.str(0), $0.str(1)) }, uniquingKeysWith: { a, _ in a }) }
 
     public func isBlocked(_ id: String) -> Bool { !q("SELECT 1 FROM blocked WHERE id=?", id) { _ in 1 }.isEmpty }

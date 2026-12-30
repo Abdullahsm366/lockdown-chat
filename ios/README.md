@@ -21,9 +21,9 @@ GitHub Actions builds an unsigned `LockdownChat-unsigned.ipa` for each change. A
 
 ## What works
 
-Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, blocking, the radar, and passing messages on over Bluetooth.
+Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, blocking, the radar, passing messages on over Bluetooth, voice messages, photos, videos and files up to 25 MB.
 
-Not yet: calls, push-to-talk, voice messages, photos and files. A file or voice message from someone else is shown as something this version cannot open.
+Not yet: calls and push-to-talk.
 
 ## Limits of the iPhone
 
