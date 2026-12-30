@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server control · Lockdown Chat</title>
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/brand/tokens/tokens.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="admin">
+  <header class="row noprint">
+    <img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat">
+    <div class="grow"><h1 id="name"></h1><p id="status" class="soft" role="status"></p></div>
+    <button class="lang"></button>
+    <button id="stop" class="danger">Stop server</button>
+  </header>
+  <p id="lost" class="warn" hidden>Lost contact with the server. If you stopped it, start the program again.</p>
+  <div class="cols">
+    <section class="panel stack poster">
+      <h2>Phones join here</h2>
+      <p id="noNet" class="warn" hidden>This computer is not on any network. Connect it to the router or repeater.</p>
+      <div id="joinArea" class="stack">
+        <div class="qrs">
+          <figure id="wifiFig"><img id="wifiQr" alt="Code to join the Wi-Fi network"><figcaption>1. Scan to join the Wi-Fi</figcaption></figure>
+          <figure><img id="qr" alt="Code to open the chat"><figcaption id="qrCap"></figcaption></figure>
+        </div>
+        <p>Or type this address in the phone's browser, on the same network:</p>
+        <p class="big ltr" id="url"></p>
+        <p id="codeLine">Join code: <span class="big ltr" id="code"></span></p>
+        <div class="row noprint"><label for="addr">This computer's address</label><select id="addr"></select><button id="print">Print</button></div>
+      </div>
+      <fieldset class="noprint stack" id="modes">
+        <legend><b>Who can join?</b></legend>
+        <label class="choice"><input type="radio" name="mode" value="open"><span>Anyone on the network</span></label>
+        <label class="choice"><input type="radio" name="mode" value="code"><span>Only people with the join code</span></label>
+        <label class="choice"><input type="radio" name="mode" value="closed"><span>No one new. Current members stay</span></label>
+        <button id="rotate">Change the join code</button>
+      </fieldset>
+    </section>
+
+    <section class="panel stack">
+      <h2>Neighbourhood network</h2>
+      <p id="netState" role="status"></p>
+      <p id="netWarn" class="warn" hidden></p>
+      <ul id="links" class="list"></ul>
+      <div><p><b>Neighbourhood key</b></p><p class="big ltr" id="netKey"></p>
+      <small>Enter it on every computer you want in the network. Give it only to server owners.</small></div>
+      <div><label for="newKey">Join another neighbourhood network</label>
+        <div class="row"><input type="text" id="newKey" class="ltr grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button id="setKey">Join network</button></div></div>
+      <div><label for="peer">Link a server by address <small>if it does not appear by itself</small></label>
+        <div class="row"><input type="text" id="peer" class="ltr grow" placeholder="192.168.1.20" autocomplete="off"><button id="addPeer">Link</button></div>
+        <small>This server's address for others: <span id="myPeer" class="ltr"></span></small></div>
+      <ul id="manual" class="list"></ul>
+    </section>
+
+    <section class="panel stack">
+      <h2>This computer's connections</h2>
+      <ul id="cards" class="list"></ul>
+
+      <div id="wifiBox" class="stack">
+        <div class="row"><h3 class="grow">Wi-Fi</h3><button id="scan">Find networks</button></div>
+        <p id="wifiMsg" role="status" hidden></p>
+        <button id="openLocation" hidden>Open the location setting in Windows</button>
+        <ul id="nets" class="list"></ul>
+        <form id="joinForm" class="stack" hidden>
+          <div><label for="jname">Network name</label><input type="text" id="jname" maxlength="32" autocomplete="off"></div>
+          <div id="jpassBox"><label for="jpass">Password</label><input type="password" id="jpass" class="ltr" maxlength="63" autocomplete="off"></div>
+          <div class="row"><button type="submit" class="main">Connect</button><button type="button" id="jcancel">Cancel</button></div>
+        </form>
+        <button id="typeNet">Connect to a hidden network, or type its name</button>
+      </div>
+
+      <div id="apBox" class="stack">
+        <h3>Broadcast a network from this computer</h3>
+        <p id="apState" role="status"></p>
+        <form id="apForm" class="stack">
+          <div><label for="apName">Network name that phones will see</label><input type="text" id="apName" maxlength="32" autocomplete="off"></div>
+          <div><label for="apPass">Its password <small>8 to 63 English letters or digits</small></label><input type="text" id="apPass" class="ltr" maxlength="63" autocomplete="off"></div>
+          <button type="submit" class="main">Start broadcasting</button>
+        </form>
+        <button id="apStop" class="danger" hidden>Stop broadcasting</button>
+        <button id="openHotspot" hidden>Open the hotspot in Windows Settings</button>
+      </div>
+
+      <div id="btBox" class="stack">
+        <div class="row"><h3 class="grow">Bluetooth</h3><button id="btSwitch"></button></div>
+        <p id="btState" role="status"></p>
+        <ul id="btLinks" class="list"></ul>
+      </div>
+    </section>
+
+    <section class="panel stack">
+      <h2>People <small id="count"></small></h2>
+      <input type="text" id="find" placeholder="Search names" aria-label="Search names">
+      <ul id="members" class="list"></ul>
+      <div id="blockedBox" hidden><h3>Blocked on this server</h3><ul id="blocked" class="list"></ul></div>
+    </section>
+
+    <section class="panel stack">
+      <h2>Settings</h2>
+      <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
+      <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
+      <button id="saveName" class="main">Save name</button>
+      <div><label for="wname">Wi-Fi network name</label><input type="text" id="wname" maxlength="32" autocomplete="off"></div>
+      <div><label for="wpass">Wi-Fi password</label><input type="text" id="wpass" class="ltr" maxlength="63" autocomplete="off"></div>
+      <small>Optional. They go inside the QR code so a phone joins the network with one scan. Anyone who scans it can read them.</small>
+      <button id="saveWifi" class="main">Save Wi-Fi</button>
+      <p id="apk"></p>
+      <small id="info"></small>
+    </section>
+  </div>
+  <footer class="soft foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span></footer>
+</main>
+<script src="/ar.js"></script>
+<script src="/i18n.js"></script>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

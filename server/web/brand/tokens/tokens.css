@@ -1,0 +1,78 @@
+/* Lockdown Chat brand tokens. Fonts are local files: works offline. */
+@font-face { font-family: 'Alexandria'; src: url('../fonts/Alexandria-Light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Alexandria'; src: url('../fonts/Alexandria-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Alexandria'; src: url('../fonts/Alexandria-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Vazirmatn'; src: url('../fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --font-title: 'Alexandria', system-ui, sans-serif;
+  --font-text: 'Vazirmatn', system-ui, sans-serif;
+  --bg: #FFF8F6;
+  --surface: #FFFFFF;
+  --surface-raised: #F6E6E8;
+  --divider: #E8D5DA;
+  --outline: #8A6F8E;
+  --ink: #2A1030;
+  --ink-soft: #674E6D;
+  --lamp: #FF9B5E;
+  --on-lamp: #2A1030;
+  --accent: #B83E08;
+  --bubble-mine: #FFD8C2;
+  --wifi: #0A6A86;
+  --bluetooth: #4A48C4;
+  --server: #B83E08;
+  --success: #1C734A;
+  --warning: #855600;
+  --danger: #B21238;
+  --danger-fill: #C2183F;
+  --on-danger-fill: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme='light']) {
+  --bg: #1B0A21;
+  --surface: #2A1230;
+  --surface-raised: #3B1E44;
+  --divider: #4B2D54;
+  --outline: #93769B;
+  --ink: #FFF1EC;
+  --ink-soft: #CBB5D0;
+  --lamp: #FF9B5E;
+  --on-lamp: #2A1030;
+  --accent: #FF9B5E;
+  --bubble-mine: #74320F;
+  --wifi: #6FCDE8;
+  --bluetooth: #B0B2FF;
+  --server: #FF9B5E;
+  --success: #74D6A4;
+  --warning: #FFD35F;
+  --danger: #FF92A5;
+  --danger-fill: #C2183F;
+  --on-danger-fill: #FFFFFF;
+}
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1B0A21;
+  --surface: #2A1230;
+  --surface-raised: #3B1E44;
+  --divider: #4B2D54;
+  --outline: #93769B;
+  --ink: #FFF1EC;
+  --ink-soft: #CBB5D0;
+  --lamp: #FF9B5E;
+  --on-lamp: #2A1030;
+  --accent: #FF9B5E;
+  --bubble-mine: #74320F;
+  --wifi: #6FCDE8;
+  --bluetooth: #B0B2FF;
+  --server: #FF9B5E;
+  --success: #74D6A4;
+  --warning: #FFD35F;
+  --danger: #FF92A5;
+  --danger-fill: #C2183F;
+  --on-danger-fill: #FFFFFF;
+}
+:root[data-theme='light'] { color-scheme: light; }

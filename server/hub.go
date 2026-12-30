@@ -1,0 +1,680 @@
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"log"
+	"net"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	protoVersion = 1
+	maxFrame     = 256 << 10
+	maxConns     = 1000
+)
+
+var blobRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+type clientMsg struct {
+	T            string `json:"t"`
+	V            int    `json:"v"`
+	Card         Card   `json:"card"`
+	Sig          string `json:"sig"`
+	JoinProof    string `json:"joinProof"`
+	RoomAfter    uint64 `json:"roomAfter"`
+	MembersAfter uint64 `json:"membersAfter"`
+	Env          string `json:"env"`
+	Seq          uint64 `json:"seq"`
+	Size         int64  `json:"size"`
+	Req          string `json:"req"`
+
+	To   string `json:"to"`
+	P    int    `json:"p"`
+	N    int64  `json:"n"`
+	Data []byte `json:"data"`
+
+	List []proxyFor `json:"list"`
+	Key  string     `json:"key"`
+}
+
+type conn struct {
+	id           string
+	ws           *websocket.Conn
+	out          chan any
+	wake         chan struct{}
+	cancel       context.CancelFunc
+	roomAfter    uint64
+	membersAfter uint64
+	bucket       bucket
+	live         liveQueue
+	flow         *flow  // video going out
+	heavy        int64  // video bytes that came in
+	bytes        bucket // live traffic
+	rtt          atomic.Int64
+	area         map[string]bool  // who we said is connected elsewhere; guarded by Hub.mu
+	proxy        map[string]int64 // people this phone carries mail for, until when; guarded by Hub.mu
+}
+
+type proxyFor struct {
+	Card  Card   `json:"card"`
+	Until int64  `json:"until"`
+	Sig   string `json:"sig"`
+}
+
+const (
+	maxProxy     = 8
+	maxProxyTime = int64(time.Hour / time.Millisecond)
+)
+
+func proxyPayload(courier string, until int64) []byte {
+	return []byte("LDC1-proxy\n" + courier + "\n" + strconv.FormatInt(until, 10))
+}
+
+func ackPayload(key string) []byte { return []byte("LDC1-ack\n" + key) }
+
+func (c *conn) push(v any) {
+	select {
+	case c.out <- v:
+	default: // the client is not reading; it will resync when it reconnects
+		c.cancel()
+	}
+}
+
+func (c *conn) poke() {
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+}
+
+// bucket is a token bucket rate limiter.
+type bucket struct {
+	tokens, max, perSec float64
+	last                time.Time
+}
+
+func newBucket(max, perSec float64) bucket {
+	return bucket{tokens: max, max: max, perSec: perSec, last: time.Now()}
+}
+
+func (b *bucket) take() bool { return b.takeN(1) }
+
+func (b *bucket) takeN(n float64) bool {
+	t := time.Now()
+	b.tokens = min(b.max, b.tokens+t.Sub(b.last).Seconds()*b.perSec)
+	b.last = t
+	if b.tokens < n {
+		return false
+	}
+	b.tokens -= n
+	return true
+}
+
+type Hub struct {
+	st     *Store
+	mesh   *Mesh
+	bridge *Bridge // phones reached over Bluetooth
+	mu     sync.Mutex
+	conns  map[string]*conn
+	open   int
+	fails  map[string]*bucket // wrong codes and signatures, per IP
+	news   map[string]*bucket // new identities, per IP
+	rooms  map[string]*bucket // public room messages, per sender
+}
+
+func newHub(st *Store) *Hub {
+	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}}
+}
+
+func (h *Hub) take(m map[string]*bucket, key string, max, perSec float64) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	b := m[key]
+	if b == nil {
+		if len(m) > 10000 {
+			clear(m)
+		}
+		n := newBucket(max, perSec)
+		b = &n
+		m[key] = b
+	}
+	return b.take()
+}
+
+func (h *Hub) locked(ip string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	b := h.fails[ip]
+	return b != nil && b.tokens+time.Since(b.last).Seconds()*b.perSec < 1
+}
+
+func writeJSON(ctx context.Context, ws *websocket.Conn, v any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return ws.Write(ctx, websocket.MessageText, raw)
+}
+
+type obj = map[string]any
+
+func errMsg(code string) obj { return obj{"t": "error", "code": code} }
+
+func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	full := h.open >= maxConns
+	if !full {
+		h.open++
+	}
+	h.mu.Unlock()
+	if full {
+		http.Error(w, "busy", http.StatusServiceUnavailable)
+		return
+	}
+	defer func() { h.mu.Lock(); h.open--; h.mu.Unlock() }()
+
+	// Accept refuses browser requests from another origin by default.
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(maxFrame)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	c, code := h.handshake(ctx, ws, ip)
+	if code != "" {
+		writeJSON(ctx, ws, errMsg(code))
+		ws.Close(websocket.StatusPolicyViolation, code)
+		return
+	}
+	if c == nil {
+		return
+	}
+	c.cancel = cancel
+
+	h.mu.Lock()
+	old := h.conns[c.id]
+	h.conns[c.id] = c
+	online := make([]string, 0, len(h.conns))
+	for id := range h.conns {
+		online = append(online, id)
+	}
+	h.mu.Unlock()
+	if old != nil {
+		old.push(errMsg("replaced"))
+	}
+	defer h.drop(c)
+	if h.st.Blocked(c.id) { // the block may have come during the handshake
+		return
+	}
+	// Written directly, so that nothing else can reach the phone before it.
+	if writeJSON(ctx, ws, obj{"t": "ready", "id": c.id, "name": h.st.Settings().Name, "keepDays": int(h.st.keep.Hours() / 24), "maxBlob": maxBlobSize}) != nil {
+		return
+	}
+	c.push(obj{"t": "presence", "online": online})
+	h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": true})
+	c.poke()
+	h.mesh.PeopleChanged()
+	signal1(h.mesh.area)
+
+	go h.readLoop(ctx, c, ip)
+	go keepAlive(ctx, ws, 20*time.Second, &c.rtt, cancel)
+	h.writeLoop(ctx, c)
+}
+
+func (h *Hub) drop(c *conn) {
+	h.mu.Lock()
+	mine := h.conns[c.id] == c
+	if mine {
+		delete(h.conns, c.id)
+	}
+	h.mu.Unlock()
+	if mine {
+		h.mesh.PeopleChanged()
+		h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": false})
+	}
+}
+
+func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*conn, string) {
+	if h.locked(ip) {
+		return nil, "rate_limited"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	set := h.st.Settings()
+	nonce := randomHex(32)
+	if writeJSON(ctx, ws, obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now()}) != nil {
+		return nil, ""
+	}
+	_, raw, err := ws.Read(ctx)
+	if err != nil {
+		return nil, ""
+	}
+	var m clientMsg
+	if json.Unmarshal(raw, &m) != nil || m.T != "auth" {
+		return nil, "bad_request"
+	}
+	if m.V != protoVersion {
+		return nil, "bad_version"
+	}
+	fail := func(code string) (*conn, string) {
+		h.take(h.fails, ip, 10, 10.0/60)
+		return nil, code
+	}
+	pub := m.Card.check()
+	if pub == nil {
+		return fail("bad_card")
+	}
+	if !ed25519.Verify(pub, authPayload(h.st.id, nonce), decodeKey(m.Sig, 64)) {
+		return fail("bad_signature")
+	}
+	id := hex.EncodeToString(pub)
+	if h.st.Blocked(id) {
+		return nil, "blocked"
+	}
+	if _, known := h.st.Member(id); !known {
+		set = h.st.Settings() // the owner may have changed the rules during the handshake
+		switch set.Join {
+		case "open":
+		case "code":
+			if subtle.ConstantTimeCompare([]byte(joinProof(nonce, set.JoinCode, m.Card.SignKey)), []byte(m.JoinProof)) != 1 {
+				return fail("bad_code")
+			}
+		default:
+			return nil, "join_closed"
+		}
+		if !h.take(h.news, ip, 40, 40.0/3600) { // a repeater can hide many phones behind one IP
+			return nil, "rate_limited"
+		}
+	}
+	fx, err := h.st.Login(id, m.Card)
+	if err == errFull {
+		return nil, err.Error()
+	}
+	if err != nil {
+		log.Print("login: ", err)
+		return nil, "server_error"
+	}
+	h.Notify(fx)
+	c := &conn{id: id, ws: ws, out: make(chan any, 1024), wake: make(chan struct{}, 1), roomAfter: m.RoomAfter, membersAfter: m.MembersAfter, bucket: newBucket(120, 1),
+		live: newLiveQueue(), flow: newFlow(), bytes: newBucket(2*liveBytesSec, liveBytesSec)}
+	c.rtt.Store(-1)
+	return c, ""
+}
+
+// keepAlive measures the round trip and ends a dead connection. It runs beside the writer, so waiting does not hold frames back.
+func keepAlive(ctx context.Context, ws *websocket.Conn, every time.Duration, rtt *atomic.Int64, cancel context.CancelFunc) {
+	defer cancel()
+	for {
+		start := time.Now()
+		pctx, done := context.WithTimeout(ctx, 20*time.Second)
+		err := ws.Ping(pctx)
+		done()
+		if err != nil {
+			return
+		}
+		rtt.Store(time.Since(start).Milliseconds())
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
+}
+
+func (h *Hub) writeLoop(ctx context.Context, c *conn) {
+	inbox := map[string]uint64{} // how far each person's mail was sent on this connection
+	control := func(v any) bool {
+		if writeJSON(ctx, c.ws, v) != nil {
+			return false
+		}
+		if m := v.(obj); m["code"] == "replaced" || m["code"] == "blocked" {
+			c.ws.Close(websocket.StatusPolicyViolation, m["code"].(string))
+			return false
+		}
+		return true
+	}
+	frame := func(it liveItem) bool { return it.stale() || writeJSON(ctx, c.ws, it.msg) == nil }
+	for {
+		ok := true
+		video := c.live[liveVideo]
+		if !c.flow.open() {
+			video = nil // a nil channel is never ready
+		}
+		// Chat goes first, then call signals, audio and video.
+		select {
+		case v := <-c.out:
+			ok = control(v)
+		case <-c.wake:
+			ok = h.sendNews(ctx, c, inbox)
+		default:
+			select {
+			case it := <-c.live[liveSignal]:
+				ok = frame(it)
+			case it := <-c.live[liveAudio]:
+				ok = frame(it)
+			default:
+				select {
+				case <-ctx.Done():
+					return
+				case v := <-c.out:
+					ok = control(v)
+				case <-c.wake:
+					ok = h.sendNews(ctx, c, inbox)
+				case it := <-c.live[liveSignal]:
+					ok = frame(it)
+				case it := <-c.live[liveAudio]:
+					ok = frame(it)
+				case <-c.flow.wake:
+				case it := <-video:
+					if !it.stale() {
+						c.flow.add(len(it.msg.(obj)["data"].([]byte)))
+						ok = frame(it)
+					}
+				}
+			}
+		}
+		if !ok {
+			return
+		}
+	}
+}
+
+func (h *Hub) sendNews(ctx context.Context, c *conn, inbox map[string]uint64) bool {
+	members := h.st.Members(c.membersAfter)
+	for len(members) > 0 {
+		n := min(len(members), 50)
+		cards := make([]Card, n)
+		for i, m := range members[:n] {
+			cards[i] = m.Card
+			c.membersAfter = max(c.membersAfter, m.Seq)
+		}
+		members = members[n:]
+		page := obj{"t": "members", "list": cards}
+		if len(members) == 0 { // only the last page moves the client's cursor
+			page["seq"] = c.membersAfter
+		}
+		if writeJSON(ctx, c.ws, page) != nil {
+			return false
+		}
+	}
+	send := func(t, id string, cursor uint64) (uint64, bool) {
+		items, last := h.st.Pending(id, cursor, 50)
+		for _, it := range items {
+			m := obj{"t": t, "seq": it.Seq, "env": it.Env}
+			if t == "relay" {
+				delete(m, "seq") // only the recipient can acknowledge
+			}
+			if writeJSON(ctx, c.ws, m) != nil {
+				return 0, false
+			}
+		}
+		if len(items) == 50 {
+			c.poke()
+		}
+		return last, true
+	}
+	ok := true
+	if inbox[c.id], ok = send("env", c.id, inbox[c.id]); !ok {
+		return false
+	}
+	if c.roomAfter, ok = send("room", "", c.roomAfter); !ok {
+		return false
+	}
+	h.mu.Lock()
+	var carry []string
+	for id, until := range c.proxy {
+		if until > now() {
+			carry = append(carry, id)
+		}
+	}
+	h.mu.Unlock()
+	for _, id := range carry {
+		if inbox[id], ok = send("relay", id, inbox[id]); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// setProxy lets a phone carry mail for people out of Wi-Fi reach, each with their signed consent.
+func (h *Hub) setProxy(c *conn, list []proxyFor, ip string) {
+	if len(list) > maxProxy {
+		c.push(errMsg("bad_request"))
+		return
+	}
+	next := map[string]int64{}
+	for _, p := range list {
+		pub := p.Card.check()
+		id := hex.EncodeToString(pub)
+		refuse := func(code string) { c.push(obj{"t": "error", "code": code, "who": id}) }
+		if pub == nil || p.Until > now()+maxProxyTime || p.Until <= now() || !ed25519.Verify(pub, proxyPayload(c.id, p.Until), decodeKey(p.Sig, 64)) {
+			refuse("bad_proxy")
+			continue
+		}
+		if h.st.Blocked(id) {
+			refuse("blocked_sender")
+			continue
+		}
+		if _, known := h.st.Member(id); !known {
+			if h.st.Settings().Join != "open" {
+				refuse("join_closed")
+				continue
+			}
+			if !h.take(h.news, ip, 40, 40.0/3600) {
+				refuse("slow_down")
+				continue
+			}
+		}
+		fx, err := h.st.Login(id, p.Card)
+		if err != nil {
+			refuse(publicErr(err))
+			continue
+		}
+		h.Notify(fx)
+		next[id] = p.Until
+	}
+	h.mu.Lock()
+	c.proxy = next
+	h.mu.Unlock()
+	c.poke()
+}
+
+// carriedAck accepts "I received it", signed by the recipient and brought by any phone.
+func (h *Hub) carriedAck(c *conn, m clientMsg) {
+	if !h.signedAck(m.Key, m.Sig) {
+		c.push(errMsg("bad_proxy"))
+	}
+}
+
+func (h *Hub) signedAck(key, sig string) bool {
+	to, _, _ := strings.Cut(key, "|")
+	pub, err := hex.DecodeString(to)
+	if err != nil || len(pub) != 32 || len(key) != 162 || !ed25519.Verify(pub, ackPayload(key), decodeKey(sig, 64)) {
+		return false
+	}
+	fx, err := h.st.AckKey(key)
+	if err != nil {
+		log.Print("ack: ", err)
+	}
+	h.Notify(fx)
+	return true
+}
+
+func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
+	defer c.cancel()
+	for {
+		_, raw, err := c.ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		var m clientMsg
+		if json.Unmarshal(raw, &m) != nil {
+			return
+		}
+		switch m.T {
+		case "send":
+			h.send(c, m.Env)
+		case "ack":
+			fx, err := h.st.Ack(c.id, m.Seq)
+			if err != nil {
+				log.Print("ack: ", err)
+			}
+			h.Notify(fx)
+		case "got":
+			c.flow.got(m.N)
+		case "live":
+			h.onLive(c, m)
+		case "path":
+			if c.bucket.take() {
+				h.onPath(c, m.To)
+			}
+		case "proxy":
+			if c.bucket.take() {
+				h.setProxy(c, m.List, ip)
+			}
+		case "ack.for":
+			h.carriedAck(c, m)
+		case "blob.new":
+			reply := obj{"t": "blob.ticket", "req": m.Req}
+			if m.Size <= 0 || m.Size > maxBlobSize {
+				reply["error"] = "too_large"
+			} else if !c.bucket.take() {
+				reply["error"] = "slow_down"
+			} else if id, err := h.st.NewBlob(c.id, m.Size); err != nil {
+				reply["error"] = publicErr(err)
+			} else {
+				reply["id"] = id
+			}
+			c.push(reply)
+		}
+	}
+}
+
+func publicErr(err error) string {
+	switch err {
+	case errUnknownRecipient, errQueueFull, errStorageFull:
+		return err.Error()
+	}
+	log.Print("store: ", err)
+	return "server_error"
+}
+
+func (h *Hub) send(c *conn, b64 string) {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	var env *Envelope
+	if err == nil {
+		env, err = parseEnvelope(raw)
+	}
+	if err != nil {
+		c.push(errMsg("bad_envelope"))
+		return
+	}
+	id, to := hex.EncodeToString(env.ID[:]), hex.EncodeToString(env.To[:])
+	refuse := func(code string) { c.push(obj{"t": "error", "code": code, "id": id, "to": to}) }
+	fx, code := h.accept(raw, env, c.bucket.take)
+	if code != "" {
+		refuse(code)
+		return
+	}
+	c.push(obj{"t": "stored", "id": id, "to": to})
+	h.Notify(fx)
+}
+
+// accept applies the same rules to an envelope whichever way it came: Wi-Fi, cable or Bluetooth.
+func (h *Hub) accept(raw []byte, env *Envelope, rate func() bool) (Effects, string) {
+	from := hex.EncodeToString(env.From[:])
+	n := uint64(now())
+	const day = 86400000
+	switch {
+	case env.Created > n+day:
+		return Effects{}, "bad_time"
+	case env.Created+uint64(env.TTL)*1000+day < n:
+		return Effects{}, "expired"
+	case h.st.Blocked(from):
+		return Effects{}, "blocked_sender"
+	case !rate(), env.Type == envRoom && !h.take(h.rooms, from, 10, 10.0/60):
+		return Effects{}, "slow_down"
+	}
+	fx, err := h.st.Submit(raw, env)
+	if err != nil {
+		return fx, publicErr(err)
+	}
+	return fx, ""
+}
+
+// Notify wakes the phones and neighbouring servers that a write concerns.
+func (h *Hub) Notify(fx Effects) {
+	h.mu.Lock()
+	for id, c := range h.conns {
+		wake := fx.Room || fx.Members || fx.Inbox[id]
+		for who := range c.proxy {
+			wake = wake || fx.Inbox[who]
+		}
+		if wake {
+			c.poke()
+		}
+	}
+	h.mu.Unlock()
+	if h.bridge != nil {
+		h.bridge.Notify(fx)
+	}
+	if fx.Log && h.mesh != nil {
+		h.mesh.Changed()
+	}
+}
+
+func (h *Hub) broadcast(except string, v any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, c := range h.conns {
+		if id != except {
+			c.push(v)
+		}
+	}
+}
+
+func (h *Hub) Online() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := map[string]bool{}
+	for id := range h.conns {
+		out[id] = true
+	}
+	return out
+}
+
+// Block stops a person on this server only, and replaces the join code they knew.
+func (h *Hub) Block(id string) error {
+	if err := h.st.SetBlocked(id, true); err != nil {
+		return err
+	}
+	if err := h.st.UpdateSettings(func(s *Settings) { s.JoinCode = newCode(12) }); err != nil {
+		return err
+	}
+	h.mu.Lock()
+	c := h.conns[id]
+	h.mu.Unlock()
+	if c != nil {
+		c.push(errMsg("blocked"))
+	}
+	return nil
+}

@@ -1,0 +1,27 @@
+# Signing material and secrets
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+signing/
+keystore.properties
+signing.properties
+.env*
+
+# Builds belong in Releases
+*.apk
+*.aab
+*.exe
+dist/
+build/
+.gradle/
+.kotlin/
+local.properties
+node_modules/
+
+# Local data
+*.db
+
+# Local-only language files
+values-ar/

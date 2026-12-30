@@ -1,0 +1,223 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const groups = (s) => s.match(/.{1,4}/g).join("-");
+let state, lastJoin = "", stopped = false;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const ERR = { bad_key: t("The key is 16 letters and digits. Check it."), bad_addr: t("Enter a valid IP address, such as 192.168.1.20"), bad_name: t("Enter a name."), too_long: t("The network name or password is too long."),
+  bad_ssid: t("The network name is empty or not accepted."), bad_password: t("This password is not accepted. Use 8 to 63 English letters or digits."),
+  not_connected: t("The computer did not connect. Check the password, and that the network is near."), no_wifi: t("This computer has no working Wi-Fi."),
+  enterprise: t("This network needs special settings. Connect to it from the system settings, and it will then show here."), unsupported: t("This system does not allow that."),
+  denied: t("The system refused. Do it from the system settings."), wifi_failed: t("That did not work. Details are in the server's log file."),
+  location: t("Windows hides nearby networks until you allow location for desktop apps.") };
+
+async function ask(action, body) { // gives back the answer, or the error in words
+  try {
+    const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
+    if (r.ok) return { ok: true, out: await r.json() };
+    const code = (await r.text()).trim();
+    return { code, text: ERR[code] || t("The request failed: {0}", code) };
+  } catch { return { code: "", text: t("The server is not responding.") }; }
+}
+async function act(action, body = {}) {
+  try {
+    const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
+    if (!r.ok) { const c = (await r.text()).trim(); alert(ERR[c] || t("The request failed: {0}", c)); return false; }
+  } catch { alert(t("The server is not responding.")); return false; }
+  if (action !== "stop") await refresh();
+  return true;
+}
+
+function item(name, on, action, label, note) {
+  const li = el("li");
+  if (on !== null) li.append(el("span", "dot" + (on ? " on" : "")));
+  const box = el("span", "grow", name);
+  if (note) box.append(el("small", "", " " + note));
+  li.append(box);
+  if (action) { const b = el("button", "danger", label); b.setAttribute("aria-label", label + " " + name); b.onclick = action; li.append(b); }
+  return li;
+}
+function fill(id, items, empty) {
+  if ($(id).contains(document.activeElement)) return; // do not pull a button away while it is in use
+  $(id).replaceChildren(...items);
+  if (!items.length && empty) $(id).append(el("li", "soft", empty));
+}
+const LINK_ERR = { wrong_net_key: t("different network key"), self: t("this is the same computer") };
+const ago = (when) => { const m = Math.round((Date.now() - when) / 60000); return m < 2 ? t("now") : m < 90 ? t("{0} min ago", m) : m < 2880 ? t("{0} h ago", Math.round(m / 60)) : t("{0} days ago", Math.round(m / 1440)); };
+
+function draw() {
+  const s = state, on = s.members.filter((m) => m.online).length, n = s.links.length;
+  $("name").textContent = s.name;
+  $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
+
+  const sel = $("addr"), ips = s.addrs.map((a) => a.ip).join();
+  if (sel.dataset.ips !== ips) {
+    const old = sel.value;
+    sel.replaceChildren(...s.addrs.map((a) => { const o = el("option", "", `${a.ip} (${KIND[a.kind] || a.iface})`); o.value = a.ip; return o; }));
+    if (s.addrs.some((a) => a.ip === old)) sel.value = old;
+    sel.dataset.ips = ips;
+  }
+  const a = s.addrs.find((x) => x.ip === sel.value);
+  $("noNet").hidden = !!a; $("joinArea").hidden = !a;
+  if (a) {
+    const key = [a.ip, a.url, a.wifi, s.join, s.joinCode, s.wifiName, s.wifiPass, s.hotspot.pass].join("|");
+    if (key !== lastJoin) { // reload the images only when their content changes
+      lastJoin = key;
+      const v = Date.now();
+      $("qr").src = `/admin/api/qr?ip=${a.ip}&v=${v}`;
+      if (a.wifi) $("wifiQr").src = `/admin/api/qr?wifi=1&ip=${a.ip}&v=${v}`;
+    }
+    $("wifiFig").hidden = !a.wifi;
+    $("qrCap").textContent = a.wifi ? t("2. Then scan to open the chat") : t("Scan to open the chat, with the phone on the same network");
+    $("url").textContent = a.url;
+    $("myPeer").textContent = a.peer;
+  }
+  $("codeLine").hidden = s.join !== "code"; $("rotate").hidden = s.join !== "code";
+  $("code").textContent = groups(s.joinCode);
+  document.querySelector(`input[name=mode][value=${s.join}]`).checked = true;
+
+  $("netState").textContent = n === 0 ? t("No other server is linked to this one.") : n === 1 ? t("One server is linked directly to this one.") : n === 2 ? t("Two servers are linked directly to this one.") : t("Linked directly to {0} servers.", n);
+  if (s.known > 1) $("netState").textContent += " " + t("{0} of {1} neighbourhood computers are running now.", s.running, s.known);
+  $("netWarn").hidden = n !== 1 && s.mdns;
+  $("netWarn").textContent = !s.mdns ? t("Automatic discovery does not work on this computer. Link servers by address.") : t("If that one server goes off, you are cut off from the neighbourhood. Link a second one.");
+  fill("links", s.links.map((l) => item(l.name || l.id.slice(0, 8), true)));
+  $("netKey").textContent = groups(s.netKey);
+  fill("manual", s.manual.map((m) => item(m.addr, m.ok, () => act("peer.del", { addr: m.addr }), t("Remove"), m.ok ? t("linked") : m.error ? LINK_ERR[m.error] || t("not responding, retrying") : t("Connecting…"))));
+
+  drawLinks(s);
+
+  const q = $("find").value.trim();
+  const list = s.members.filter((m) => !q || m.name.includes(q)).sort((x, y) => y.online - x.online || y.seen - x.seen);
+  $("count").textContent = t("({0} in the neighbourhood)", s.members.length);
+  fill("members", list.slice(0, 100).map((m) => item(m.name, m.online, () => {
+    if (confirm(t("Block {0} on this server? They can still use other servers.", m.name))) act("block", { id: m.id });
+  }, t("Block"), m.online ? "" : ago(m.seen))), t("No one has joined yet."));
+  if (list.length > 100) $("members").append(el("li", "soft", t("Showing 100 people. Use search for the rest.")));
+  $("blockedBox").hidden = !s.blocked.length;
+  fill("blocked", s.blocked.map((m) => item(m.name || m.id.slice(0, 8), null, () => act("unblock", { id: m.id }), t("Unblock"))));
+
+  for (const [id, v] of [["sname", s.name], ["wname", s.wifiName], ["wpass", s.wifiPass]]) if (!$(id).dataset.edited) $(id).value = v;
+  if (!$("hide").dataset.edited) $("hide").checked = s.hideName;
+  $("apk").textContent = s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, put its file here: {0}", ltr(s.apkPath));
+  $("info").textContent = t("Version {0} · messages kept {1} days · files {2} MB", s.version, s.keepDays, (s.blobBytes / 1048576).toFixed(1));
+}
+
+const KIND = { wired: t("Cable"), wifi: t("Wi-Fi card"), hotspot: t("Broadcast by this computer") };
+const BT = {
+  starting: t("Bluetooth is starting…"), no_radio: t("This computer's Bluetooth is off or missing. Turn it on, and it will be tried again automatically."),
+  failed: t("Bluetooth stopped because of an error. It will be tried again automatically. The rest of the server works."),
+  off: t("When on, this computer exchanges messages with nearby phones that have the app, even if they are not on Wi-Fi."),
+  unsupported: t("This version does not use Bluetooth on a Mac."),
+};
+let nets = [], picked = null, wifiBusy = false;
+
+function drawLinks(s) {
+  fill("cards", s.cards.map((c) => item(KIND[c.kind], c.ips.length > 0, null, "", c.ips.length ? ltr(c.ips.join("  ")) : t("not connected"))), t("This computer has no network card."));
+  $("wifiBox").hidden = !s.can.join || !s.cards.some((c) => c.kind === "wifi");
+  $("scan").hidden = !s.can.scan;
+
+  const h = s.hotspot, on = h.state === "on" || h.state === "starting";
+  $("apBox").hidden = !s.can.host;
+  $("apForm").hidden = on; $("apStop").hidden = !on;
+  $("openHotspot").hidden = !(s.system === "windows" && h.state === "failed");
+  $("apState").textContent = h.state === "on" ? t("Broadcasting {0} now. Choose its address in the joining section to see its code.", h.ssid) : h.state === "starting" ? t("Starting…")
+    : h.err === "unsupported" ? t("This computer's Wi-Fi card cannot broadcast, or it is off.") : h.err ? t("Broadcasting stopped or did not start. Try again.") : t("Works without a router or internet. It reaches only as far as this computer's own card, which is less than a repeater.");
+  if (!$("apName").dataset.edited) $("apName").value = h.ssid || "Lockdown Chat";
+
+  const b = s.bluetooth;
+  $("btSwitch").hidden = b.state === "unsupported";
+  $("btSwitch").textContent = b.on ? t("Turn Bluetooth off") : t("Turn Bluetooth on");
+  $("btState").textContent = b.on && b.state === "working" ? t("On. Nearby phones with the app: {0}. Linked: {1}.", b.near, b.links.length) : BT[b.on || b.state === "unsupported" ? b.state : "off"] || "";
+  fill("btLinks", b.links.map((l) => item(l.name, true)));
+}
+
+function wifiSay(text, busy = false, code = "") {
+  wifiBusy = busy;
+  $("wifiMsg").textContent = text; $("wifiMsg").hidden = !text;
+  $("openLocation").hidden = code !== "location";
+  document.querySelectorAll("#wifiBox button").forEach((b) => { b.disabled = busy; });
+}
+const SEC = { open: t("Open"), owe: t("Open, encrypted"), psk: t("Password needed"), sae: t("Password needed"), other: t("Special settings") };
+function drawNets() {
+  $("nets").replaceChildren(...nets.map((n) => {
+    const li = item(n.ssid, n.on, null, "", `${t("Signal {0}%", n.signal)} · ${n.on ? t("connected") : SEC[n.sec] || ""}`);
+    if (!n.on) { const b = el("button", "", t("Connect")); b.setAttribute("aria-label", t("Connect") + " " + n.ssid); b.onclick = () => pick(n); li.append(b); }
+    return li;
+  }));
+}
+function pick(n) {
+  if (n && (n.known || n.sec === "open" || n.sec === "owe")) { join({ dev: n.dev, ssid: n.ssid, sec: n.sec, known: n.known, pass: "" }); return; }
+  if (n && n.sec === "other") { wifiSay(ERR.enterprise); return; }
+  picked = n;
+  $("jname").value = n ? n.ssid : ""; $("jname").readOnly = !!n; $("jpass").value = "";
+  $("joinForm").hidden = false; $("typeNet").hidden = true;
+  (n ? $("jpass") : $("jname")).focus();
+}
+function closeJoin() { $("joinForm").hidden = true; $("typeNet").hidden = false; picked = null; }
+async function join(j) {
+  if (wifiBusy || !confirm(t("Connect this computer to {0}? If it is on another Wi-Fi network it will leave it, and so will the phones that rely on it.", j.ssid))) return;
+  wifiSay(t("Connecting to {0}…", j.ssid), true);
+  const r = await ask("wifi.join", { join: j });
+  if (r.ok) { closeJoin(); nets.forEach((n) => { n.on = n.ssid === j.ssid; }); drawNets(); wifiSay(t("The computer is connected to {0}.", j.ssid)); }
+  else if (j.known && r.code === "not_connected") { wifiSay(r.text); pick({ dev: j.dev, ssid: j.ssid, sec: "psk", was: true }); }
+  else wifiSay(r.text, false, r.code);
+  refresh();
+}
+async function scan() {
+  if (wifiBusy) return;
+  closeJoin();
+  wifiSay(t("Looking for networks… The system may ask for permission."), true);
+  const r = await ask("wifi.scan", {});
+  nets = r.ok ? r.out.nets : [];
+  drawNets();
+  wifiSay(r.ok ? (nets.length ? "" : t("No nearby network was found.")) : r.text, false, r.code);
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/admin/api/state");
+    if (!r.ok) throw new Error(r.status);
+    state = await r.json();
+    $("lost").hidden = true;
+    draw();
+  } catch { if (!stopped) $("lost").hidden = false; }
+}
+
+for (const id of ["sname", "wname", "wpass", "hide", "apName"]) $(id).oninput = () => { $(id).dataset.edited = "1"; };
+const saved = (...ids) => ids.forEach((id) => delete $(id).dataset.edited);
+$("saveName").onclick = async () => { if (await act("name", { name: $("sname").value, on: $("hide").checked })) { saved("sname", "hide"); draw(); } };
+$("saveWifi").onclick = async () => { if (await act("wifi", { name: $("wname").value, pass: $("wpass").value })) { saved("wname", "wpass"); draw(); } };
+document.querySelectorAll("input[name=mode]").forEach((r) => { r.onchange = () => act("join", { mode: r.value }); });
+$("rotate").onclick = () => { if (confirm(t("Change the code? The old code and printed posters stop working. Current members are not affected."))) act("rotate"); };
+$("setKey").onclick = async () => { if (confirm(t("Move to another neighbourhood network? The new key replaces the current one.")) && await act("netkey", { key: $("newKey").value })) $("newKey").value = ""; };
+$("addPeer").onclick = async () => { if (await act("peer.add", { addr: $("peer").value })) $("peer").value = ""; };
+$("addr").onchange = draw;
+$("find").oninput = draw;
+$("scan").onclick = scan;
+$("typeNet").onclick = () => pick(null);
+$("jcancel").onclick = closeJoin;
+$("joinForm").onsubmit = (e) => {
+  e.preventDefault();
+  const pass = $("jpass").value;
+  join({ dev: picked ? picked.dev : "", ssid: $("jname").value.trim(), pass, sec: picked ? picked.sec : pass ? "psk" : "open", known: !!(picked && picked.was), hidden: !picked });
+};
+$("openLocation").onclick = () => act("settings", { mode: "location" });
+$("openHotspot").onclick = () => act("settings", { mode: "hotspot" });
+$("apForm").onsubmit = (e) => { e.preventDefault(); act("hotspot", { on: true, name: $("apName").value.trim(), pass: $("apPass").value }); };
+$("apStop").onclick = () => { if (confirm(t("Stop broadcasting? Phones on this network will be disconnected."))) act("hotspot", { on: false }); };
+$("btSwitch").onclick = () => act("bluetooth", { on: !state.bluetooth.on });
+$("print").onclick = () => print();
+$("stop").onclick = async () => {
+  if (confirm(t("Stop the server? People who rely on it lose the chat. Messages stay saved.")) && await act("stop")) {
+    stopped = true;
+    document.querySelector(".cols").hidden = true; $("stop").hidden = true;
+    $("status").textContent = t("The server has stopped. To start it again, open the program.");
+  }
+};
+refresh();
+setInterval(() => { if (!stopped && !document.hidden) refresh(); }, 3000);

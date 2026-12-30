@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lockdown Chat</title>
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/brand/tokens/tokens.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="join" class="center stack">
+  <div class="row"><div class="grow"><img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><button class="lang"></button></div>
+  <p class="soft">Chat over the neighbourhood network, without internet.</p>
+  <div><label for="name">Your name</label><input type="text" id="name" maxlength="40" autocomplete="nickname"></div>
+  <div id="codeBox" hidden><label for="code">Join code <small>from the server owner</small></label><input type="text" id="code" class="ltr" autocomplete="off" autocapitalize="characters"></div>
+  <p id="joinErr" class="bad" role="alert"></p>
+  <button id="go" class="main">Join</button>
+  <div id="apk" hidden>
+    <p><a href="/app.apk">Download the Android app from this server</a></p>
+    <ol class="steps">
+      <li>After the download, open the file from the notifications or the Downloads folder.</li>
+      <li>If the phone blocks it, tap Settings, turn on “Allow from this source”, and go back.</li>
+      <li>Tap Install, then open the app while on the same Wi-Fi network.</li>
+    </ol>
+  </div>
+  <footer class="soft foot">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span></footer>
+</main>
+
+<div id="chat" class="chat" hidden>
+  <section class="side" aria-label="Chats">
+    <div class="top row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><button class="lang"></button></div>
+    <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
+    <div id="people" class="people"></div>
+  </section>
+  <section class="talk" aria-label="Conversation">
+    <div class="top row">
+      <button id="back" class="back">Back</button>
+      <div class="grow"><h2 id="title"></h2><small id="sub"></small></div>
+      <button id="verify">Verify</button>
+      <button id="mute">Hide</button>
+    </div>
+    <p id="safety" class="warn" hidden></p>
+    <div id="msgs" class="msgs" aria-live="polite"></div>
+    <p id="err" class="warn" role="alert" hidden></p>
+    <form id="write" class="write">
+      <input type="file" id="file" hidden>
+      <button type="button" id="attach">File</button>
+      <textarea id="text" rows="1" placeholder="Write a message" aria-label="Message text"></textarea>
+      <button class="main">Send</button>
+    </form>
+  </section>
+</div>
+<script src="/ar.js"></script>
+<script src="/i18n.js"></script>
+<script src="/crypto.js"></script>
+<script src="/client.js"></script>
+</body>
+</html>

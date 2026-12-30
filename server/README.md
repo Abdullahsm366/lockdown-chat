@@ -1,0 +1,82 @@
+# Lockdown Chat server
+
+One program for Windows, macOS and Linux. It stores and delivers messages for nearby phones without internet, and joins the other servers of a neighbourhood into one network. Its control page opens in the computer's own browser.
+
+## Start
+
+| System | File | Steps |
+|---|---|---|
+| Windows 10 or 11 | `lockdown-server-windows.zip` | Extract all, then open the program. If SmartScreen warns you, choose More info, then Run anyway. When the firewall asks, allow **private** networks. |
+| Windows on ARM | `lockdown-server-windows-arm.zip` | The same. |
+| Mac with an Apple chip | `lockdown-server-mac-apple.tar.gz` | Extract and open. If macOS blocks it: System Settings, Privacy & Security, Open Anyway. |
+| Mac with an Intel chip | `lockdown-server-mac-intel.tar.gz` | The same. |
+| Linux | `lockdown-server-linux.tar.gz` | Extract, then run `./lockdown-server-linux`. |
+| Raspberry Pi, 64-bit | `lockdown-server-raspberry64.tar.gz` | As on Linux. |
+| Raspberry Pi, 32-bit | `lockdown-server-raspberry32.tar.gz` | As on Linux. |
+
+Official downloads are on this repository's Releases page only. The warnings appear because the files are not signed with a developer certificate. Compare each file with `SHA256SUMS.txt`.
+
+On Windows the program has no window. The control page opens in the browser, and the server keeps running after you close it. To open the page again, start the program again. To stop the server, use "Stop server" on the page.
+
+## First try
+
+1. Put the computer and the phones on the same Wi-Fi. It does not need internet.
+2. Scan the QR code on the control page with a phone's camera, or type the address in its browser.
+3. Enter a name and start.
+
+If the address does not open on a phone:
+
+- Turn mobile data off for a moment. Some phones leave a Wi-Fi network that has no internet.
+- Check that Windows treats the network as private and that the firewall allows the program.
+- Turn off AP isolation in the router, and do not use its guest network.
+
+## Wi-Fi, cable and Bluetooth
+
+The server answers on every cable and Wi-Fi network the computer is connected to, at the same time. The control page can also do the following, if the owner presses the button. Phones cannot reach these controls.
+
+| | Windows | Linux (NetworkManager) | macOS |
+|---|---|---|---|
+| Show nearby networks | Yes. Windows 11 may ask for location permission | Yes | No |
+| Connect to a network | Yes | Yes | By typing its name |
+| Broadcast a network without a router | If the Wi-Fi card supports Wi-Fi Direct | If the card supports it | No |
+| Exchange messages with nearby phones by Bluetooth | Yes, needs Bluetooth LE | Yes, needs BlueZ | No |
+
+Bluetooth is off until you turn it on. It carries messages and not calls or files.
+
+**Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only.
+
+## Join the servers of a neighbourhood
+
+1. On the first server's control page, copy the neighbourhood network key.
+2. On every other computer, enter it under "Join another neighbourhood network".
+3. Computers on one network find each other. If one does not appear, enter its address under "Link a server by address".
+4. Give every server at least two neighbours, so that the neighbourhood does not split when one is switched off.
+
+The computers must be able to reach each other: by routers, repeaters, cables or outdoor antennas between the houses.
+
+## Options
+
+`-data folder` `-port 7480` `-tls-port 7443` `-keep-days 7` `-no-browser` `-port80=false` `-discovery=false`
+
+The data folder is `%AppData%\LockdownChatServer` on Windows, `~/Library/Application Support/LockdownChatServer` on macOS and `~/.config/LockdownChatServer` on Linux. It holds the server's keys. Do not send it to anyone.
+
+To offer the Android app to phones without internet, put its file in the data folder as `app.apk`.
+
+## Build
+
+You need Go 1.27.5 or later. Nothing else is needed: the pages and the bundled browser code are in the repository.
+
+```
+./build.sh              # every system, into dist/
+go test -short ./...    # without the simulation of 50 servers
+go test ./...
+```
+
+- Browser crypto, only if you change it: `cd webcrypto && npm ci && npm run build`. `go test` compares it with the Go code.
+- The link with the Android app's own code: see `dev/kotlin-link`.
+- Protocol: `docs/PROTOCOL.md`.
+- Translations: a file `web/ar.js` that defines `const AR = {"English text": "translation"}` adds a second language and a language button. The build works without it.
+
+## License
+
+Copyright 2026 Abdullah sm. GPL-3.0. Licenses of the bundled components are in `LICENSES.txt`. The fonts are under the SIL Open Font License, included beside them.

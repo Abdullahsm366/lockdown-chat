@@ -1,0 +1,453 @@
+package main
+
+import (
+	"bytes"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"html"
+	"io"
+	"io/fs"
+	"log"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+
+	qrcode "github.com/skip2/go-qrcode"
+)
+
+//go:embed web
+var webFS embed.FS
+
+// caps lists what this server can carry. "live" moves call audio and video between phone apps.
+const caps = "chat,file,live"
+
+type App struct {
+	st       *Store
+	hub      *Hub
+	mesh     *Mesh
+	httpPort int
+	tlsPort  int
+	port80   bool
+	certFP   string
+	apk      string // optional Android app file that phones can download without internet
+	mdns     *Discovery
+	bridge   *Bridge
+	hotspot  *Hotspot
+	stop     func()
+}
+
+func (a *App) base(ip string) string {
+	if a.port80 {
+		return "http://" + ip
+	}
+	return "http://" + net.JoinHostPort(ip, strconv.Itoa(a.httpPort))
+}
+
+func (a *App) joinURL(ip string) string {
+	s := a.st.Settings()
+	q := url.Values{"id": {a.st.id}, "tls": {strconv.Itoa(a.tlsPort)}, "fp": {a.certFP}}
+	if s.Join == "code" {
+		q.Set("c", s.JoinCode)
+	}
+	if name, pass := a.wifiFor(ip); name != "" {
+		q.Set("w", name)
+		q.Set("p", pass)
+	}
+	return a.base(ip) + "/#" + strings.ReplaceAll(q.Encode(), "+", "%20")
+}
+
+// wifiFor returns the network a phone must join to reach this address.
+func (a *App) wifiFor(ip string) (name, pass string) {
+	if name, pass, on := a.hotspot.Creds(); on && isHotspotIP(ip) {
+		return name, pass
+	}
+	s := a.st.Settings()
+	return s.WifiName, s.WifiPass
+}
+
+// wifiQR is the common format that phone cameras read to join a Wi-Fi network.
+func wifiQR(name, pass string) string {
+	esc := strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, `"`, `\"`, `:`, `\:`)
+	if pass == "" {
+		return "WIFI:T:nopass;S:" + esc.Replace(name) + ";;"
+	}
+	return "WIFI:T:WPA;S:" + esc.Replace(name) + ";P:" + esc.Replace(pass) + ";;"
+}
+
+// Windows can have wrong file types in its registry, which would stop the pages from loading.
+func init() {
+	for ext, t := range map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2"} {
+		mime.AddExtensionType(ext, t)
+	}
+}
+
+func reply(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	json.NewEncoder(w).Encode(v)
+}
+
+func headers(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// html serves a page with the author's name filled in.
+func (a *App) html(name string) http.HandlerFunc {
+	raw, err := webFS.ReadFile("web/" + name)
+	if err != nil {
+		panic(err)
+	}
+	raw = bytes.ReplaceAll(raw, []byte("%AUTHOR%"), []byte(html.EscapeString(author)))
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(raw)
+	}
+}
+
+// public serves phones: the protocol and the browser client. It has no admin routes.
+func (a *App) public() *http.ServeMux {
+	mux := http.NewServeMux()
+	sub, err := fs.Sub(webFS, "web")
+	if err != nil {
+		panic(err)
+	}
+	page := func(name string) http.HandlerFunc {
+		if strings.HasSuffix(name, ".html") {
+			return a.html(name)
+		}
+		return func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, sub, name) }
+	}
+	mux.HandleFunc("GET /{$}", page("client.html"))
+	for _, f := range []string{"client.js", "crypto.js", "i18n.js", "style.css"} {
+		mux.HandleFunc("GET /"+f, page(f))
+	}
+	// Optional translation. The published source has none, and the pages then stay in English.
+	mux.HandleFunc("GET /ar.js", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := fs.Stat(sub, "ar.js"); err != nil {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			return
+		}
+		http.ServeFileFS(w, r, sub, "ar.js")
+	})
+	files := http.FileServerFS(sub)
+	mux.HandleFunc("GET /brand/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "max-age=86400") // fonts are heavy on a weak link
+		files.ServeHTTP(w, r)
+	})
+	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, r *http.Request) {
+		s := a.st.Settings()
+		reply(w, obj{"app": "lockdownchat", "v": protoVersion, "serverId": a.st.id, "name": s.PublicName(), "caps": caps, "tlsPort": a.tlsPort, "fp": a.certFP})
+	})
+	mux.HandleFunc("GET /v1/ws", a.hub.ServeWS)
+	mux.HandleFunc("GET /app.apk", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := os.Stat(a.apk); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+		w.Header().Set("Content-Disposition", `attachment; filename="lockdown-chat.apk"`)
+		http.ServeFile(w, r, a.apk)
+	})
+	mux.HandleFunc("PUT /v1/blob/{id}", a.putBlob)
+	mux.HandleFunc("GET /v1/blob/{id}", a.getBlob)
+	return mux
+}
+
+// appRoutes serves the TLS port: phone apps and neighbouring servers.
+func (a *App) appRoutes() http.Handler {
+	mux := a.public()
+	mux.HandleFunc("GET /v1/peer", a.mesh.ServeWS)
+	return mux
+}
+
+func (a *App) putBlob(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	m, ok := a.st.Blob(id)
+	if !blobRe.MatchString(id) || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if m.Done || now()-m.At > blobTicketTT.Milliseconds() {
+		http.Error(w, "ticket used or expired", http.StatusConflict)
+		return
+	}
+	tmp, err := os.CreateTemp(a.st.blobDir, "up-*")
+	if err != nil {
+		http.Error(w, "storage", http.StatusInternalServerError)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	n, err := io.Copy(tmp, http.MaxBytesReader(w, r.Body, m.Size))
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil || n != m.Size {
+		http.Error(w, "size mismatch or interrupted", http.StatusBadRequest)
+		return
+	}
+	if err = os.Rename(tmp.Name(), a.st.blobPath(id)); err == nil {
+		var fx Effects
+		fx, err = a.st.FinishBlob(id, m, true)
+		a.hub.Notify(fx)
+	}
+	if err != nil {
+		log.Print("blob: ", err)
+		http.Error(w, "storage", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// getBlob needs no login: the 128-bit random id travels only inside encrypted messages, and the content is encrypted.
+func (a *App) getBlob(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !blobRe.MatchString(id) || a.mesh.Fetch(r.Context(), id, nil) != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	http.ServeFile(w, r, a.st.blobPath(id))
+}
+
+// localOnly limits admin to this computer. The Host check stops DNS rebinding, and the
+// custom header stops other web pages from sending commands (it forces a refused preflight).
+func (a *App) localOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		p := net.ParseIP(ip)
+		if p == nil || !p.IsLoopback() || (host != "127.0.0.1" && host != "localhost") {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Header.Get("X-LDC-Admin") != "1" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (a *App) routes() http.Handler {
+	mux := a.public()
+	page := func(name string) http.HandlerFunc {
+		return a.localOnly(func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, webFS, "web/"+name)
+		})
+	}
+	mux.HandleFunc("GET /admin", a.localOnly(a.html("admin.html")))
+	mux.HandleFunc("GET /admin/admin.js", page("admin.js"))
+	mux.HandleFunc("GET /admin/api/state", a.localOnly(a.adminState))
+	mux.HandleFunc("GET /admin/api/qr", a.localOnly(func(w http.ResponseWriter, r *http.Request) {
+		text := ""
+		if r.URL.Query().Get("wifi") != "" {
+			if name, pass := a.wifiFor(r.URL.Query().Get("ip")); name != "" {
+				text = wifiQR(name, pass)
+			}
+		} else if ip := net.ParseIP(r.URL.Query().Get("ip")); ip != nil {
+			text = a.joinURL(ip.String())
+		}
+		png, err := qrcode.Encode(text, qrcode.Medium, 640)
+		if err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(png)
+	}))
+	mux.HandleFunc("POST /admin/api/{action}", a.localOnly(a.adminAction))
+	return headers(mux)
+}
+
+func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
+	s := a.st.Settings()
+	online := a.hub.Online()
+	members := []obj{}
+	for _, m := range a.st.Members(0) {
+		id := hex.EncodeToString(decodeKey(m.SignKey, 32))
+		members = append(members, obj{"id": id, "name": m.Name, "online": online[id], "seen": m.Seen})
+	}
+	blocked := []obj{}
+	for _, m := range a.st.BlockedList() {
+		blocked = append(blocked, obj{"id": m.SignKey, "name": m.Name})
+	}
+	addrs := []obj{}
+	for _, x := range localAddrs() {
+		addrs = append(addrs, obj{"ip": x.IP, "iface": x.Iface, "kind": x.Kind, "wifi": first(a.wifiFor(x.IP)), "url": a.base(x.IP), "peer": net.JoinHostPort(x.IP, strconv.Itoa(a.tlsPort))})
+	}
+	links, manual := a.mesh.View()
+	area, _, known := a.mesh.Area()
+	waiting, bytes := a.st.Stats()
+	_, apkErr := os.Stat(a.apk)
+	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
+		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": apkErr == nil, "apkPath": a.apk,
+		"cards": netCards(), "bluetooth": a.bridge.State(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
+		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version})
+}
+
+func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string   `json:"name"`
+		ID   string   `json:"id"`
+		Mode string   `json:"mode"`
+		Key  string   `json:"key"`
+		Addr string   `json:"addr"`
+		Pass string   `json:"pass"`
+		On   bool     `json:"on"`
+		Join wifiJoin `json:"join"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	bad := func(code string) { http.Error(w, code, http.StatusBadRequest) }
+	var err error
+	switch r.PathValue("action") {
+	case "name":
+		name := cleanName(in.Name)
+		if name == "" {
+			bad("bad_name")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) { s.Name, s.HideName = name, in.On })
+		a.mdns.Update()
+	case "rotate":
+		err = a.st.UpdateSettings(func(s *Settings) { s.JoinCode = newCode(12) })
+	case "join":
+		if in.Mode != "open" && in.Mode != "code" && in.Mode != "closed" {
+			bad("bad_mode")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) { s.Join = in.Mode })
+	case "wifi":
+		if len(in.Name) > 32 || len(in.Pass) > 63 {
+			bad("too_long")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) { s.WifiName, s.WifiPass = in.Name, in.Pass })
+	case "netkey":
+		key := cleanCode(in.Key)
+		if len(key) != 16 {
+			bad("bad_key")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) { s.NetKey = key })
+		a.mdns.Update()
+		a.mesh.Reset()
+	case "peer.add":
+		addr, ok := cleanPeerAddr(strings.TrimSpace(in.Addr))
+		if !ok {
+			bad("bad_addr")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) {
+			if !slices.Contains(s.Peers, addr) && len(s.Peers) < 50 {
+				s.Peers = append(s.Peers, addr)
+			}
+		})
+		a.mesh.Redial()
+	case "peer.del":
+		err = a.st.UpdateSettings(func(s *Settings) {
+			s.Peers = slices.DeleteFunc(s.Peers, func(x string) bool { return x == in.Addr })
+		})
+	case "block":
+		if _, ok := a.st.Member(in.ID); !ok {
+			bad("unknown")
+			return
+		}
+		err = a.hub.Block(in.ID)
+	case "unblock":
+		err = a.st.SetBlocked(in.ID, false)
+	case "bluetooth":
+		err = a.bridge.Switch(in.On)
+	case "wifi.scan":
+		l, err := wifiScan(r.Context())
+		if err != nil {
+			log.Print("wifi scan: ", err)
+			bad(wifiErr(err))
+			return
+		}
+		reply(w, l)
+		return
+	case "wifi.join":
+		if code := in.Join.check(); code != "" {
+			bad(code)
+			return
+		}
+		if err := wifiConnect(r.Context(), in.Join); err != nil {
+			log.Print("wifi join: ", err)
+			bad(wifiErr(err))
+			return
+		}
+	case "hotspot":
+		if !in.On {
+			a.hotspot.Stop()
+			break
+		}
+		if code := (wifiJoin{SSID: in.Name, Pass: in.Pass, Sec: "psk"}).check(); code != "" {
+			bad(code)
+			return
+		}
+		a.hotspot.Start(in.Name, in.Pass)
+	case "settings":
+		openSettings(in.Mode)
+	case "stop":
+		reply(w, obj{"ok": true})
+		go a.stop()
+		return
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		bad(publicErr(err))
+		return
+	}
+	reply(w, obj{"ok": true})
+}
+
+func wifiErr(err error) string {
+	for _, k := range []error{errLocation, errNoWifi, errBadPassword, errNotJoined, errUnsupported, errDenied} {
+		if errors.Is(err, k) {
+			return k.Error()
+		}
+	}
+	return "wifi_failed"
+}
+
+func first(a, _ string) string { return a }
+
+func isVirtual(name string) bool {
+	n := strings.ToLower(name)
+	for _, p := range []string{"docker", "loopback", "veth", "br-", "virbr", "vmnet", "vethernet", "wsl", "virtualbox", "vmware", "hyper-v", "utun", "tun", "tap", "tailscale", "zerotier", "bridge"} {
+		if strings.Contains(n, p) {
+			return true
+		}
+	}
+	return false
+}
