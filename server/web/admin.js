@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const groups = (s) => s.match(/.{1,4}/g).join("-");
-let state, lastJoin = "", stopped = false;
+let state, lastJoin = "", stopped = false, hadOwn = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -24,11 +24,13 @@ async function ask(action, body) { // gives back the answer, or the error in wor
     return { code, text: ERR[code] || t("The request failed: {0}", code) };
   } catch { return { code: "", text: t("The server is not responding.") }; }
 }
+function oops(text) { $("oops").textContent = text; $("oops").hidden = !text; if (text) $("oops").scrollIntoView({ block: "center" }); }
 async function act(action, body = {}) {
   try {
     const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
-    if (!r.ok) { const c = (await r.text()).trim(); alert(ERR[c] || t("The request failed: {0}", c)); return false; }
-  } catch { alert(t("The server is not responding.")); return false; }
+    if (!r.ok) { const c = (await r.text()).trim(); oops(ERR[c] || t("The request failed: {0}", c)); return false; }
+  } catch { oops(t("The server is not responding.")); return false; }
+  oops("");
   if (action !== "stop") await refresh();
   return true;
 }
@@ -55,11 +57,20 @@ function draw() {
   $("name").textContent = s.name;
   $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
 
+  const done = [s.addrs.length > 0, s.members.length > 0];
+  done.forEach((ok, i) => $("step" + (i + 1)).classList.toggle("done", ok));
+  $("start").hidden = done.every(Boolean);
+
   const sel = $("addr"), ips = s.addrs.map((a) => a.ip).join();
   if (sel.dataset.ips !== ips) {
     const old = sel.value;
     sel.replaceChildren(...s.addrs.map((a) => { const o = el("option", "", `${a.ip} (${KIND[a.kind] || a.iface})`); o.value = a.ip; return o; }));
     if (s.addrs.some((a) => a.ip === old)) sel.value = old;
+    // A network that this computer starts to broadcast is the one the owner wants to invite to.
+    const own = s.addrs.find((a) => a.kind === "hotspot");
+    if (own && !hadOwn) sel.value = own.ip;
+    hadOwn = !!own;
+    $("addrBox").hidden = s.addrs.length < 2;
     sel.dataset.ips = ips;
   }
   const a = s.addrs.find((x) => x.ip === sel.value);
@@ -81,22 +92,23 @@ function draw() {
   $("code").textContent = groups(s.joinCode);
   document.querySelector(`input[name=mode][value=${s.join}]`).checked = true;
 
-  $("netState").textContent = n === 0 ? t("No other server is linked to this one.") : n === 1 ? t("One server is linked directly to this one.") : n === 2 ? t("Two servers are linked directly to this one.") : t("Linked directly to {0} servers.", n);
+  $("netState").textContent = n === 0 ? t("This server works on its own. Link it to a neighbour's computer to reach more homes.") : n === 1 ? t("One server is linked directly to this one.") : n === 2 ? t("Two servers are linked directly to this one.") : t("Linked directly to {0} servers.", n);
   if (s.known > 1) $("netState").textContent += " " + t("{0} of {1} neighbourhood computers are running now.", s.running, s.known);
-  $("netWarn").hidden = n !== 1 && s.mdns;
-  $("netWarn").textContent = !s.mdns ? t("Automatic discovery does not work on this computer. Link servers by address.") : t("If that one server goes off, you are cut off from the neighbourhood. Link a second one.");
+  $("netWarn").hidden = n !== 1 && (s.mdns || n > 1);
+  $("netWarn").textContent = !s.mdns ? t("This computer cannot find the others by itself. Type the address of one of them below.") : t("If that one server goes off, you are cut off from the neighbourhood. Link a second one.");
   fill("links", s.links.map((l) => item(l.name || l.id.slice(0, 8), true)));
   $("netKey").textContent = groups(s.netKey);
   fill("manual", s.manual.map((m) => item(m.addr, m.ok, () => act("peer.del", { addr: m.addr }), t("Remove"), m.ok ? t("linked") : m.error ? LINK_ERR[m.error] || t("not responding, retrying") : t("Connecting…"))));
 
   drawLinks(s);
 
-  const q = $("find").value.trim();
-  const list = s.members.filter((m) => !q || m.name.includes(q)).sort((x, y) => y.online - x.online || y.seen - x.seen);
+  const q = $("find").value.trim().toLowerCase();
+  $("find").hidden = s.members.length < 8 && !q;
+  const list = s.members.filter((m) => !q || m.name.toLowerCase().includes(q)).sort((x, y) => y.online - x.online || y.seen - x.seen);
   $("count").textContent = t("({0} in the neighbourhood)", s.members.length);
   fill("members", list.slice(0, 100).map((m) => item(m.name, m.online, () => {
     if (confirm(t("Block {0} on this server? They can still use other servers.", m.name))) act("block", { id: m.id });
-  }, t("Block"), m.online ? "" : ago(m.seen))), t("No one has joined yet."));
+  }, t("Block"), m.online ? "" : ago(m.seen))), t(q ? "No one with this name." : "No one has joined yet."));
   if (list.length > 100) $("members").append(el("li", "soft", t("Showing 100 people. Use search for the rest.")));
   $("blockedBox").hidden = !s.blocked.length;
   fill("blocked", s.blocked.map((m) => item(m.name || m.id.slice(0, 8), null, () => act("unblock", { id: m.id }), t("Unblock"))));
@@ -125,7 +137,7 @@ function drawLinks(s) {
   $("apBox").hidden = !s.can.host;
   $("apForm").hidden = on; $("apStop").hidden = !on;
   $("openHotspot").hidden = !(s.system === "windows" && h.state === "failed");
-  $("apState").textContent = h.state === "on" ? t("Broadcasting {0} now. Choose its address in the joining section to see its code.", h.ssid) : h.state === "starting" ? t("Starting…")
+  $("apState").textContent = h.state === "on" ? t("Broadcasting {0} now. Its code is under “Invite phones”.", h.ssid) : h.state === "starting" ? t("Starting…")
     : h.err === "unsupported" ? t("This computer's Wi-Fi card cannot broadcast, or it is off.") : h.err ? t("Broadcasting stopped or did not start. Try again.") : t("Works without a router or internet. It reaches only as far as this computer's own card, which is less than a repeater.");
   if (!$("apName").dataset.edited) $("apName").value = h.ssid || "Lockdown Chat";
 
@@ -215,7 +227,7 @@ $("print").onclick = () => print();
 $("stop").onclick = async () => {
   if (confirm(t("Stop the server? People who rely on it lose the chat. Messages stay saved.")) && await act("stop")) {
     stopped = true;
-    document.querySelector(".cols").hidden = true; $("stop").hidden = true;
+    document.querySelector(".cols").hidden = true; $("start").hidden = true; $("stop").hidden = true;
     $("status").textContent = t("The server has stopped. To start it again, open the program.");
   }
 };

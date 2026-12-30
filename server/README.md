@@ -47,9 +47,9 @@ Bluetooth is off until you turn it on. It carries messages and not calls or file
 
 ## Join the servers of a neighbourhood
 
-1. On the first server's control page, copy the neighbourhood network key.
-2. On every other computer, enter it under "Join another neighbourhood network".
-3. Computers on one network find each other. If one does not appear, enter its address under "Link a server by address".
+1. On the first server's control page, open "Add another computer" and copy the key.
+2. On every other computer, enter it under "Join a neighbour's network".
+3. Computers on one network find each other. If one does not appear, enter its address under "A computer does not appear?".
 4. Give every server at least two neighbours, so that the neighbourhood does not split when one is switched off.
 
 The computers must be able to reach each other: by routers, repeaters, cables or outdoor antennas between the houses.

@@ -10,16 +10,27 @@
 </head>
 <body>
 <main class="admin">
-  <header class="row noprint">
-    <img class="logo light" src="/brand/logo/latin-compact-on-light.svg" alt="Lockdown Chat"><img class="logo dark" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat">
+  <header class="sky row noprint">
+    <img class="logo" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat">
     <div class="grow"><h1 id="name"></h1><p id="status" class="soft" role="status"></p></div>
     <select class="lang" aria-label="Language"></select>
-    <button id="stop" class="danger">Stop server</button>
+    <button id="stop">Stop server</button>
   </header>
   <p id="lost" class="warn" hidden>Lost contact with the server. If you stopped it, start the program again.</p>
+  <section id="start" class="panel stack noprint" hidden>
+    <h2>Getting started</h2>
+    <ol class="todo">
+      <li id="step1"><b>Connect this computer to your router or repeater</b><small>By cable or Wi-Fi. It does not need internet.</small></li>
+      <li id="step2"><b>Scan the code with a phone on the same network</b><small>Write a name on the phone, and it joins.</small></li>
+      <li id="step3"><b>Leave this computer on</b><small>Turn off sleep in its power settings. You can close this page, and the server keeps working.</small></li>
+    </ol>
+  </section>
+  <p id="oops" class="warn" role="alert" hidden></p>
   <div class="cols">
     <section class="panel stack poster">
-      <h2>Phones join here</h2>
+      <img class="logo printed" src="/brand/logo/latin-compact-on-light.svg" alt="">
+      <p class="printed">Chat over the neighbourhood network, without internet.</p>
+      <h2 class="noprint">Invite phones</h2>
       <p id="noNet" class="warn" hidden>This computer is not on any network. Connect it to the router or repeater.</p>
       <div id="joinArea" class="stack">
         <div class="qrs">
@@ -29,7 +40,16 @@
         <p>Or type this address in the phone's browser, on the same network:</p>
         <p class="big ltr" id="url"></p>
         <p id="codeLine">Join code: <span class="big ltr" id="code"></span></p>
-        <div class="row noprint"><label for="addr">This computer's address</label><select id="addr"></select><button id="print">Print</button></div>
+        <div class="row noprint"><button id="print">Print as a poster</button><span id="addrBox" class="row"><label for="addr">Network</label><select id="addr"></select></span></div>
+        <details class="noprint">
+          <summary>Let the code connect phones to your Wi-Fi</summary>
+          <div class="stack">
+            <small>Type your router's Wi-Fi name and password, and phones join with one scan. Anyone who scans the code can read them.</small>
+            <div><label for="wname">Wi-Fi network name</label><input type="text" id="wname" maxlength="32" autocomplete="off"></div>
+            <div><label for="wpass">Wi-Fi password</label><input type="text" id="wpass" class="ltr" maxlength="63" autocomplete="off"></div>
+            <button id="saveWifi" class="main">Save Wi-Fi</button>
+          </div>
+        </details>
       </div>
       <fieldset class="noprint stack" id="modes">
         <legend><b>Who can join?</b></legend>
@@ -41,18 +61,10 @@
     </section>
 
     <section class="panel stack">
-      <h2>Neighbourhood network</h2>
-      <p id="netState" role="status"></p>
-      <p id="netWarn" class="warn" hidden></p>
-      <ul id="links" class="list"></ul>
-      <div><p><b>Neighbourhood key</b></p><p class="big ltr" id="netKey"></p>
-      <small>Enter it on every computer you want in the network. Give it only to server owners.</small></div>
-      <div><label for="newKey">Join another neighbourhood network</label>
-        <div class="row"><input type="text" id="newKey" class="ltr grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button id="setKey">Join network</button></div></div>
-      <div><label for="peer">Link a server by address <small>if it does not appear by itself</small></label>
-        <div class="row"><input type="text" id="peer" class="ltr grow" placeholder="192.168.1.20" autocomplete="off"><button id="addPeer">Link</button></div>
-        <small>This server's address for others: <span id="myPeer" class="ltr"></span></small></div>
-      <ul id="manual" class="list"></ul>
+      <h2>People <small id="count"></small></h2>
+      <input type="text" id="find" placeholder="Search names" aria-label="Search names">
+      <ul id="members" class="list"></ul>
+      <div id="blockedBox" hidden><h3>Blocked on this server</h3><ul id="blocked" class="list"></ul></div>
     </section>
 
     <section class="panel stack">
@@ -72,17 +84,19 @@
         <button id="typeNet">Connect to a hidden network, or type its name</button>
       </div>
 
-      <div id="apBox" class="stack">
-        <h3>Broadcast a network from this computer</h3>
-        <p id="apState" role="status"></p>
-        <form id="apForm" class="stack">
-          <div><label for="apName">Network name that phones will see</label><input type="text" id="apName" maxlength="32" autocomplete="off"></div>
-          <div><label for="apPass">Its password <small>8 to 63 English letters or digits</small></label><input type="text" id="apPass" class="ltr" maxlength="63" autocomplete="off"></div>
-          <button type="submit" class="main">Start broadcasting</button>
-        </form>
-        <button id="apStop" class="danger" hidden>Stop broadcasting</button>
-        <button id="openHotspot" hidden>Open the hotspot in Windows Settings</button>
-      </div>
+      <details id="apBox">
+        <summary>Broadcast a network without a router</summary>
+        <div class="stack">
+          <p id="apState" role="status"></p>
+          <form id="apForm" class="stack">
+            <div><label for="apName">Network name that phones will see</label><input type="text" id="apName" maxlength="32" autocomplete="off"></div>
+            <div><label for="apPass">Its password <small>8 to 63 English letters or digits</small></label><input type="text" id="apPass" class="ltr" maxlength="63" autocomplete="off"></div>
+            <button type="submit" class="main">Start broadcasting</button>
+          </form>
+          <button id="apStop" class="danger" hidden>Stop broadcasting</button>
+          <button id="openHotspot" hidden>Open the hotspot in Windows Settings</button>
+        </div>
+      </details>
 
       <div id="btBox" class="stack">
         <div class="row"><h3 class="grow">Bluetooth</h3><button id="btSwitch"></button></div>
@@ -93,10 +107,34 @@
     </section>
 
     <section class="panel stack">
-      <h2>People <small id="count"></small></h2>
-      <input type="text" id="find" placeholder="Search names" aria-label="Search names">
-      <ul id="members" class="list"></ul>
-      <div id="blockedBox" hidden><h3>Blocked on this server</h3><ul id="blocked" class="list"></ul></div>
+      <h2>Other computers in the neighbourhood</h2>
+      <p id="netState" role="status"></p>
+      <p id="netWarn" class="warn" hidden></p>
+      <ul id="links" class="list"></ul>
+      <details>
+        <summary>Add another computer</summary>
+        <div class="stack">
+          <p>Install this program on the other computer, open “Join a neighbour's network” there, and type this key:</p>
+          <p class="big ltr" id="netKey"></p>
+          <small>Give it only to people who run a server.</small>
+        </div>
+      </details>
+      <details>
+        <summary>Join a neighbour's network</summary>
+        <div class="stack">
+          <div><label for="newKey">Key from the neighbour's computer</label>
+            <div class="row"><input type="text" id="newKey" class="ltr grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button id="setKey">Join network</button></div></div>
+        </div>
+      </details>
+      <details id="peerBox">
+        <summary>A computer does not appear?</summary>
+        <div class="stack">
+          <p>Both computers need the same key and a path between them: a router, repeater or cable. If it still does not appear, type its address:</p>
+          <div class="row"><input type="text" id="peer" class="ltr grow" placeholder="192.168.1.20" aria-label="Address of the other computer" autocomplete="off"><button id="addPeer">Link</button></div>
+          <small>This server's address for others: <span id="myPeer" class="ltr"></span></small>
+          <ul id="manual" class="list"></ul>
+        </div>
+      </details>
     </section>
 
     <section class="panel stack">
@@ -104,10 +142,6 @@
       <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
       <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
       <button id="saveName" class="main">Save name</button>
-      <div><label for="wname">Wi-Fi network name</label><input type="text" id="wname" maxlength="32" autocomplete="off"></div>
-      <div><label for="wpass">Wi-Fi password</label><input type="text" id="wpass" class="ltr" maxlength="63" autocomplete="off"></div>
-      <small>Optional. They go inside the QR code so a phone joins the network with one scan. Anyone who scans it can read them.</small>
-      <button id="saveWifi" class="main">Save Wi-Fi</button>
       <p id="apk"></p>
       <small id="info"></small>
     </section>

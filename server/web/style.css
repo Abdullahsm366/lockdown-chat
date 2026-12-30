@@ -1,24 +1,25 @@
 /* Colours and fonts come from brand/tokens/tokens.css. Replace that folder to change the look. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-text); }
+body { margin: 0; overflow-wrap: anywhere; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-text); }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3, button { font-family: var(--font-title); font-weight: 600; }
 a { color: var(--accent); }
 .logo { display: block; height: 40px; }
-.logo.dark { display: none; }
-@media (prefers-color-scheme: dark) { .logo.light { display: none; } .logo.dark { display: block; } }
-@media print { .logo.light { display: block; } .logo.dark { display: none; } }
+.printed { display: none; }
+.printed + h2 { margin-top: 0 !important; }
+@media print { .printed { display: block; } }
 h1 { font-size: 1.35rem; }
 h2 { font-size: 1.1rem; }
 button, input, select, textarea { font: inherit; color: inherit; }
 select.lang { min-height: 44px; padding: 0 10px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); }
 button { min-height: 44px; padding: 0 16px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); cursor: pointer; }
 button.main { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); font-weight: 600; }
+button, summary { overflow-wrap: normal; }
 button.danger { color: var(--danger); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input[type=text], textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); }
+input[type=text], input[type=password], textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--outline); border-radius: 12px; background: var(--surface); }
 label { display: block; font-weight: 600; }
 label small { font-weight: 400; }
 small, .soft { color: var(--ink-soft); }
@@ -31,9 +32,29 @@ small, .soft { color: var(--ink-soft); }
 .grow { flex: 1; min-width: 0; }
 .stack > * + * { margin-top: 12px; }
 
+select { min-height: 44px; }
+details { border-top: 1px solid var(--divider); padding-top: 4px; }
+summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+details[open] { padding-bottom: 8px; }
+.todo { list-style: none; margin-bottom: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; counter-reset: n; }
+.todo li { counter-increment: n; position: relative; padding-inline-start: 42px; }
+.todo li::before { content: counter(n); position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; background: var(--surface-raised); font-weight: 700; }
+.todo li.done::before { content: "✓"; background: var(--success); color: var(--surface); }
+.todo b { display: block; }
+
+/* The night sky: a gradient, with stars only in the strip above the words. */
+.sky { position: relative; overflow: hidden; padding: 60px 20px 20px; border-radius: 20px; background: linear-gradient(var(--sky-top), var(--sky-bottom)); color: var(--on-sky); }
+.sky::before { content: ""; position: absolute; inset: 0 0 auto; height: 52px; background: url("/brand/sky/stars-tile.svg") 0 -40px / 300px, url("/brand/sky/stars-tile.svg") 90px -150px / 530px; mask-image: linear-gradient(#000 70%, transparent); }
+.sky .soft, .sky p { color: var(--on-sky); }
+.sky button, .sky select { background: transparent; border-color: var(--on-sky); color: var(--on-sky); }
+.sky option { background: var(--surface); color: var(--ink); }
+.sky :focus-visible { outline-color: var(--on-sky); }
+
 /* control page */
 .admin { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
 .admin header { margin-bottom: 20px; }
+.admin header .grow { flex-basis: 220px; }
+#oops, #lost { margin-bottom: 16px; }
 .cols { columns: 2 440px; column-gap: 16px; }
 .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 20px; padding: 18px; margin-bottom: 16px; break-inside: avoid; }
 .panel small { display: block; }
@@ -71,14 +92,19 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .count { background: var(--lamp); color: var(--on-lamp); border-radius: 99px; padding: 0 8px; font-size: .85rem; }
 .talk { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .msgs { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-.msg { max-width: min(78%, 560px); padding: 8px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--divider); align-self: flex-end; overflow-wrap: anywhere; white-space: pre-wrap; }
-.msg.mine { align-self: flex-start; background: var(--bubble-mine); border-color: transparent; }
+.msg { max-width: min(78%, 560px); padding: 8px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--divider); align-self: flex-start; overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg.mine { align-self: flex-end; background: var(--bubble-mine); border-color: transparent; }
 .msg small { display: block; font-size: .8rem; }
 .msg img { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; }
 .msg button { margin: 6px 0; }
 .write { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--divider); background: var(--surface); align-items: flex-end; }
 .write textarea { resize: none; max-height: 140px; }
-.center { max-width: 420px; margin: 8vh auto; padding: 0 16px; }
+.welcome { max-width: 480px; margin: 0 auto; padding: 0 0 24px; }
+.welcome .sky { border-radius: 0 0 20px 20px; padding: 130px 20px 52px; }
+.welcome .sky::before { height: 118px; background-position: 0 0; }
+.welcome .sky p { margin-top: 14px; }
+.welcome .panel { position: relative; margin: -28px 16px 8px; }
+.write button { flex: none; }
 .back { display: none; }
 @media (max-width: 720px) {
   .chat { grid-template-columns: 1fr; }
@@ -86,4 +112,5 @@ fieldset { margin: 0; padding: 0; border: 0; }
   .chat.open .talk { display: flex; }
   .chat.open .side { display: none; }
   .back { display: inline-block; }
+  .talk .top button { padding: 0 11px; }
 }

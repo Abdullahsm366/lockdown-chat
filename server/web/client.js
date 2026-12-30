@@ -248,10 +248,10 @@ function showState() {
 
 const here = (id) => online.has(id) || area.has(id);
 function drawPeople() {
-  const box = $("people"), q = $("find").value.trim(), self = me && myId();
+  const box = $("people"), q = $("find").value.trim().toLowerCase(), self = me && myId();
   const last = {};
   for (const x of msgs) last[x.to === "room" ? "room" : x.mine ? x.to : x.from] = x.at;
-  const ids = [...new Set([...cards.keys(), ...Object.keys(last)])].filter((i) => i !== self && i !== "room" && !muted.includes(i) && (!q || nameOf(i).includes(q)));
+  const ids = [...new Set([...cards.keys(), ...Object.keys(last)])].filter((i) => i !== self && i !== "room" && !muted.includes(i) && (!q || nameOf(i).toLowerCase().includes(q)));
   ids.sort((a, b) => (last[b] || 0) - (last[a] || 0) || here(b) - here(a) || nameOf(a).localeCompare(nameOf(b), LANG));
   const dup = {};
   for (const i of ids) dup[nameOf(i)] = (dup[nameOf(i)] || 0) + 1;
@@ -263,13 +263,15 @@ function drawPeople() {
     b.onclick = () => { current = id; delete unread[id]; $("chat").classList.add("open"); $("safety").hidden = true; warn(""); draw(); };
     return b;
   }));
+  $("unhide").hidden = !muted.length;
+  $("unhide").textContent = t("Show hidden people again ({0})", muted.length);
   if (ids.length > 300) box.append(el("p", "soft top", t("Showing 300 people. Use search to find others.")));
 }
 
 function drawHead() {
   const room = current === "room";
   $("title").textContent = nameOf(current);
-  $("sub").textContent = room ? t("Everyone on the neighbourhood network can read this. It is not private.") : online.has(current) ? t("Connected to this server. Messages are encrypted between you two.") : area.has(current) ? t("Connected to another server in the neighbourhood. Messages are encrypted between you two.") : t("Not connected now. Your message is kept until they connect.");
+  $("sub").textContent = room ? t("Everyone on the network can read this.") : online.has(current) ? t("Here now · encrypted") : area.has(current) ? t("On a neighbour's server · encrypted") : t("Away · gets your message on return");
   $("verify").hidden = $("mute").hidden = room;
 }
 
@@ -297,7 +299,7 @@ function drawTalk() {
     d.append(el("small", "", time(x.at) + (x.mine ? " · " + STATE[x.st] : "")));
     return d;
   }));
-  if (!list.length) box.append(el("p", "soft", t("No messages yet.")));
+  if (!list.length) box.append(el("p", "soft", t(current === "room" ? "No messages yet. What you write here reaches everyone on the network." : "No messages yet.")));
   if (end) box.scrollTop = box.scrollHeight;
 }
 function draw() { drawPeople(); drawHead(); drawTalk(); $("msgs").scrollTop = $("msgs").scrollHeight; }
@@ -323,6 +325,7 @@ $("attach").onclick = () => $("file").click();
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) sendFile(f); };
 $("back").onclick = () => $("chat").classList.remove("open");
 $("find").oninput = drawPeople;
+$("unhide").onclick = () => { muted = []; save("muted", muted); draw(); };
 $("verify").onclick = () => {
   const c = cards.get(current), s = $("safety");
   s.hidden = !s.hidden;
