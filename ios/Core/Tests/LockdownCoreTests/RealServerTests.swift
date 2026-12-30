@@ -39,8 +39,32 @@ final class RealServerTests: XCTestCase {
                 e.presence = { self.online = $0 }
                 e.notice = { self.notices.append($0) }
                 e.closed = { c, _ in self.closed = c; self.ready = nil }
+                e.live = { from, d in if self.ptt?.onLive(from, d) == false { self.calls.onLive(from, d) } }
+                e.notOnline = { self.calls?.onNotOnline($0); self.ptt?.onNotOnline($0) }
+                e.path = { self.calls?.onPath($0, $1) }
                 client = ServerClient(engine, i, queue: queue, card: { self.card }, events: e)
                 client!.connect()
+            }
+        }
+        // Live traffic
+        var calls: Calls!, ptt: Ptt!, view: CallView?, ended: CallView?, heard = 0, pictures = 0, said = 0, most: Int64 = 0
+        func live(_ able: Level) {
+            let steady = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
+            let later = { [queue] (ms: Int, b: @escaping () -> Void) in queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }
+            let send = { [unowned self] (to: String, p: Int, d: Data) in self.client?.live(to, p, d) ?? false }
+            calls = Calls(engine, now: steady, later: later, host: CallHost(live: send, askPath: { [unowned self] in self.client?.askPath($0) },
+                videoBacklog: { [unowned self] in let n = self.client?.videoBacklog ?? 0; self.most = max(self.most, n); return n }, best: { able }, changed: { [unowned self] in self.view = $0 },
+                audio: { [unowned self] _, _ in self.heard += 1 }, picture: { [unowned self] _ in self.pictures += 1 }, wantWholePicture: {}, finished: { [unowned self] in self.ended = $0 }))
+            ptt = Ptt(engine, now: steady, later: later, host: PttHost(live: send, inCall: { [unowned self] in self.calls.view != nil }, allowed: { _ in true }, soundBusy: { false },
+                play: { [unowned self] in self.play($0) }, stopPlaying: {}, changed: {}))
+        }
+        private func play(_ q: PttQueue) {
+            queue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                switch q.take() {
+                case .play: self?.said += 1; self?.play(q)
+                case .end: self?.ptt.played(q, true)
+                default: self?.play(q)
+                }
             }
         }
         func theirs(_ chat: String) -> [String] { store.messages(chat).filter { !$0.mine }.map(\.text) }
@@ -88,6 +112,43 @@ final class RealServerTests: XCTestCase {
         // The server disappears
         proc?.terminate()
         try wait("loss is noticed") { a.ready == nil }
+    }
+
+    func testCallAndPushToTalk() throws {
+        let a = P("Sara", queue), b = P("Badr", queue)
+        queue.sync { a.live(.video); b.live(.video) }
+        a.connect(); b.connect()
+        try wait("cards") { a.store.card(b.me.id) != nil && b.store.card(a.me.id) != nil && b.online.contains(a.me.id) }
+        queue.sync { a.calls.dial(b.me.id, video: true) }
+        try wait("it rings") { a.view?.phase == .ringing && b.view?.phase == .incoming }
+        queue.sync { b.calls.accept(voiceOnly: false) }
+        try wait("both talk") { a.view?.phase == .active && b.view?.phase == .active }
+        let whole = Data([0, 0, 0, 1, 0x65]) + Crypto.random(20_000), next = Data([0, 0, 0, 1, 0x41]) + Crypto.random(2500)
+        for i in 0..<150 {
+            queue.sync {
+                for p in [a, b] { p.calls.sendAudio(Crypto.random(120)); if i % 2 == 0 { p.calls.sendPicture(i % 20 == 0 ? whole : next, whole: i % 20 == 0) } }
+            }
+            Thread.sleep(forTimeInterval: 0.04)
+        }
+        try wait("the path") { a.view?.route?.isEmpty == false }
+        queue.sync {
+            XCTAssertEqual(a.view?.level, .video); XCTAssertGreaterThan(a.heard, 130); XCTAssertGreaterThan(b.heard, 130)
+            XCTAssertGreaterThan(b.pictures, 60); XCTAssertLessThan(a.most, 100_000, "the server confirms what it takes")
+            b.calls.hangUp()
+        }
+        try wait("it ends for both") { a.ended?.end == .hungUp && b.view == nil }
+
+        var id = "", heard: Ptt.Heard?
+        queue.sync { a.ptt.hold(); id = a.ptt.begin(b.me.id) ?? "" }
+        for _ in 0..<40 { queue.sync { a.ptt.frame(Data([0x79]) + Crypto.random(60)) }; Thread.sleep(forTimeInterval: 0.04) }
+        queue.sync { a.ptt.release(); b.engine.onVoice = { m, i in XCTAssertEqual(i, id); b.ptt.onClip(m.sender, i, 1600) { heard = $0 } } }
+        queue.sync { _ = a.engine.sendVoice(b.me.id, ms: 1600, VoiceClip.pack([Data([0x79, 1])]), id: id) }
+        try wait("heard as it was said") { heard == .all && b.said == 40 }
+
+        queue.sync { b.client!.close() }
+        try wait("gone") { !a.online.contains(b.me.id) }
+        queue.sync { a.calls.dial(b.me.id, video: false) }
+        try wait("not connected") { a.ended?.end == .offline }
     }
 
     func testFilesAndVoice() throws {

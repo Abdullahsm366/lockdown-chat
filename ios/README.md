@@ -21,18 +21,19 @@ GitHub Actions builds an unsigned `LockdownChat-unsigned.ipa` for each change. A
 
 ## What works
 
-Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, blocking, the radar, passing messages on over Bluetooth, voice messages, photos, videos and files up to 25 MB.
+Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, blocking, the radar, passing messages on over Bluetooth, voice messages, photos, videos and files up to 25 MB, voice and video calls that step down to voice or text when the network weakens, and voice that is heard as it is said, if the listener allowed it.
 
-Not yet: calls and push-to-talk.
+Calls and files go through the home servers, not over Bluetooth.
 
 ## Limits of the iPhone
 
 - Apps cannot list nearby Wi-Fi networks, so the radar shows Bluetooth devices and the home computers on your own Wi-Fi.
 - The system pauses the app soon after you leave it. Messages then wait on the home server. Bluetooth can wake the app, but other phones may not see it while it is in the background.
+- Calls ring only while the app is open or just after you leave it. Ringing a closed app needs Apple's push service, and so the internet.
 
 ## Status
 
-Bluetooth has not been tried on real phones, only its protocol in simulation.
+Tried on a simulated iPhone with the real server. Not tried on a real phone: Bluetooth, the camera, the microphone and the sound of a call.
 
 ## Other languages
 
