@@ -37,6 +37,46 @@ final class MeshTests: XCTestCase {
         func run() { var n = 0; while !queue.isEmpty { queue.removeFirst()(); n += 1; precondition(n < 200_000, "loop") } }
     }
 
+    func testAWrongServerClockCannotEraseKeys() throws {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        net.connect(a, b)
+        XCTAssertFalse(a.engine.serverTime(net.clock + 400 * Engine.day)); XCTAssertFalse(a.engine.serverTime(.min))
+        let m = a.engine.send(b.me.id, "still today")!; net.run()
+        XCTAssertEqual(m.time, net.clock); XCTAssertEqual(b.texts(a.me.id), ["still today"])
+        XCTAssertTrue(a.engine.serverTime(net.clock + 3_600_000))
+        XCTAssertEqual(a.engine.send(b.me.id, "an hour later")!.time, net.clock + 3_600_000)
+        // A key made while the clock was years ahead is replaced once the clock is right
+        let me = try Identity.generate(now: net.clock + 900 * Engine.day)
+        XCTAssertTrue(me.rotate(net.clock)); XCTAssertFalse(me.rotate(net.clock + 1000)); XCTAssertEqual(me.keyCount, 2)
+        XCTAssertFalse(try me.card("x", (1 << 53) + 1).isValid)
+    }
+
+    func testInventedPeopleCannotFillThePhone() throws {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        net.connect(a, b)
+        let session = b.sessions[a.me.id]!
+        b.store.putCard(try Identity.generate(now: net.clock).card("from the server", net.clock))
+        let friend = a.engine.send(b.me.id, "hello")!; net.run()
+        for minute in 0..<3 {
+            net.clock += 61_000
+            for i in 0..<12 {
+                let l = try (0..<50).map { try Identity.generate(now: net.clock).card("invented \(minute) \(i) \($0)", net.clock).json }
+                session.onFrame(Data([PeerSession.Frame.cards]) + encode(l))
+            }
+        }
+        let names = b.store.names().values
+        XCTAssertLessThanOrEqual(names.count, 502)
+        XCTAssertTrue(names.contains("from the server")); XCTAssertNotNil(b.store.card(a.me.id), "someone with messages stays")
+        XCTAssertEqual(a.store.message(friend.key)?.status, .delivered)
+        var kept = 0
+        for _ in 0..<60 {
+            let x = try Identity.generate(now: net.clock)
+            let e = try Envelope.make(Envelope.privateType, from: x, to: b.card, encode(["k": "text", "text": "spam"]), now: net.clock, ttl: 1000)
+            if b.engine.receive(e.bytes, hops: 1, via: "ble", from: session) == .new { kept += 1 }
+        }
+        XCTAssertLessThanOrEqual(kept, Engine.strangersPerMinute)
+    }
+
     func testDirectMessageAndReceipt() {
         let net = Net(2), a = net.phones[0], b = net.phones[1]
         net.connect(a, b)

@@ -37,6 +37,8 @@ public final class Identity {
 
     func signature(_ text: String) -> String { (try? Crypto.sign(signSeed, text.data).b64) ?? "" }
     func authSignature(_ serverId: String, _ nonce: String) -> String { signature("LDC1-auth\n\(serverId)\n\(nonce)") }
+    /// Names the certificate seen on this connection, so that the signature is of no use on another one.
+    func authSignature(_ serverId: String, _ nonce: String, fp: String) -> String { signature("LDC1-auth-tls\n\(serverId)\n\(nonce)\n\(fp)") }
     func joinProof(_ code: String, _ nonce: String) -> String {
         Bytes.hex(Crypto.hmac(Self.normalize(code).data, "LDC1-join\n\(nonce)\n\(signPub.b64)".data))
     }
@@ -47,9 +49,12 @@ public final class Identity {
         String(code.filter { $0 != "-" && !$0.isWhitespace }).uppercased(with: Locale(identifier: "en_US_POSIX"))
     }
 
+    /// `now` is the phone's own clock, never a server's.
     /// Replaces the encryption key every 7 days and erases keys replaced over 30 days ago. True when the current one changed.
     public func rotate(_ now: Int64) -> Bool {
-        let due = now - boxKeys[0].created >= 7 * Engine.day
+        let age = now - boxKeys[0].created
+        // A key from the future was made while the phone's clock was wrong
+        let due = age >= 7 * Engine.day || age < -Engine.day
         if due {
             let old = boxKeys[0]
             boxKeys = [BoxKey(seed: Crypto.random(32), created: now, retired: 0), BoxKey(seed: old.seed, created: old.created, retired: now)] + boxKeys.dropFirst()
@@ -68,7 +73,7 @@ public struct Card: Equatable {
     public var id: String { signPub.map(Bytes.hex) ?? "" }
 
     var isValid: Bool {
-        guard let pub = signPub, boxPub != nil, ts > 0, Self.validName(name), let s = sig.unb64 else { return false }
+        guard let pub = signPub, boxPub != nil, ts > 0, ts <= 1 << 53, Self.validName(name), let s = sig.unb64 else { return false }
         return Crypto.verify(pub, Self.signedText(boxKey, ts, name), s)
     }
     var json: JSON { ["signKey": signKey, "boxKey": boxKey, "name": name, "ts": ts, "sig": sig] }

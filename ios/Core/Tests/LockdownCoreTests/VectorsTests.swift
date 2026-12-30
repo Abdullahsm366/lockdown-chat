@@ -38,6 +38,8 @@ final class VectorsTests: XCTestCase {
         let a = o("auth"), signed = "LDC1-auth\n\(a.str("serverId"))\n\(a.str("nonce"))".data
         XCTAssertTrue(Crypto.verify(alice.signPub, signed, a.str("sig").unb64!))
         XCTAssertTrue(Crypto.verify(alice.signPub, signed, alice.authSignature(a.str("serverId"), a.str("nonce")).unb64!))
+        let id = a.str("serverId"), nonce = a.str("nonce"), fp = String(repeating: "ab", count: 32)
+        XCTAssertTrue(Crypto.verify(alice.signPub, "LDC1-auth-tls\n\(id)\n\(nonce)\n\(fp)".data, alice.authSignature(id, nonce, fp: fp).unb64!))
         XCTAssertEqual(alice.joinProof("abcd-efgh-jkmn", a.str("nonce")), a.str("joinProof"))
     }
 

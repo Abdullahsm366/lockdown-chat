@@ -46,6 +46,8 @@ public final class Engine {
     public static let maxText = 8000
     /// Above the server's limit (10), because sync after an outage comes in one burst.
     static let roomPerMinute = 200
+    /// Private messages over radio from people I never wrote to, all together
+    static let strangersPerMinute = 30
 
     public let me: Identity
     let store: Store
@@ -55,8 +57,20 @@ public final class Engine {
     public var relay = true
 
     private var links: [Link] = []
-    private var roomRate: [String: [Int64]] = [:]
+    private var rate: [String: [Int64]] = [:]
     private var granted: [Grant] = []
+
+    /// Added to the date of what I send, when the server's clock differs from this phone's by up to a day.
+    /// Keys, cards, cleaning and checks use the phone's clock only.
+    private var gap: Int64 = 0
+    /// False if the clocks are too far apart, and then the person has to set the phone's clock.
+    @discardableResult
+    public func serverTime(_ ms: Int64) -> Bool {
+        let d = ms.subtractingReportingOverflow(now())
+        let near = !d.overflow && d.partialValue.magnitude < UInt64(Self.day)
+        gap = near && d.partialValue.magnitude > 120_000 ? d.partialValue : 0
+        return near
+    }
 
     public init(_ me: Identity, _ store: Store, now: @escaping () -> Int64) { self.me = me; self.store = store; self.now = now }
 
@@ -79,7 +93,7 @@ public final class Engine {
     /// The saved message, or nil if the recipient's card is unknown.
     @discardableResult
     public func send(_ chat: String, _ text: String) -> Message? {
-        let plain = encode(["k": "text", "text": text]), t = now()
+        let plain = encode(["k": "text", "text": text]), t = now() + gap
         let env: Envelope?
         if chat == Self.roomChat { env = try? .make(Envelope.room, from: me, to: nil, plain, now: t, ttl: Self.ttl) }
         else { env = store.card(chat).flatMap { try? .make(Envelope.privateType, from: me, to: $0, plain, now: t, ttl: Self.ttl) } }
@@ -119,9 +133,10 @@ public final class Engine {
         if expires <= t || store.isBlocked(env.senderId) { return .rejected }
         // The server applies its own limit, and its sync after an absence comes in one burst
         let fromServer = from?.isServerLink == true
-        if isRoom && !fromServer && !allowRoom(env.senderId) { return .rejected }
+        if isRoom && !fromServer && !allow(env.senderId, Self.roomPerMinute) { return .rejected }
 
         let forMe = !isRoom && env.recipient == me.signPub
+        if forMe && !fromServer && !store.wroteTo(env.senderId) && !allow("strangers", Self.strangersPerMinute) { return .rejected }
         let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
         let chat = isRoom ? Self.roomChat : env.senderId
         var shown: Message?, carry: Carried?
@@ -176,7 +191,7 @@ public final class Engine {
 
     private func acknowledge(_ env: Envelope) {
         guard let card = store.card(env.senderId),
-              let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": [env.idHex]]), now: now(), ttl: Self.ttl) else { return }
+              let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": [env.idHex]]), now: now() + gap, ttl: Self.ttl) else { return }
         launch(r, nil)
     }
 
@@ -196,21 +211,23 @@ public final class Engine {
     }
 
     /// Takes a card whose signature was checked by `Card.from`.
-    func learn(_ card: Card) {
-        if let old = store.card(card.id), old.ts >= card.ts { return }
-        store.putCard(card)
+    /// `heard` means over radio, where anyone can invent people. Only the latest of those are kept.
+    func learn(_ card: Card, heard: Bool = false) {
+        let old = store.card(card.id)
+        if old == nil || old!.ts < card.ts { store.putCard(card) }
+        if !heard { store.confirm(card.id) } else if old == nil || store.isHeard(card.id) { store.hear(card.id) }
     }
 
     func live() -> [Carried] { let t = now(); return store.carried().filter { $0.expires > t } }
     private func expiry(_ e: Envelope) -> Int64 { e.createdMs + min(e.ttlSeconds, Self.ttl) * 1000 }
 
-    private func allowRoom(_ sender: String) -> Bool {
+    private func allow(_ who: String, _ perMinute: Int) -> Bool {
         let from = now() - 60_000
-        var q = (roomRate[sender] ?? []).filter { $0 >= from }
-        guard q.count < Self.roomPerMinute else { return false }
+        var q = (rate[who] ?? []).filter { $0 >= from }
+        guard q.count < perMinute else { return false }
         q.append(now())
-        roomRate[sender] = q
-        if roomRate.count > 5000 { roomRate = roomRate.filter { ($0.value.last ?? 0) >= from } }
+        rate[who] = q
+        if rate.count > 5000 { rate = rate.filter { ($0.value.last ?? 0) >= from } }
         return true
     }
 }

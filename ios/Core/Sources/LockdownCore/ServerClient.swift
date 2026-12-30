@@ -216,9 +216,11 @@ public final class ServerClient: Link {
         if let t = o.int("now"), t > 0 { events.serverTime(t) }
         serverId = id
         serverName = String(o.str("name").prefix(60))
-        tx(["t": "auth", "v": 1, "card": myCard().json, "sig": engine.me.authSignature(id, nonce),
+        var auth: JSON = ["t": "auth", "v": 1, "card": myCard().json, "sig": engine.me.authSignature(id, nonce),
             "joinProof": info.code.map { engine.me.joinProof($0, nonce) } ?? "",
-            "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)])
+            "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)]
+        if o.int("auth") == 2, let fp = seenFp { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
+        tx(auth)
     }
 
     private func started(_ keepDays: Int) {

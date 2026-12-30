@@ -52,6 +52,7 @@ public final class Store {
         let schema = """
         PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, signKey TEXT, boxKey TEXT, name TEXT, ts INTEGER, sig TEXT);
+        CREATE TABLE IF NOT EXISTS heard(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS blocked(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS seen(k TEXT PRIMARY KEY, tag TEXT, until INTEGER);
         CREATE INDEX IF NOT EXISTS seen_tag ON seen(tag);
@@ -136,6 +137,18 @@ public final class Store {
     private func card(_ r: Row) -> Card { Card(signKey: r.str(1), boxKey: r.str(2), name: r.str(3), ts: r.int(4), sig: r.str(5)) }
     public func card(_ id: String) -> Card? { q("SELECT * FROM cards WHERE id=?", id, map: card).first }
     public func putCard(_ c: Card) { run("REPLACE INTO cards VALUES(?,?,?,?,?,?)", c.id, c.signKey, c.boxKey, c.name, c.ts, c.sig) }
+    func isHeard(_ id: String) -> Bool { !q("SELECT 1 FROM heard WHERE id=?", id) { _ in 1 }.isEmpty }
+    func confirm(_ id: String) { run("DELETE FROM heard WHERE id=?", id) }
+    /// Keeps the latest 500 people known by radio alone. Those with messages stay.
+    func hear(_ id: String) {
+        run("REPLACE INTO heard VALUES(?)", id)
+        for old in q("SELECT id FROM heard ORDER BY rowid DESC LIMIT -1 OFFSET 500", map: { $0.str(0) }) {
+            if q("SELECT 1 FROM messages WHERE chat=? OR sender=? LIMIT 1", old, old, map: { _ in 1 }).isEmpty { run("DELETE FROM cards WHERE id=?", old) }
+            confirm(old)
+        }
+    }
+    /// Whether I ever wrote to this person.
+    func wroteTo(_ id: String) -> Bool { !q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { _ in 1 }.isEmpty }
     public func names() -> [String: String] { Dictionary(q("SELECT id,name FROM cards") { ($0.str(0), $0.str(1)) }, uniquingKeysWith: { a, _ in a }) }
 
     public func isBlocked(_ id: String) -> Bool { !q("SELECT 1 FROM blocked WHERE id=?", id) { _ in 1 }.isEmpty }
@@ -166,6 +179,7 @@ public final class Store {
     func putAck(_ a: Ack, _ until: Int64) -> Bool {
         guard q("SELECT 1 FROM acks WHERE k=?", a.key, map: { _ in 1 }).isEmpty else { return false }
         run("REPLACE INTO acks VALUES(?,?,?)", a.key, a.sig, until)
+        run("DELETE FROM acks WHERE rowid IN (SELECT rowid FROM acks ORDER BY rowid DESC LIMIT -1 OFFSET 5000)")
         return true
     }
 

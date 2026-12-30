@@ -26,15 +26,15 @@ final class Node {
     private var invite: Card?
     private var retry: DispatchWorkItem?
     private var publishing = false, revision = 0
-    /// Difference from the server's clock when it is large. Otherwise messages from a phone with a wrong clock are refused or lost.
-    private var clockGap: Int64 = 0
+    /// This phone's clock and the server's are more than a day apart.
+    private var clocksDiffer = false
 
     init(output: @escaping (NodeState) -> Void) {
         self.output = output
         queue.async { self.boot() }
     }
 
-    private func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) + clockGap }
+    private func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     private func on(_ block: @escaping (Node) -> Void) { queue.async { if self.engine != nil { block(self) } } }
 
     private func boot() {
@@ -191,14 +191,14 @@ final class Node {
             guard let self else { return }
             self.store["keepDays"] = String(days)
             self.store.putServer(full, self.now())
-            self.current = full; self.phase = .online; self.problem = nil; self.attempts = 0; self.nextServer = 0
+            self.current = full; self.phase = .online; self.problem = self.clocksDiffer ? "e_clock" : nil; self.attempts = 0; self.nextServer = 0
             self.touch()
         }
         e.presence = { [weak self] in self?.online = $0; self?.publish() }
         e.changed = { [weak self] in self?.touch() }
         e.serverTime = { [weak self] ms in
-            let gap = ms - Int64(Date().timeIntervalSince1970 * 1000)
-            self?.clockGap = abs(gap) > 120_000 ? gap : 0
+            guard let self else { return }
+            self.clocksDiffer = !self.engine.serverTime(ms)
         }
         e.area = { [weak self] list, known in
             guard let self else { return }

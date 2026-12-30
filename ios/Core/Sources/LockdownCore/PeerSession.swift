@@ -6,6 +6,8 @@ public final class PeerSession: Link {
     static let grantMs: Int64 = 55 * 60_000
     static let maxIds = 1000
     static let bytesPerMinute = 8 * 1024 * 1024
+    /// Cards and proofs of arrival taken from one phone in a minute
+    static let itemsPerMinute = 400
 
     public struct Host {
         let myCard: () -> Card
@@ -30,7 +32,7 @@ public final class PeerSession: Link {
     private let hosting: Bool
     private let nonce = Crypto.random(32)
     private var sentCards = Set<String>()
-    private var budget = 0
+    private var budget = 0, items = 0
     private var windowStart: Int64 = 0
     private var theirNonce: Data?
     public private(set) var peer: Card?
@@ -57,7 +59,7 @@ public final class PeerSession: Link {
     public func onFrame(_ f: Data) {
         guard let type = f.first else { return }
         let now = host.now()
-        if now - windowStart > 60_000 { windowStart = now; budget = 0 }
+        if now - windowStart > 60_000 { windowStart = now; budget = 0; items = 0 }
         budget += f.count
         if budget > Self.bytesPerMinute { return fail() }
         let p = f.part(1, f.count)
@@ -74,13 +76,13 @@ public final class PeerSession: Link {
         case Frame.want:
             let want = Set(Self.tags(p))
             engine.live().filter { $0.hops > 0 && want.contains(Self.tag(of: $0.env.key)) }.forEach(offer)
-        case Frame.cards: list(p).forEach { if let c = Card.from($0) { engine.learn(c) } }
+        case Frame.cards: counted(p).forEach { if let c = Card.from($0) { engine.learn(c, heard: true) } }
         case Frame.grant:
             guard let c = peer, let o = decode(p), let until = o.int("until"), let sig = o.str("sig").unb64, let pub = c.signPub else { return }
             if until >= now, until <= now + 2 * Self.grantMs, Crypto.verify(pub, "LDC1-proxy\n\(engine.me.id)\n\(until)".data, sig) {
                 engine.grant(Grant(card: c, until: until, sig: o.str("sig")))
             }
-        case Frame.acks: list(p).forEach { engine.receiveAck(Ack(key: $0.str("key"), sig: $0.str("sig")), from: self) }
+        case Frame.acks: counted(p).forEach { engine.receiveAck(Ack(key: $0.str("key"), sig: $0.str("sig")), from: self) }
         case Frame.env: if p.count > 1 { engine.receive(p.part(1, p.count), hops: min(Int(p[0]), Engine.maxHops), via: label, from: self) }
         default: break
         }
@@ -95,7 +97,7 @@ public final class PeerSession: Link {
         if hosting { introduce() }
         peer = card
         // A computer's card is not someone to write to
-        if !isComputer { engine.learn(card) }
+        if !isComputer { engine.learn(card, heard: true) }
         sentCards.insert(card.sig)
         engine.attach(self)
         renewGrant()
@@ -129,6 +131,12 @@ public final class PeerSession: Link {
     private func fail() { stop(); host.close() }
 
     private func list(_ p: Data) -> [JSON] { ((try? JSONSerialization.jsonObject(with: p)) as? [Any] ?? []).prefix(50).compactMap { $0 as? JSON } }
+
+    private func counted(_ p: Data) -> [JSON] {
+        let l = list(p).prefix(max(0, Self.itemsPerMinute - items))
+        items += l.count
+        return Array(l)
+    }
 
     static func challengeText(_ n: Data) -> String { "LDC1-peerlink\n\(Bytes.hex(n))" }
     static func challenge(_ n: Data) -> Data { challengeText(n).data }
