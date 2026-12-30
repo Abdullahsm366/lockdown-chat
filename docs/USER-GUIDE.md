@@ -1,0 +1,579 @@
+# Lockdown Chat user guide
+
+By Abdullah sm · Server 0.3.0 and Android app 0.1.0 · 30 December 2026
+
+Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
+
+**Where to start**
+
+- You have a computer and want to run the server: section 2.
+- You only want to chat from your phone: section 6.
+- You want to link several houses: sections 9 and 10.
+- Something does not work: section 12.
+
+## Contents
+
+- [1. What works today](#1-what-works-today)
+- [2. First start in five steps](#2-first-start-in-five-steps)
+- [3. Run the server on a computer](#3-run-the-server-on-a-computer)
+- [4. The control page: every option](#4-the-control-page-every-option)
+- [5. Which technology to use](#5-which-technology-to-use)
+- [6. Chat from a phone's browser (iPhone and Android)](#6-chat-from-a-phones-browser-iphone-and-android)
+- [7. The Android app](#7-the-android-app)
+- [8. Calls](#8-calls)
+- [9. Link the computers of a neighbourhood](#9-link-the-computers-of-a-neighbourhood)
+- [10. Connect boosters to the computer and router](#10-connect-boosters-to-the-computer-and-router)
+- [11. Prepare for a power and internet outage](#11-prepare-for-a-power-and-internet-outage)
+- [12. Fix problems](#12-fix-problems)
+- [13. Privacy and safety](#13-privacy-and-safety)
+- [14. Limits and advanced options](#14-limits-and-advanced-options)
+
+## 1. What works today
+
+The software is at an early stage. This table shows what you can rely on and what still needs testing, so that you do not find out during an outage.
+
+| Feature | State in this version |
+|---|---|
+| Server, and chat from a phone's browser | Works. Tried on Linux with Chromium. Not yet tried on a real Windows PC or Mac, a real phone, or Safari |
+| Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
+| Sending files from the browser | Works, up to 25 MB per file |
+| Finding and joining Wi-Fi networks from the control page | Built. Tried in simulation only |
+| Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
+| Bluetooth on the computer | Built. Tried in simulation only |
+| Android app | In development. No download had been released on the date of this guide |
+| iPhone app | Does not exist yet. iPhones use the browser page |
+| Voice and video calls | Do not work yet |
+
+No independent expert has reviewed the encryption. Do not rely on this software alone if exposure of your messages would put you or others in danger.
+
+## 2. First start in five steps
+
+You need a computer, a Wi-Fi router and a phone. The router does not need internet.
+
+1. Connect the computer to the router, by cable if you can.
+2. Start the server program (section 3). The control page opens in the browser.
+3. Connect the phone to the same Wi-Fi network.
+4. With the phone's camera, scan the code under **Invite phones**.
+5. Enter your name and tap **Join**.
+
+Repeat steps 3 to 5 on a second phone, then send a message between them. If it arrives, the server is ready. Now unplug the router from the internet and try again. That is the test that matters.
+
+## 3. Run the server on a computer
+
+The program is a single file and needs no installation. Download the right one and extract it before opening it.
+
+| Computer | File |
+|---|---|
+| Windows 10 or 11 | `lockdown-server-windows.zip` |
+| Windows on ARM | `lockdown-server-windows-arm.zip` |
+| Mac with an Apple chip | `lockdown-server-mac-apple.tar.gz` |
+| Mac with an Intel chip | `lockdown-server-mac-intel.tar.gz` |
+| Linux | `lockdown-server-linux.tar.gz` |
+| Raspberry Pi, 64-bit | `lockdown-server-raspberry64.tar.gz` |
+| Raspberry Pi, 32-bit | `lockdown-server-raspberry32.tar.gz` |
+
+The system warns you at the first start because the files are not signed with a developer certificate. Before you pass the warning, check that the file came from this repository's Releases page, and compare its checksum with `SHA256SUMS.txt`.
+
+### Windows
+
+1. Right-click the file, choose **Extract All**, then open the program.
+2. If SmartScreen appears, choose **More info**, then **Run anyway**.
+3. When the firewall asks, allow the program on **private** networks.
+4. The control page opens in the browser. The program itself has no window. This is normal.
+
+If Smart App Control blocks the program, there is no button to pass it. [Microsoft says](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003) that a single program cannot be exempted. You can only turn the feature off in the Windows Security app. That lowers the computer's protection, so use another computer if you prefer to keep it on.
+
+**Make the network private.** In Windows 11: Settings, Network & internet, Wi-Fi, Manage known networks, your network, then **Private** under Network profile type ([Microsoft's steps](https://support.microsoft.com/en-us/kb/4043043)).
+
+**Stop the computer from sleeping.** In Windows 11: Settings, System, Power & battery, Screen, sleep, & hibernate timeouts. When the computer sleeps, the server stops.
+
+### Mac
+
+1. Double-click the archive to extract it, then open the program.
+2. If macOS blocks it, open System Settings, then Privacy & Security, scroll to Security and click **Open Anyway**. [The button stays for about an hour](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac) after you try to open the program.
+3. Enter your login password.
+
+The program runs in a Terminal window. Leave the window open.
+
+### Linux and Raspberry Pi
+
+```
+tar xzf lockdown-server-linux.tar.gz
+./lockdown-server-linux
+```
+
+On a machine without a screen, add `-no-browser`. The joining code then appears in the terminal itself.
+
+### Opening, stopping and starting automatically
+
+- **Closing the page does not stop the server** on Windows. To stop it, press **Stop server** at the top of the control page. Messages stay saved.
+- **To open the page again**, start the program again. Two copies will not run together.
+- **To start with Windows:** press Windows and R, type `shell:startup`, and put a shortcut to the program in that folder. The program has no option of its own for this.
+- **The control page opens on the server computer only.** No phone can open it.
+
+## 4. The control page: every option
+
+<img src="images/control-full.png" alt="The whole control page" width="760">
+
+The names and Wi-Fi networks in the pictures are examples from a test run.
+
+The top of the page shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button.
+
+### Getting started
+
+At the first start the page shows three steps: connect the computer to the router, scan the code with a phone, and leave the computer on. Each one is ticked as you finish it, and the box disappears once the first person joins.
+
+### Invite phones
+
+<img src="images/panel-join-code.png" alt="The invite section, with a join code required and its options open" width="420">
+
+| Option | What it does |
+|---|---|
+| The square code (QR) | Opens the chat on a phone |
+| The written address | For people who cannot scan. They type it in the phone's browser exactly as shown, with `http://` |
+| **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
+| **Network** | Appears when the computer is on more than one network. Choose the one the phones use. The code changes with it |
+| **Let the code connect phones to your Wi-Fi** | Open it, enter the router's Wi-Fi name and password, and press **Save Wi-Fi**. Two codes then appear: the first joins the network, the second opens the chat. Anyone who scans the code can read the password, so use a network set aside for the neighbourhood and not your private one |
+
+**Who can join?**
+
+| Choice | When it fits |
+|---|---|
+| **Anyone on the network** | The original setting. Suits a network open to the whole neighbourhood |
+| **Only people with the join code** | For a known group. The code has 12 letters and digits. People who scan the QR code do not need to type it |
+| **No one new. Current members stay** | When the group is complete |
+
+**Change the join code** cancels the old code and any printed posters. It does not remove any member.
+
+In a linked neighbourhood, a member of one server is known to all of them. The server owners therefore need to agree on one setting: a single open server is enough to let anyone into the network.
+
+### People
+
+<img src="images/panel-people.png" alt="The people section" width="420">
+
+This lists the members of the neighbourhood. A green dot means connected to this server now. Otherwise you see when the person was last seen.
+
+**Block** stops a person on this server only. They can still use the other servers. Blocking also changes the join code, so print the poster again if you require a code. Undo it in the list **Blocked on this server**.
+
+### This computer's connections
+
+<img src="images/panel-wifi-found.png" alt="The connections section after a search for networks" width="420">
+
+The first list shows the cable and Wi-Fi cards and their addresses. The server works on all of them at once, so you do not choose between them.
+
+What is available depends on the system:
+
+| Ability | Windows | Linux | Mac |
+|---|---|---|---|
+| **Find networks** | Yes. Windows 11 may ask for location permission | Yes, with NetworkManager | No |
+| Connect to a network | Yes | Yes, with NetworkManager | By typing its name |
+| **Broadcast a network without a router** | If the card supports Wi-Fi Direct | If the card supports it | No |
+| **Bluetooth** | If it has Bluetooth LE | If it has BlueZ | No |
+
+**Wi-Fi**
+
+1. Press **Find networks**. Each network is shown with its signal and protection.
+2. Press **Connect** beside a network, and enter its password if asked.
+3. For a hidden network, press **Connect to a hidden network, or type its name**.
+
+Take care: joining another network takes the computer off its present one, together with every phone that relies on it. Join networks that ask for a user name, such as company networks, from the system settings.
+
+**Broadcast a network without a router**
+
+<img src="images/panel-broadcast.png" alt="The connections section while a network is being broadcast" width="420">
+
+This turns the computer itself into a Wi-Fi point. Open the option, enter a network name and a password of 8 to 63 English letters or digits, then press **Start broadcasting**. The code under **Invite phones** then changes to the new network by itself.
+
+The range is short because it depends on the computer's own card. Use it as a stopgap when the router fails, not to cover a neighbourhood. Press **Stop broadcasting** to end it.
+
+**Bluetooth**
+
+Press **Turn Bluetooth on** to let the computer exchange messages with nearby phones that have the Android app, even when they are not on the Wi-Fi.
+
+- It is off at first. The server remembers your choice.
+- It carries messages, and not files or calls.
+- It serves 4 phones at a time, then moves on to others.
+- It does not help people who use the browser page, and that includes all iPhone users.
+- If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. The note on the page says phones join by themselves, because it was written before the app began to ask.
+
+### Other computers in the neighbourhood
+
+<img src="images/panel-neighbourhood.png" alt="The section for other computers with its options open and two servers linked" width="420">
+
+It shows the servers linked to yours, and how many of the neighbourhood's computers are running now. Three options open when you press them:
+
+| Option | What it does |
+|---|---|
+| **Add another computer** | Shows the neighbourhood key, 16 letters and digits. Computers with the same key become one network |
+| **Join a neighbour's network** | Enter the key from the neighbour's computer and press **Join network**. It replaces your own key |
+| **A computer does not appear?** | Enter the other computer's address, such as `192.168.1.20`, and press **Link**. Your own address, to give to a neighbour, is there too |
+
+Give the key to server owners only. Someone who has it cannot read private messages, but can flood the network or drop messages from it. The steps for linking are in section 9.
+
+### Settings
+
+<img src="images/panel-settings.png" alt="The settings section" width="420">
+
+| Option | What it does |
+|---|---|
+| **Server name** | What neighbours see, such as "Corner house" |
+| **Hide the name from nearby devices that have not joined** | They see "Lockdown Chat" instead |
+| The Android app file | Shows where to put the app's file so that phones can download it without internet (section 7) |
+
+The section ends with the version, how long messages are kept, and the size of stored files.
+
+## 5. Which technology to use
+
+Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are near but off the network.
+
+| Technology | Good for | Carries today | How to turn it on |
+|---|---|---|---|
+| The router's Wi-Fi | The house and its surroundings | Messages and files | Put the computer and phones on the same network |
+| Network cable | Computer to router or repeater | Messages and files | Plug it in. No setup |
+| Broadcast from the computer | Emergencies without a router | Messages and files | **Start broadcasting** on the control page |
+| Bluetooth on the computer | Nearby Android phones | Messages | **Turn Bluetooth on** on the control page |
+| Bluetooth between phones | The Android app without any server | Messages | Works inside the app |
+| Relaying | Passing a message through phones on the way | Messages | On by default in the app |
+
+The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS, satellites or LoRa today. The app may list some of them under "In your phone, not used yet".
+
+## 6. Chat from a phone's browser (iPhone and Android)
+
+There is nothing to install. This is the only way for an iPhone today.
+
+### Joining
+
+<img src="images/phone-join.png" alt="The joining screen" width="260"> <img src="images/phone-list.png" alt="The list of chats" width="260">
+
+1. Connect to the server's Wi-Fi. If the phone says the network has no internet, choose to stay on it.
+2. Scan the code with the camera, or type the address in the browser.
+3. Enter **Your name**. No phone number or email is asked for.
+4. Enter the **Join code** if the page asks for it, then tap **Join**.
+
+### Three rules that protect your browser account
+
+Your account and messages are stored in the browser itself, not on the server. So:
+
+- **Always use the same address.** Another address, such as a neighbour's server, gives you a new account without your old messages.
+- **Do not use private browsing, and do not clear the site's data.** Either one loses the account, and it cannot be recovered.
+- **On an iPhone, open the page every few days.** Safari deletes [a site's data after seven days of browser use without any interaction with that site](https://webkit.org/?p=10218). We have not tested this on a real iPhone.
+
+### Chatting
+
+<img src="images/phone-chat.png" alt="A private chat with a file" width="260"> <img src="images/phone-room.png" alt="The public room" width="260">
+
+- **Public room:** everyone in the neighbourhood can read it. It is not private. Use it for announcements, such as where to find water and medicine.
+- **Private chat:** tap a person's name. Messages are encrypted between the two of you. A green dot means they are connected somewhere in the neighbourhood now.
+- **If they are not connected**, write as usual. The message waits on the server for seven days.
+- **File:** sends a picture or file up to 25 MB. The receiver taps **Open**, then **Save**.
+
+| Shown under your message | Meaning |
+|---|---|
+| Waiting for the server | It has not left your phone. It is sent when the connection returns and the page is open |
+| Stored on the server | It reached the server. The person has not received it |
+| Received | It reached their device. It does not mean they read it |
+| Not sent | It was refused. The reason is at the bottom of the chat |
+
+Messages in the public room never show "Received".
+
+### Checking who someone is
+
+<img src="images/phone-verify.png" alt="The safety number after tapping Verify" width="260">
+
+Anyone can enter any name. To be sure, tap **Verify** on both devices while you are together, and compare the safety numbers. If they match, you are writing to the right person.
+
+**Hide** hides a person and their messages on your device only. **Show hidden people again**, under the list of people, brings everyone back.
+
+### Limits of the browser page
+
+- No notifications. Open the page to see what is new.
+- No calls and no Bluetooth.
+- The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it. The app is safer.
+- The page keeps the last 1500 messages.
+
+## 7. The Android app
+
+> **No download has been released yet.** This section describes version 0.1.0 as it is in the code. The pictures are the app's own screens in the project's new colours, with sample data. Small details may change before the first release. Bluetooth has not been tried on real phones.
+
+It needs Android 8 or later. It adds four things to the browser page: notifications, Bluetooth, the radar, and relaying neighbours' messages. It lacks files: if someone sends you a file from the browser, the app does not show it, although the sender sees "Received".
+
+### Installing from outside the app stores
+
+**Server owner:** name the app's file `app.apk` and put it in the place shown in the Settings section. A download link then appears on the joining page.
+
+<img src="images/phone-apk.png" alt="The app download link on the joining page" width="260">
+
+**Phone owner:**
+
+1. Open the server's page and tap **Download the Android app from this server**.
+2. Open the file from the notifications or the Downloads folder.
+3. If the phone blocks it, tap Settings, allow installs from this source, and go back.
+4. Tap Install.
+
+**Prepare the phone before an outage.** On 30 September 2026 Google began checking the identity of app developers in Brazil, Indonesia, Singapore and Thailand, and [plans to widen this in 2027](https://android.gadgethacks.com/news/google-android-sideloading-restrictions-sept-30-explained/). Directly downloaded APK files are not covered at present. If your phone blocks them later, allowing them goes [through the developer options with a 24-hour wait](https://www.androidauthority.com/google-android-advanced-flow-sideloading-rollout-begins-3700073/). An emergency leaves no time for that.
+
+### First start
+
+<img src="images/app-welcome.png" alt="The welcome screen" width="230"> <img src="images/app-name.png" alt="Entering a name" width="230"> <img src="images/app-permissions.png" alt="The permissions screen" width="230">
+
+1. Tap **Get started**, then enter the name people will see.
+2. Allow the permissions:
+
+| Permission | Why | If you refuse |
+|---|---|---|
+| Nearby devices | To find phones over Bluetooth | No messages over Bluetooth |
+| Location | Android requires it to list Wi-Fi networks. The app does not store where you are | No networks on the radar |
+| Notifications | To alert you to messages | No alerts |
+| Camera | Asked for at the first scan | You type the server's address by hand |
+
+3. In the **Network** tab, tap **Join a neighborhood server** and scan the code.
+
+A permanent notification says that Lockdown Chat is running. It is what keeps the connection alive while the app is in the background.
+
+### Radar
+
+<img src="images/app-radar.png" alt="The radar" width="300">
+
+It shows what your phone picks up now. Closer to the centre means a stronger signal, which is not always a shorter distance. The position does not show a direction.
+
+| Shape | Meaning |
+|---|---|
+| Diamond with a letter | A person with the app, linked to you by Bluetooth |
+| Small circle | A Wi-Fi network |
+| Small empty diamond | A Bluetooth device without the app. You cannot message it |
+| Square with a house | A server. It appears in the list under the radar, without a signal strength |
+
+- Tap a name to see its signal, and the **Write a message** button if it is a person.
+- The **All**, **Wi-Fi** and **Bluetooth** buttons filter the list.
+- Devices appear under the name they broadcast. Some have none.
+- Android refreshes Wi-Fi networks at most four times every two minutes.
+
+### Chats and "Where is your message?"
+
+<img src="images/app-chats.png" alt="The list of chats" width="230"> <img src="images/app-chat.png" alt="A private chat" width="230"> <img src="images/app-where.png" alt="Where is your message" width="230">
+
+Tap the status under any message you sent to see how far it got:
+
+| Status | Meaning |
+|---|---|
+| Saved on your phone, not sent yet | There is no route now. It is sent by itself when one appears |
+| On neighborhood server, not received yet | It waits for the person on the server |
+| Carried by a nearby phone, not received yet | On its way through other phones |
+| Received | It reached their phone. We do not know whether they read it |
+
+- **Safety number:** the lock button at the top of a chat. Compare it face to face. **Block** and **Delete chat from my phone** are there too.
+- The **Neighborhood room** in the app is the **Public room** of the browser page. It is public and not encrypted.
+
+<img src="images/app-room.png" alt="The neighbourhood room" width="230"> <img src="images/app-network.png" alt="The Network tab" width="230"> <img src="images/app-settings.png" alt="Settings" width="230">
+
+### The Network tab
+
+It shows the server you are connected to, how many others are on it, the servers on your network, and the ones you added. You can type a server's address instead of scanning, but scanning is safer because typing trusts the first server that answers.
+
+In the app you are the same person on every server of the neighbourhood, unlike in the browser.
+
+### Settings
+
+| Option | What it does |
+|---|---|
+| **Name** | Change it and tap **Save name** |
+| **Show my name to people nearby** | When off, Bluetooth stops completely, both sending and receiving. It does not hide your name from the server |
+| **Relay messages for others** | Your phone carries neighbours' messages between Bluetooth and the server, and cannot read the private ones. On by default. Uses more battery |
+| **Your phone’s technologies** | What your phone has, and what the app uses today |
+
+### How relaying works
+
+If a friend is out of reach of both the Wi-Fi and your phone's Bluetooth, a third phone carries the message and hands it over when it comes near your friend or a server. A message passes through 7 phones at most and stays valid for 7 days. No arrival time is guaranteed, because it depends on people moving around. The more people run the app, the better the chance.
+
+## 8. Calls
+
+Calls do not work in this version, in the app or in the browser. The server is ready to carry them. The missing part is the phone app.
+
+The plan has three levels that change by themselves with the quality of the path: voice and video, then voice and chat, then chat only. Use messages until that is released.
+
+## 9. Link the computers of a neighbourhood
+
+Every server copies the messages of the others, so there is no main computer whose failure would stop the neighbourhood.
+
+### Linking
+
+1. On the first server, open **Add another computer** and copy the key.
+2. On every other computer, open **Join a neighbour's network**, enter the key and press **Join network**.
+3. Wait half a minute. Computers on the same network find each other.
+4. If one does not appear, open **A computer does not appear?** and enter its address.
+5. Check the line "3 of 3 neighbourhood computers are running now" against the number you expect.
+
+The key alone is not enough. The computers must be able to reach each other, by router, cable or a rooftop device (section 10).
+
+### At least two neighbours for every server
+
+<img src="images/diagram-ring.png" alt="A chain of houses breaks when one goes off, a ring does not" width="620">
+
+If your house is linked to one neighbour only and that computer goes off, you are cut off from the neighbourhood. The control page warns you about this. Two neighbours each is still not enough if the neighbourhood falls into two separate groups, so make sure there is more than one path between its far ends.
+
+A computer that comes back after a power cut receives what it missed by itself, within the time that messages are kept.
+
+### A plan for 500 houses and 50 computers
+
+1. Start with three houses next to each other, and try it for a week.
+2. Choose one person to keep the network key and a list of the servers' names and addresses.
+3. Agree on who can join, open or by code, for all the servers.
+4. Add houses from the nearest outward, and check the number after each one.
+5. Switch off a computer in the middle on purpose, and check that messages still pass between the two ends.
+
+## 10. Connect boosters to the computer and router
+
+The best setup for each house that takes part is two separate devices: one on the roof that links the houses, and an outdoor access point that people's phones connect to. Both use a cable. The Wi-Fi card inside a computer is not enough for a neighbourhood.
+
+<img src="images/diagram-boosters.png" alt="How the roof device, access point and computer connect to the router" width="680">
+
+### Steps
+
+1. Connect the computer to a LAN port of the router by cable.
+2. Put the outdoor access point high up and connect it to a LAN port by network cable. Many take their power from the same cable through a PoE adapter.
+3. Set it to Access Point mode and not Router mode, so that the phones and the computer stay on one network.
+4. Give it a clear network name such as `Block-Chat`, and use 2.4 GHz, which reaches further than 5 GHz.
+5. Connect the roof device to a LAN port too, and aim it at the house opposite. 5 GHz suits it, with a clear line of sight.
+6. On the control page choose the right address, then scan the code with a phone connected to the outdoor access point.
+
+### Router settings that matter
+
+| Setting | Value | Why |
+|---|---|---|
+| AP isolation or client isolation | Off | When on, phones cannot reach the computer |
+| Guest network | Do not use it | It usually isolates devices |
+| DHCP | One device only hands out addresses on a network | Two of them cause address conflicts |
+| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working and browser users lose their accounts |
+
+A computer with more than one network card can be a bridge itself: cable to the roof device, Wi-Fi to the phones in the house. The server passes messages between the two sides even if the networks are separate.
+
+### What does not help
+
+- **A cheap home repeater** suits a corner of the house, not a neighbourhood.
+- **A power amplifier** lets a phone see the network while its answer never arrives. Raise the antenna or add another access point.
+- **The numbers on the box** are not for planning. Try the range with an ordinary phone in the real place.
+
+> **Safety:** do not work on a roof alone or in rain or wind, and keep antennas away from power lines. Have a technician install and earth the mast.
+
+## 11. Prepare for a power and internet outage
+
+Every device on the path needs power: the computer, router, access point, roof device and PoE adapters. If one goes off, the path is cut.
+
+### Working out the battery
+
+Add up the devices' power in watts from their labels or a meter, then divide the battery's capacity by it:
+
+hours ≈ battery capacity (watt-hours) × 0.85 ÷ total power (watts)
+
+Worked example: a 500 Wh battery with devices that use 50 W lasts about eight and a half hours. The 0.85 is an estimate of conversion loss. A Raspberry Pi or a laptop usually uses less than a desktop computer and so lasts longer.
+
+### Before an outage
+
+- [ ] The server runs, and was tried with the internet unplugged.
+- [ ] The computer does not sleep, and the program opens when it starts.
+- [ ] The computer's address is reserved in the router.
+- [ ] The poster is printed, with the address and join code on it.
+- [ ] Neighbours have joined at least once, and their names appear.
+- [ ] You compared safety numbers with the people who matter to you.
+- [ ] This guide is saved on your device, and the server program is on a USB stick.
+- [ ] The devices are on a battery or UPS, tested by cutting the power.
+
+### During an outage
+
+1. Check the lights of the router and access point, then the control page.
+2. Write in the public room that the server is running, and when you expect the battery to end.
+3. If the router fails, use **Broadcast a network without a router**.
+4. If the battery is low, stop the server with its button before it runs out. Messages are saved on the disk.
+5. Prefer text to files.
+
+Save the phone's battery by lowering the screen brightness. In the Android app you can turn off **Relay messages for others**, but that lowers the chance that neighbours' messages arrive.
+
+## 12. Fix problems
+
+### A phone does not open the page
+
+Try these in order:
+
+1. The phone is on the same network as the server, and not on the guest network.
+2. Turn mobile data off for a moment. Some phones leave Wi-Fi that has no internet.
+3. The address starts with `http://` and not `https://`, and includes the number after the colon if one is shown.
+4. The network chosen under **Network**, below the code, is the phone's network.
+5. Windows treats the network as Private, and the firewall allows the program.
+6. AP isolation is off in the router.
+7. Turn off any VPN on the phone and the computer.
+
+### Other problems
+
+| Problem | What to do |
+|---|---|
+| No program window on Windows | Normal. Start it again to open the control page |
+| "Lost contact with the server" | Start the program again, and check that the computer did not sleep |
+| "This computer is not on any network" | Connect it to the router by cable or Wi-Fi |
+| "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
+| "Your device clock is wrong" | Set the phone's date and time |
+| "The chat was opened in another page" | The account is open in a second page. Close it and reload |
+| My chats are gone in the browser | Open exactly the address you used before. If the browser's data was cleared, they cannot be recovered |
+| Neighbours' servers do not appear | Check that the key is the same, then enter the address under **A computer does not appear?** |
+| "different network key" beside an address | One of the two computers has another key |
+| "Windows hides nearby networks" | Press the button shown and allow location for desktop apps |
+| "This computer's Wi-Fi card cannot broadcast" | Use a router, or the hotspot in Windows Settings |
+| Bluetooth does not work | Turn on the computer's Bluetooth in the system. The server tries again by itself, and the rest of it works |
+| "File storage is full, or you reached your daily limit" | Wait, or send text. The limits are in section 14 |
+| App: "This server’s certificate changed" | It may be an impostor. Ask the owner, then scan the code again |
+
+If nothing helps, the file `server.log` in the data folder records errors. Read it before you send it to anyone.
+
+## 13. Privacy and safety
+
+| Who | What they see |
+|---|---|
+| The receiver | Your whole private message |
+| Owners of neighbourhood servers | Who wrote to whom, when, and roughly how much. Not the text of private messages |
+| Everyone on the network | Your name, and the messages and files of the public room |
+| Whoever relays your message | The sender, the receiver and the time. Not the text |
+| The author of this project | Nothing. There is no central server and no tracking |
+
+- A message cannot be taken back once it is sent.
+- Think before you write in the public room where you are, or that your house is empty.
+- Lock your phone. Anyone who opens it can read your messages.
+- **The data folder holds the server's keys. Do not send it to anyone.** To move the server to another computer, stop it first, copy the whole folder, and never run both copies.
+
+Private messages are encrypted with HPKE using X-Wing (X25519 and ML-KEM-768) and AES-256-GCM, and the key changes every week. Every message is signed with Ed25519.
+
+The project's privacy policy and terms of use have the details. Each person is responsible for following the rules of their own country.
+
+## 14. Limits and advanced options
+
+| Limit | Value |
+|---|---|
+| File size | 25 MB |
+| Files per person | 200 MB a day |
+| All files on a server | 2 GB |
+| How long a server keeps messages and files | 7 days |
+| People connected to one server at once | 1000 (the program's limit; a router usually handles far fewer) |
+| Members of a neighbourhood | 5000 |
+| Public room messages | 10 a minute per person |
+
+These options are for people who start the program from the command line:
+
+| Option | What it does |
+|---|---|
+| `-keep-days 7` | How many days messages are kept |
+| `-data folder` | Where the data folder is |
+| `-port 7480` | The port for browsers |
+| `-tls-port 7443` | The port for the app and other servers |
+| `-port80=false` | Do not use port 80 (the short address without a number) |
+| `-discovery=false` | Do not announce this server or look for others |
+| `-no-browser` | Do not open the control page at the start |
+
+If you set up the firewall by hand, allow TCP 80, 7480 and 7443, and UDP 5353 for automatic discovery, inside the local network.
+
+The data folder:
+
+- Windows: `%AppData%\LockdownChatServer`
+- Mac: `~/Library/Application Support/LockdownChatServer`
+- Linux: `~/.config/LockdownChatServer`
+
+---
+
+© 2026 Abdullah sm · Lockdown Chat is open source under the GPL-3.0 license

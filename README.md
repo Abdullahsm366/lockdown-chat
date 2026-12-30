@@ -14,6 +14,7 @@ Chat with the people around you when the internet is down. Home computers runnin
 | Folder | Contents |
 |---|---|
 | [`server/`](server/) | The home server, written in Go. One program, controlled from the browser. |
+| [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | The user guide: setup, linking houses, boosters and fixing problems. |
 | [`server/docs/PROTOCOL.md`](server/docs/PROTOCOL.md) | The protocol, with test vectors, for anyone writing a compatible app. |
 
 The Android app (Kotlin) is in development and will be added here as `android/`. There is no iPhone app yet. Until then, phones use the chat page that the server opens in their browser.
