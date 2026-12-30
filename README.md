@@ -48,7 +48,7 @@ Server 0.4.1 and Android app 0.1.0.
 
 ## Download
 
-Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store. If there is no release yet, build from source.
+Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store. There is no release right now, because the next version is being prepared. Wait for it before you use Lockdown Chat with other people. The current source is for development and testing.
 
 ## Build
 
