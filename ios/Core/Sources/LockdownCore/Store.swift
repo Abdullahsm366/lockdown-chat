@@ -33,7 +33,7 @@ public struct ServerInfo: Equatable {
 
     /// An address typed by hand. 7443 is the standard port; the browser page's port does not work here.
     public static func fromAddress(_ text: String) -> ServerInfo? {
-        guard let m = text.trimmingCharacters(in: .whitespaces).wholeMatch(of: /(https?:\/\/)?([0-9A-Za-z.\-]+)(?::(\d{1,5}))?\/?/) else { return nil }
+        guard let m = text.trimmingCharacters(in: .whitespaces).wholeMatch(of: #/(https?://)?([0-9A-Za-z.\-]+)(?::(\d{1,5}))?/?/#) else { return nil }
         let typed = m.3.flatMap { Int($0) }
         let port = m.1 != nil ? 7443 : typed ?? 7443
         return (1...65535).contains(port) ? ServerInfo(host: String(m.2), port: port) : nil
@@ -183,6 +183,7 @@ public final class Store {
     public func messages(_ chat: String) -> [Message] {
         q("SELECT \(Self.columns) FROM messages WHERE chat=? ORDER BY time DESC, rowid DESC LIMIT 500", chat, map: message).reversed()
     }
+    public func lastMessage(_ chat: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE chat=? ORDER BY time DESC, rowid DESC LIMIT 1", chat, map: message).first }
     public func markRead(_ chat: String) { run("UPDATE messages SET unread=0 WHERE chat=? AND unread=1", chat) }
     public func deleteMessage(_ key: String) { run("DELETE FROM messages WHERE k=?", key) }
     public func deleteChat(_ chat: String) { run("DELETE FROM messages WHERE chat=?", chat) }
