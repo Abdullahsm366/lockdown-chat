@@ -372,10 +372,13 @@ func (t *phoneTalk) login(p []byte) error {
 	if h.Online()[id] {
 		return errLinkOnline
 	}
-	if _, known := h.st.Member(id); !known && (h.st.Settings().Join != "open" || !h.take(h.news, "bluetooth", 40, 40.0/3600)) {
+	if m, _ := h.st.Member(id); !m.Admitted && (h.st.Settings().Join != "open" || !h.take(h.news, "bluetooth", newPerHour, newPerHour/3600)) {
 		return errLinkRefused // a join code can be typed only over Wi-Fi
 	}
 	fx, err := h.st.Login(id, a.Card)
+	if err == nil {
+		err = h.st.Admit(id)
+	}
 	if err != nil {
 		return err
 	}
@@ -399,7 +402,7 @@ func (b *Bridge) learn(c Card, courier string) {
 	if id == b.hub.st.id || known && c.TS <= m.TS || b.hub.st.Blocked(id) {
 		return
 	}
-	if !known && (b.hub.st.Settings().Join != "open" || !b.hub.take(b.hub.news, "bt:"+courier, 100, 40.0/3600)) {
+	if !known && (b.hub.st.Settings().Join != "open" || !b.hub.take(b.hub.news, "bt:"+courier, 100, 100.0/3600)) {
 		return
 	}
 	fx, err := b.hub.st.Login(id, c)

@@ -323,6 +323,27 @@ $("write").onsubmit = (e) => {
 $("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("write").requestSubmit(); } };
 $("attach").onclick = () => $("file").click();
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) sendFile(f); };
+// The account text holds the private keys. A browser keeps them per address, so this is how a person stays the same at another one.
+$("moveShow").onclick = () => {
+  const box = $("moveOut");
+  box.hidden = !box.hidden;
+  box.value = box.hidden ? "" : "LDC-ACCOUNT-" + btoa(JSON.stringify({ sign: me.sign, name: encodeURIComponent(me.name), ts: me.ts, keys: me.keys }));
+  if (!box.hidden) box.select();
+};
+$("moveGo").onclick = () => {
+  let a = null;
+  try {
+    const raw = JSON.parse(atob($("moveIn").value.replace(/\s/g, "").replace(/^LDC-ACCOUNT-/, "")));
+    const hex = (s) => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+    const keys = raw.keys.filter((k) => hex(k.seed) && Number.isFinite(k.since)).map((k) => ({ seed: k.seed, since: k.since, ...(Number.isFinite(k.until) ? { until: k.until } : {}) }));
+    if (hex(raw.sign) && keys.length && Number.isFinite(raw.ts)) a = { sign: raw.sign, name: decodeURIComponent(raw.name).slice(0, 40), ts: raw.ts, keys };
+  } catch { /* told below */ }
+  if (!a) { $("joinErr").textContent = t("This is not a complete account text. Copy all of it."); return; }
+  if (me && me.sign !== a.sign && !confirm(t("Replace the account on this page? Its messages here will be erased."))) return;
+  if (me && me.sign !== a.sign) { msgs = []; keep(); }
+  me = a; save("me", me); $("name").value = me.name; $("moveIn").value = "";
+  $("go").click();
+};
 $("back").onclick = () => $("chat").classList.remove("open");
 $("find").oninput = drawPeople;
 $("unhide").onclick = () => { muted = []; save("muted", muted); draw(); };

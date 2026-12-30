@@ -3,6 +3,8 @@ First public build of the home server. The Android app is not included yet, so p
 
 **This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It has not been tried on real Windows or macOS computers, with real phones, or with real Wi-Fi, Bluetooth or hotspot hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
+A join code protects one computer only. The public room is shared by all linked computers, so anyone who joins through an open computer can read and write there.
+
 | System | File |
 |---|---|
 | Windows 10 or 11 | `lockdown-server-windows.zip` |

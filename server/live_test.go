@@ -49,7 +49,7 @@ func TestLiveAcrossServers(t *testing.T) {
 	a.wait("B appears", func(m map[string]any) bool { return m["t"] == "area" && listed(m, "on", b.id()) })
 	b.wait("A appears", func(m map[string]any) bool { return m["t"] == "area" && listed(m, "on", a.id()) })
 	eventually(t, "6 servers counted", func() bool { s, _, known := ns[0].mesh.Area(); return len(s) == 5 && known >= 2 })
-	if s, _, _ := ns[0].mesh.Area(); s[4]["hops"] != 5 {
+	if s, _, _ := ns[0].mesh.Area(); s[4]["hops"] != 5 || s[4]["fp"] != ns[5].certFP || !fpSigned(ns[5].st.id, ns[5].certFP, s[4]["fpSig"].(string)) {
 		t.Fatal("hops", s)
 	}
 	a.live(b, liveSignal, []byte("ring"))

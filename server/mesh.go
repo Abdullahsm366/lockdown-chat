@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -49,6 +51,8 @@ type peerMsg struct {
 	N     int64    `json:"n,omitempty"`
 	V     int64    `json:"v,omitempty"`
 	Hops  int      `json:"hops,omitempty"`
+	FP    string   `json:"fp,omitempty"`
+	Sig   string   `json:"sig,omitempty"`
 	IDs   []string `json:"ids,omitempty"`
 	Full  bool     `json:"full,omitempty"`
 	From  string   `json:"from,omitempty"`
@@ -89,30 +93,34 @@ type want struct {
 // Mesh links servers of one neighbourhood. Every server copies every log, and only asks one
 // neighbour for each missing part, so the same message is not sent over every link.
 type Mesh struct {
-	st      *Store
-	hub     *Hub
-	fp      string
-	mu      sync.Mutex
-	peers   map[string]*peer
-	found   map[string]found
-	wants   map[string]want   // origin -> outstanding request
-	via     map[string]string // origin -> neighbour that last brought news of it
-	fetch   map[string]chan struct{}
-	dialing map[string]bool
-	addrID  map[string]string // manual address -> server found there
-	manual  map[string]string // manual address -> last result, for the control page
-	kick    chan struct{}
-	redial  chan struct{}
-	nodes   map[string]*node // other running servers
-	beatN   int64
-	beatV   int64
-	people  chan struct{} // someone connected or left here
-	area    chan struct{} // the picture of the neighbourhood changed
+	st                *Store
+	hub               *Hub
+	fp                string
+	fpSig             string
+	mu                sync.Mutex
+	peers             map[string]*peer
+	found             map[string]found
+	wants             map[string]want   // origin -> outstanding request
+	via               map[string]string // origin -> neighbour that last brought news of it
+	fetch             map[string]chan struct{}
+	dialing           map[string]bool
+	addrID            map[string]string // manual address -> server found there
+	manual            map[string]string // manual address -> last result, for the control page
+	kick              chan struct{}
+	redial            chan struct{}
+	nodes             map[string]*node // other running servers
+	nonces            map[string]bool  // greetings this server sent, to tell itself from a copy
+	copyAt            string
+	copySeen, copyTry time.Time
+	beatN             int64
+	beatV             int64
+	people            chan struct{} // someone connected or left here
+	area              chan struct{} // the picture of the neighbourhood changed
 }
 
 func newMesh(st *Store, hub *Hub, fp string) *Mesh {
-	m := &Mesh{st: st, hub: hub, fp: fp, peers: map[string]*peer{}, found: map[string]found{}, wants: map[string]want{}, via: map[string]string{},
-		fetch: map[string]chan struct{}{}, dialing: map[string]bool{}, addrID: map[string]string{}, manual: map[string]string{}, kick: make(chan struct{}, 1), redial: make(chan struct{}, 1),
+	m := &Mesh{st: st, hub: hub, fp: fp, fpSig: base64.StdEncoding.EncodeToString(ed25519.Sign(st.key, fpPayload(fp))), peers: map[string]*peer{}, found: map[string]found{}, wants: map[string]want{}, via: map[string]string{},
+		fetch: map[string]chan struct{}{}, dialing: map[string]bool{}, nonces: map[string]bool{}, addrID: map[string]string{}, manual: map[string]string{}, kick: make(chan struct{}, 1), redial: make(chan struct{}, 1),
 		nodes: map[string]*node{}, people: make(chan struct{}, 1), area: make(chan struct{}, 1)}
 	hub.mesh = m
 	return m
@@ -160,9 +168,41 @@ func (m *Mesh) Run(ctx context.Context) {
 
 func netTag(key string) string { return mac(key, "LDC1-net")[:16] }
 
+// lookForCopy asks who answers under this server's own identity. It is usually this computer itself.
+func (m *Mesh) lookForCopy(addrs []string) {
+	m.mu.Lock()
+	due := time.Since(m.copyTry) > time.Minute
+	if due {
+		m.copyTry = time.Now()
+	}
+	m.mu.Unlock()
+	if !due {
+		return
+	}
+	go func() {
+		for _, a := range addrs {
+			m.dial(context.Background(), a, m.st.Settings().NetKey)
+		}
+	}()
+}
+
+// CopyAt gives the address of another computer that runs with a copy of this server's data folder.
+func (m *Mesh) CopyAt() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if time.Since(m.copySeen) > 5*time.Minute {
+		return ""
+	}
+	return m.copyAt
+}
+
 // Found records a server of the same neighbourhood seen on the local network.
 func (m *Mesh) Found(id string, addrs []string) {
-	if id == m.st.id || len(id) != 64 || len(addrs) == 0 {
+	if len(id) != 64 || len(addrs) == 0 {
+		return
+	}
+	if id == m.st.id {
+		m.lookForCopy(addrs)
 		return
 	}
 	m.mu.Lock()
@@ -290,6 +330,11 @@ func (m *Mesh) dial(ctx context.Context, addr, key string) error {
 		return fail(err)
 	}
 	if hello.ID == m.st.id {
+		m.mu.Lock()
+		if !m.nonces[hello.Nonce] { // our identity, but we did not say this
+			m.copyAt, m.copySeen = addr, time.Now()
+		}
+		m.mu.Unlock()
 		return fail(errSelf)
 	}
 	nonce := randomHex(32)
@@ -325,6 +370,12 @@ func (m *Mesh) ServeWS(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	set := m.st.Settings()
 	nonce := randomHex(32)
+	m.mu.Lock()
+	if len(m.nonces) > 1000 {
+		clear(m.nonces)
+	}
+	m.nonces[nonce] = true
+	m.mu.Unlock()
 	if writeJSON(ctx, ws, peerMsg{T: "hello", ID: m.st.id, Name: set.Name, Nonce: nonce}) != nil {
 		ws.CloseNow()
 		return

@@ -176,6 +176,10 @@ func TestPhoneLinkRefusesBadInput(t *testing.T) {
 	if err := try(hello, auth); err != errLinkRefused {
 		t.Fatal("an unknown phone passed a closed door: ", err)
 	}
+	st.Login(id, card) // known through a neighbour, but never let in here
+	if err := try(hello, auth); err != errLinkRefused {
+		t.Fatal("a neighbour's member passed a closed door: ", err)
+	}
 	st.UpdateSettings(func(s *Settings) { s.Join = "open" })
 	junk := func([]byte) []byte { return append([]byte{randomBytes(1)[0]%6 + 3}, randomBytes(150)...) }
 	if err := try(hello, auth, junk, junk, junk, junk, junk, junk); err == errLinkRefused {

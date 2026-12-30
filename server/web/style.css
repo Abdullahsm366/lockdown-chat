@@ -41,6 +41,8 @@ details[open] { padding-bottom: 8px; }
 .todo li::before { content: counter(n); position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; background: var(--surface-raised); font-weight: 700; }
 .todo li.done::before { content: "✓"; background: var(--success); color: var(--surface); }
 .todo b { display: block; }
+.todo button { margin-top: 8px; }
+#moved, #clock, #copy { margin-bottom: 16px; }
 
 /* The night sky: a gradient, with stars only in the strip above the words. */
 .sky { position: relative; overflow: hidden; padding: 60px 20px 20px; border-radius: 20px; background: linear-gradient(var(--sky-top), var(--sky-bottom)); color: var(--on-sky); }

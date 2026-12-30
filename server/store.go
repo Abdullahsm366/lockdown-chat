@@ -94,6 +94,7 @@ type Member struct {
 	Joined    int64  `json:"joined"`
 	Seen      int64  `json:"seen"`      // last sign of life anywhere in the network
 	Announced int64  `json:"announced"` // when this server last wrote the card to its log
+	Admitted  bool   `json:"admitted"`  // this server let the person in; being known through a neighbour is not enough
 	Seq       uint64 `json:"seq"`       // changes when the card changes, so phones fetch only news
 }
 
@@ -121,6 +122,9 @@ type Settings struct {
 	WifiPass  string   `json:"wifiPass"`
 	HideName  bool     `json:"hideName"`
 	Bluetooth bool     `json:"bluetooth"`
+	Always    bool     `json:"always"`   // start with the computer and hold off sleep
+	InviteIP  string   `json:"inviteIP"` // the address phones were last invited to
+	OldIP     string   `json:"oldIP"`    // an earlier one, until the owner has read the notice
 }
 
 // PublicName is what devices that have not joined may see.
@@ -514,6 +518,19 @@ func (s *Store) Login(id string, c Card) (fx Effects, err error) {
 		return s.appendOwn(tx, "member", string(raw), &fx)
 	})
 	return
+}
+
+// Admit remembers that this server's own join rule was met, so the person can return after the rule changes.
+func (s *Store) Admit(id string) error {
+	return s.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(bMembers)
+		m, ok := get[Member](b, id)
+		if !ok || m.Admitted {
+			return nil
+		}
+		m.Admitted = true
+		return put(b, []byte(id), m)
+	})
 }
 
 func (s *Store) Members(after uint64) (out []Member) {

@@ -30,6 +30,7 @@ var webFS embed.FS
 const caps = "chat,file,live"
 
 type App struct {
+	always   Always
 	st       *Store
 	hub      *Hub
 	mesh     *Mesh
@@ -311,6 +312,7 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": apkErr == nil, "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
+		"always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
 		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version})
 }
 
@@ -418,6 +420,15 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.hotspot.Start(in.Name, in.Pass)
+	case "always":
+		if err = a.always.Switch(in.On); err != nil {
+			log.Print("start with the computer: ", err)
+			bad("denied")
+			return
+		}
+		err = a.st.UpdateSettings(func(s *Settings) { s.Always = in.On })
+	case "address.ok":
+		err = a.st.UpdateSettings(func(s *Settings) { s.OldIP = "" })
 	case "settings":
 		openSettings(in.Mode)
 	case "stop":

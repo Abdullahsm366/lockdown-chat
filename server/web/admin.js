@@ -57,9 +57,17 @@ function draw() {
   $("name").textContent = s.name;
   $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
 
-  const done = [s.addrs.length > 0, s.members.length > 0];
+  const done = [s.addrs.length > 0, s.members.length > 0, s.always];
   done.forEach((ok, i) => $("step" + (i + 1)).classList.toggle("done", ok));
-  $("start").hidden = done.every(Boolean);
+  $("start").hidden = done[0] && done[1];
+  document.querySelector(".alwaysOn").hidden = $("always").checked = s.always;
+  $("alwaysNote").textContent = s.system === "windows" ? t("After a power cut, it starts when someone signs in to Windows.") : t("After a power cut, it starts when someone signs in to this computer.");
+  $("moved").hidden = !s.oldIP;
+  $("movedText").textContent = t("This computer's address changed from {0} to {1}. Phones that use the browser page must scan the new code, and they will look like new people. To prevent this, reserve the address in the router's settings (DHCP).", ltr(s.oldIP), ltr(s.inviteIP));
+  $("copy").hidden = !s.copyAt;
+  $("copy").textContent = t("Another computer ({0}) runs with a copy of this server's data. The two cannot link, and messages can get lost. Stop the program there, delete its data folder, and start it again.", ltr(s.copyAt));
+  $("clock").hidden = !s.clockOdd;
+  $("clock").textContent = t("Some phones say it is a later day than this computer does, and their messages may be refused. This computer says {0}. If that is wrong, set its clock.", new Date(s.now).toLocaleString(LANG));
 
   const sel = $("addr"), ips = s.addrs.map((a) => a.ip).join();
   if (sel.dataset.ips !== ips) {
@@ -88,6 +96,7 @@ function draw() {
     $("url").textContent = a.url;
     $("myPeer").textContent = a.peer;
   }
+  $("viaNote").hidden = s.join === "open";
   $("codeLine").hidden = s.join !== "code"; $("rotate").hidden = s.join !== "code";
   $("code").textContent = groups(s.joinCode);
   document.querySelector(`input[name=mode][value=${s.join}]`).checked = true;
@@ -209,6 +218,9 @@ $("rotate").onclick = () => { if (confirm(t("Change the code? The old code and p
 $("setKey").onclick = async () => { if (confirm(t("Move to another neighbourhood network? The new key replaces the current one.")) && await act("netkey", { key: $("newKey").value })) $("newKey").value = ""; };
 $("addPeer").onclick = async () => { if (await act("peer.add", { addr: $("peer").value })) $("peer").value = ""; };
 $("addr").onchange = draw;
+$("always").onchange = () => act("always", { on: $("always").checked }).then((ok) => { if (!ok) refresh(); });
+document.querySelector(".alwaysOn").onclick = () => act("always", { on: true });
+$("movedOk").onclick = () => act("address.ok");
 $("find").oninput = draw;
 $("scan").onclick = scan;
 $("typeNet").onclick = () => pick(null);

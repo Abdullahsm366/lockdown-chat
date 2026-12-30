@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 6. Server 0.3 implements it. Draft 6 adds the computer as a Bluetooth link (section 3), hides the server name before joining when the owner asks for that, and puts the name in `ready`. Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 7. Server 0.3.0 implements it. Draft 7 adds the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -97,7 +97,7 @@ Every message is a JSON text frame with a `t` field, at most 256 KiB. Ignore unk
 1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms}`
 2. Phone: `{"t":"auth","v":1,"card":{card},"sig":b64,"joinProof":hex,"roomAfter":0,"membersAfter":0}`
    - `sig` = Ed25519 over `"LDC1-auth\n" + serverId + "\n" + nonce`
-   - `joinProof` = HMAC-SHA256, keyed with the join code (upper case, no dashes), over `"LDC1-join\n" + nonce + "\n" + signKey(b64)`. Needed only when `join` is `code` and the neighbourhood does not know the member.
+   - `joinProof` = HMAC-SHA256, keyed with the join code (upper case, no dashes), over `"LDC1-join\n" + nonce + "\n" + signKey(b64)`. Needed only when `join` is `code` and **this server** has not let the member in before. Being known in the neighbourhood is not enough, so a phone that moves to such a server asks its owner for that server's code.
    - `roomAfter` and `membersAfter` are the last positions saved **for this server** (`serverId`), zero the first time.
 3. Server: `{"t":"ready","id":hex64,"name","keepDays":7,"maxBlob":26214400}`, or an error and then it closes.
 
@@ -145,27 +145,28 @@ When the owner turns Bluetooth on, the server speaks the phones' own link protoc
 - Its `AUTH` frame has one more field: `{"card","sig","server":true}`. The card's `signKey` is the `serverId`. Show it as a computer and not as a person: nobody can write to it.
 - It offers mail and recent public messages with `HAVE`, and sends only what the phone asks for with `WANT`. It delivers private mail only to its owner, and only after `GRANT`. `ACKS` stops an envelope for the whole neighbourhood.
 - If the phone is already connected to this server over Wi-Fi, the computer closes the Bluetooth link after `AUTH` and leaves the phone alone for 2 minutes. This is not a fault.
-- When joining needs a code, only known members are accepted over Bluetooth. When it is closed, the same applies.
+- When joining needs a code or is closed, only people whom this server let in before are accepted over Bluetooth.
 - A computer holds at most 4 links at once and rotates them when more phones are waiting.
 - Calls and files do not travel over this link.
 
 ### Error codes
 
 - These close the connection: `bad_request` `bad_version` `bad_card` `bad_signature` `bad_code` `join_closed` `blocked` `rate_limited` `server_full` `server_error`, and `replaced` (the identity was opened elsewhere; do not reconnect automatically).
-- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `slow_down` (retry after a few seconds) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`) `blocked_sender`.
+- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `slow_down` (retry after a few seconds) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`. When at least three people, and more than half, are ahead, the server takes its own clock to be wrong and accepts) `blocked_sender`.
 
 ### Limits
 
 - 60 envelopes a minute per connection, with a first burst of 120. The public room takes 10 a minute from one sender.
 - A server keeps an envelope for the shorter of its lifetime and `keepDays`, counted from its arrival and not from the sender's clock.
-- An identity works on every server of the neighbourhood without joining again. The same envelope can arrive from two servers, so ignore repeats.
+- An identity works on every open server of the neighbourhood without joining again. A server with a code or closed joining lets in only the people it admitted itself. The same envelope can arrive from two servers, so ignore repeats.
 
 ## 4. The neighbourhood and calls
 
 ### Who is running and who is connected
 
-- `{"t":"area","servers":[{"id","name","hops"}],"known":n,"on":[ids],"off":[ids]}` from the server, on connection and then on every change, at most every 2 seconds.
+- `{"t":"area","servers":[{"id","name","hops","fp","fpSig"}],"known":n,"on":[ids],"off":[ids]}` from the server, on connection and then on every change, at most every 2 seconds.
   - `servers`: the servers running now, **not counting yours**. The total running is its length + 1. `known` counts every server ever seen.
+  - `fp` is the certificate fingerprint of that server and `fpSig` its own signature (b64, by the key `id`) over `"LDC1-fp\n" + fp`. Verify it, then save it: a phone that moves to that server can check it without a new QR code. Both can be missing.
   - `on` and `off`: who connected to or left the other servers since the last `area`. Start with an empty list on every connection.
   - A server that loses power disappears after 70 to 90 seconds, so a person can look connected during that time without being so.
 
@@ -244,6 +245,7 @@ There is no central server. Each server has an Ed25519 identity and its own numb
 
 ## 6. Known security limits
 
+- The join rule protects one server, not the neighbourhood. Whoever joins through an open server cannot enter a server with a code, but can still read and write the public room that all linked servers share, and can write to its members.
 - A server sees who writes to or calls whom, and when. It does not see private content.
 - Everyone who holds the network key is trusted to run the network. They can flood it, claim that a person is present, or drop messages. They cannot read private messages or forge anyone's.
 - Someone who breaks into a recipient's device reads what is on it, and any recorded messages from about the last 37 days (the life of the keys). Older ones are protected because the keys were erased. This is coarser than Signal's Double Ratchet, which changes keys with every message. It was chosen because it needs no session and no answer from the other side, so it works when an envelope arrives by several paths or days later.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -108,6 +109,20 @@ func (d *Discovery) Again() {
 	signal1(d.again)
 }
 
+// noteAddress remembers the address phones are invited to. A browser keeps a person's keys for one
+// address only, so after a change the people who use the page would look new.
+func (a *App) noteAddress() {
+	list := localAddrs()
+	i := slices.IndexFunc(list, func(x Addr) bool { return x.score > 0 && x.Kind != "hotspot" })
+	set := a.st.Settings()
+	if i < 0 || list[i].IP == set.InviteIP || slices.ContainsFunc(list, func(x Addr) bool { return x.IP == set.InviteIP }) {
+		return
+	}
+	if err := a.st.UpdateSettings(func(s *Settings) { s.OldIP, s.InviteIP = s.InviteIP, list[i].IP }); err != nil {
+		log.Print("address: ", err)
+	}
+}
+
 // watchNetwork notices a cable, a Wi-Fi network or a hotspot that came or went while the server runs.
 func (a *App) watchNetwork(ctx context.Context) {
 	list := func() string {
@@ -118,6 +133,7 @@ func (a *App) watchNetwork(ctx context.Context) {
 		return s
 	}
 	last, tried := list(), a.mdns.On()
+	a.noteAddress()
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
 	for {
@@ -128,6 +144,7 @@ func (a *App) watchNetwork(ctx context.Context) {
 		}
 		if cur := list(); cur != last || !tried && cur != "" {
 			last, tried = cur, true
+			a.noteAddress()
 			a.mdns.Again()
 			a.mesh.Redial()
 		}

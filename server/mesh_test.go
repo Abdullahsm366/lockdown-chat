@@ -313,7 +313,7 @@ func TestAccess(t *testing.T) {
 	if n.st.Settings().JoinCode == old {
 		t.Fatal("the join code did not change")
 	}
-	for range 12 {
+	for range 65 { // one address can hide many phones, so the limit is 60 mistakes a minute
 		newPhone(t, "Z").login(n, func(_, m map[string]any) { m["sig"] = "" })
 	}
 	want(newPhone(t, "Z").login(n, nil), "rate_limited")

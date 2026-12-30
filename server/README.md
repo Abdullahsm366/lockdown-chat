@@ -54,6 +54,14 @@ Bluetooth is off until you turn it on. It carries messages and not calls or file
 
 The computers must be able to reach each other: by routers, repeaters, cables or outdoor antennas between the houses.
 
+## Keep it running
+
+"Start with the computer and keep it awake" on the control page is off until you turn it on. It adds the program to your own sign-in list and holds off idle sleep. Turning it off removes both. After a power cut the program starts when someone signs in. Closing a laptop's lid can still put it to sleep.
+
+Reserve the computer's address in the router's settings (DHCP). If the address changes, phones that use the browser page must scan the new code and look like new people, unless they moved their account with "Move my account".
+
+"Only people with the join code" protects one computer. Someone who joined through another computer needs this code here too. The public room is shared by all linked computers, so an open computer lets its people read and write there.
+
 ## Options
 
 `-data folder` `-port 7480` `-tls-port 7443` `-keep-days 7` `-no-browser` `-port80=false` `-discovery=false`

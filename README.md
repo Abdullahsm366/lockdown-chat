@@ -66,4 +66,4 @@ Created by Abdullah sm. Copyright (C) 2026 Abdullah sm.
 
 Released under [GPL-3.0](LICENSE). Bundled fonts (Alexandria, Vazirmatn) are under the SIL Open Font License 1.1. Third-party libraries keep their own licences, listed in [`server/LICENSES.txt`](server/LICENSES.txt).
 
-To report a security problem, see [SECURITY.md](SECURITY.md).
+See also the [privacy policy](PRIVACY.md) and [terms of use](TERMS.md). To report a security problem, see [SECURITY.md](SECURITY.md).

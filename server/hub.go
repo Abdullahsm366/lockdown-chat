@@ -24,6 +24,7 @@ const (
 	protoVersion = 1
 	maxFrame     = 256 << 10
 	maxConns     = 1000
+	newPerHour   = 600.0 // new people from one IP: a repeater or access point can hide a whole street behind it
 )
 
 var blobRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -133,10 +134,11 @@ type Hub struct {
 	fails  map[string]*bucket // wrong codes and signatures, per IP
 	news   map[string]*bucket // new identities, per IP
 	rooms  map[string]*bucket // public room messages, per sender
+	clock  map[string]bool    // recent senders: does their clock run more than a day ahead of ours?
 }
 
 func newHub(st *Store) *Hub {
-	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}}
+	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, clock: map[string]bool{}}
 }
 
 func (h *Hub) take(m map[string]*bucket, key string, max, perSec float64) bool {
@@ -276,7 +278,7 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 		return nil, "bad_version"
 	}
 	fail := func(code string) (*conn, string) {
-		h.take(h.fails, ip, 10, 10.0/60)
+		h.take(h.fails, ip, 60, 1)
 		return nil, code
 	}
 	pub := m.Card.check()
@@ -290,7 +292,7 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 	if h.st.Blocked(id) {
 		return nil, "blocked"
 	}
-	if _, known := h.st.Member(id); !known {
+	if old, _ := h.st.Member(id); !old.Admitted {
 		set = h.st.Settings() // the owner may have changed the rules during the handshake
 		switch set.Join {
 		case "open":
@@ -301,11 +303,14 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 		default:
 			return nil, "join_closed"
 		}
-		if !h.take(h.news, ip, 40, 40.0/3600) { // a repeater can hide many phones behind one IP
+		if !h.take(h.news, ip, newPerHour, newPerHour/3600) {
 			return nil, "rate_limited"
 		}
 	}
 	fx, err := h.st.Login(id, m.Card)
+	if err == nil {
+		err = h.st.Admit(id)
+	}
 	if err == errFull {
 		return nil, err.Error()
 	}
@@ -479,7 +484,7 @@ func (h *Hub) setProxy(c *conn, list []proxyFor, ip string) {
 				refuse("join_closed")
 				continue
 			}
-			if !h.take(h.news, ip, 40, 40.0/3600) {
+			if !h.take(h.news, ip, newPerHour, newPerHour/3600) {
 				refuse("slow_down")
 				continue
 			}
@@ -599,13 +604,46 @@ func (h *Hub) send(c *conn, b64 string) {
 	h.Notify(fx)
 }
 
+// clockVote records whether a sender's clock is far ahead of this computer's. It returns true when
+// several people agree on that and outnumber the rest: then it is this computer whose clock is wrong,
+// as on a small board that lost power, and refusing everyone's messages would be the greater harm.
+func (h *Hub) clockVote(from string, ahead bool) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.clock) > 2000 {
+		clear(h.clock)
+	}
+	h.clock[from] = ahead
+	odd := 0
+	for _, x := range h.clock {
+		if x {
+			odd++
+		}
+	}
+	return odd >= 3 && odd > len(h.clock)/2
+}
+
+// clockOdd counts the people whose clock is far ahead of this computer's.
+func (h *Hub) clockOdd() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, x := range h.clock {
+		if x {
+			n++
+		}
+	}
+	return n
+}
+
 // accept applies the same rules to an envelope whichever way it came: Wi-Fi, cable or Bluetooth.
 func (h *Hub) accept(raw []byte, env *Envelope, rate func() bool) (Effects, string) {
 	from := hex.EncodeToString(env.From[:])
 	n := uint64(now())
 	const day = 86400000
+	ahead := env.Created > n+day
 	switch {
-	case env.Created > n+day:
+	case !h.clockVote(from, ahead) && ahead:
 		return Effects{}, "bad_time"
 	case env.Created+uint64(env.TTL)*1000+day < n:
 		return Effects{}, "expired"

@@ -22,9 +22,12 @@
     <ol class="todo">
       <li id="step1"><b>Connect this computer to your router or repeater</b><small>By cable or Wi-Fi. It does not need internet.</small></li>
       <li id="step2"><b>Scan the code with a phone on the same network</b><small>Write a name on the phone, and it joins.</small></li>
-      <li id="step3"><b>Leave this computer on</b><small>Turn off sleep in its power settings. You can close this page, and the server keeps working.</small></li>
+      <li id="step3"><b>Leave this computer on</b><small>Turn off sleep in its power settings. You can close this page, and the server keeps working.</small><button class="alwaysOn">Start with the computer and stay awake</button></li>
     </ol>
   </section>
+  <div id="moved" class="warn row noprint" hidden><p class="grow" id="movedText"></p><button id="movedOk">Got it</button></div>
+  <p id="copy" class="warn noprint" hidden></p>
+  <p id="clock" class="warn noprint" hidden></p>
   <p id="oops" class="warn" role="alert" hidden></p>
   <div class="cols">
     <section class="panel stack poster">
@@ -56,6 +59,7 @@
         <label class="choice"><input type="radio" name="mode" value="open"><span>Anyone on the network</span></label>
         <label class="choice"><input type="radio" name="mode" value="code"><span>Only people with the join code</span></label>
         <label class="choice"><input type="radio" name="mode" value="closed"><span>No one new. Current members stay</span></label>
+        <small id="viaNote">People you already let in stay. Anyone else needs this computer's own permission, even if a neighbour's computer let them in. The public room is shared by all linked computers.</small>
         <button id="rotate">Change the join code</button>
       </fieldset>
     </section>
@@ -101,7 +105,7 @@
       <div id="btBox" class="stack">
         <div class="row"><h3 class="grow">Bluetooth</h3><button id="btSwitch"></button></div>
         <p id="btState" role="status"></p>
-        <small>While Bluetooth is on and anyone can join, a nearby phone with the app becomes a member by itself, and so do the people whose cards it carries.</small>
+        <small>While Bluetooth is on and anyone can join, nearby phones with the app can become members without asking you, and so can the people whose cards they carry.</small>
         <ul id="btLinks" class="list"></ul>
       </div>
     </section>
@@ -142,6 +146,8 @@
       <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
       <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
       <button id="saveName" class="main">Save name</button>
+      <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake</span></label>
+      <small id="alwaysNote"></small>
       <p id="apk"></p>
       <small id="info"></small>
     </section>

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/ed25519"
+	"encoding/hex"
 	"maps"
 	"net"
 	"slices"
@@ -68,6 +70,8 @@ type node struct {
 	n    int64 // counter of the last beat
 	v    int64 // version of the people list
 	name string
+	fp   string // certificate, signed by that server
+	sig  string
 	ids  map[string]bool
 	via  string // neighbour on the fastest way there
 	hops int
@@ -106,7 +110,7 @@ func (m *Mesh) beat(withPeople bool) {
 	if withPeople {
 		m.beatV = m.beatN
 	}
-	msg := peerMsg{T: "beat", O: m.st.id, Name: name, N: m.beatN, V: m.beatV, Hops: 1}
+	msg := peerMsg{T: "beat", O: m.st.id, Name: name, FP: m.fp, Sig: m.fpSig, N: m.beatN, V: m.beatV, Hops: 1}
 	if withPeople {
 		msg.IDs, msg.Full = ids, true
 	}
@@ -123,12 +127,21 @@ func (m *Mesh) greet(p *peer) {
 	defer m.mu.Unlock()
 	m.beatN = max(m.beatN+1, now())
 	m.beatV = m.beatN
-	p.push(peerMsg{T: "beat", O: m.st.id, Name: name, N: m.beatN, V: m.beatV, Hops: 1, IDs: ids, Full: true})
+	p.push(peerMsg{T: "beat", O: m.st.id, Name: name, FP: m.fp, Sig: m.fpSig, N: m.beatN, V: m.beatV, Hops: 1, IDs: ids, Full: true})
 	for o, d := range m.nodes {
 		if d.via != p.id && o != p.id {
-			p.push(peerMsg{T: "beat", O: o, Name: d.name, N: d.n, V: d.v, Hops: d.hops + 1, IDs: slices.Collect(maps.Keys(d.ids)), Full: true})
+			p.push(peerMsg{T: "beat", O: o, Name: d.name, FP: d.fp, Sig: d.sig, N: d.n, V: d.v, Hops: d.hops + 1, IDs: slices.Collect(maps.Keys(d.ids)), Full: true})
 		}
 	}
+}
+
+func fpPayload(fp string) []byte { return []byte("LDC1-fp\n" + fp) }
+
+// fpSigned checks that the server itself vouches for its certificate, so a phone that trusts one
+// server can recognise the others when it moves to them.
+func fpSigned(id, fp, sig string) bool {
+	pub, err := hex.DecodeString(id)
+	return err == nil && len(pub) == ed25519.PublicKeySize && len(fp) == 64 && ed25519.Verify(pub, fpPayload(fp), decodeKey(sig, 64))
 }
 
 func (m *Mesh) onBeat(p *peer, msg peerMsg) {
@@ -157,6 +170,10 @@ func (m *Mesh) onBeat(p *peer, msg peerMsg) {
 	} else if msg.V != d.v {
 		p.push(peerMsg{T: "beat.get", O: msg.O})
 	}
+	if msg.Sig != d.sig && fpSigned(msg.O, msg.FP, msg.Sig) {
+		d.fp, d.sig = msg.FP, msg.Sig
+	}
+	msg.FP, msg.Sig = d.fp, d.sig
 	msg.Hops++
 	for _, q := range m.peers {
 		if q != p {
@@ -170,7 +187,7 @@ func (m *Mesh) onBeatGet(p *peer, o string) {
 	m.mu.Lock()
 	d := m.nodes[o]
 	if d != nil {
-		p.push(peerMsg{T: "beat", O: o, Name: d.name, N: d.n, V: d.v, Hops: d.hops + 1, IDs: slices.Collect(maps.Keys(d.ids)), Full: true})
+		p.push(peerMsg{T: "beat", O: o, Name: d.name, FP: d.fp, Sig: d.sig, N: d.n, V: d.v, Hops: d.hops + 1, IDs: slices.Collect(maps.Keys(d.ids)), Full: true})
 	}
 	m.mu.Unlock()
 	if o == m.st.id {
@@ -265,7 +282,11 @@ func (m *Mesh) Area() (servers []obj, people map[string]bool, known int) {
 	people, servers = map[string]bool{}, []obj{}
 	for o, d := range m.nodes {
 		vec[o] = 1
-		servers = append(servers, obj{"id": o, "name": d.name, "hops": d.hops})
+		s := obj{"id": o, "name": d.name, "hops": d.hops}
+		if d.fp != "" {
+			s["fp"], s["fpSig"] = d.fp, d.sig
+		}
+		servers = append(servers, s)
 		for id := range d.ids {
 			people[id] = true
 		}

@@ -123,6 +123,10 @@ func run() error {
 	var once sync.Once
 	app.stop = func() { once.Do(func() { time.Sleep(300 * time.Millisecond); cancel() }) }
 	app.mdns = &Discovery{app: app}
+	if st.Settings().Always {
+		app.always.Awake(true)
+	}
+	defer app.always.Awake(false)
 	if *mdns {
 		if err := app.mdns.Start(ctx); err != nil {
 			log.Print("discovery is off: ", err)

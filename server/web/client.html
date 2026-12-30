@@ -19,6 +19,13 @@
   <div id="codeBox" hidden><label for="code">Join code <small>from the server owner</small></label><input type="text" id="code" class="ltr" autocomplete="off" autocapitalize="characters"></div>
   <p id="joinErr" class="bad" role="alert"></p>
   <button id="go" class="main">Join</button>
+  <details id="haveAccount">
+    <summary>I already have an account on another page</summary>
+    <div class="stack">
+      <div><label for="moveIn">Account text <small>from “Move my account” on the other page</small></label><textarea id="moveIn" class="ltr" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
+      <button id="moveGo">Use this account</button>
+    </div>
+  </details>
   <div id="apk" hidden>
     <p><a href="/app.apk">Download the Android app from this server</a></p>
     <ol class="steps">
@@ -37,6 +44,15 @@
     <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
     <div id="people" class="people"></div>
     <button id="unhide" class="top" hidden></button>
+    <details class="top">
+      <summary>Move my account</summary>
+      <div class="stack">
+        <small>Your account lives in this page's address only. To keep it at another house, or when the address changes, copy this text and paste it on the first screen there. Messages on this device do not move.</small>
+        <small class="bad">Anyone who has this text can read your new messages and write as you. Send it to no one, and use the account on one page at a time.</small>
+        <button id="moveShow">Show the text</button>
+        <textarea id="moveOut" class="ltr" rows="4" readonly hidden aria-label="Account text"></textarea>
+      </div>
+    </details>
   </section>
   <section class="talk" aria-label="Conversation">
     <div class="top row">
