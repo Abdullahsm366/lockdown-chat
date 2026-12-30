@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.3.0 and Android app 0.1.0 · 30 December 2026
+By Abdullah sm · Server 0.3.1 and Android app 0.1.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -40,7 +40,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Finding and joining Wi-Fi networks from the control page | Built. Tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
-| Android app | In development. No download had been released on the date of this guide |
+| Android app | Version 0.1.0 is ready. Tried on an Android 15 emulator with the real server: connecting, and messages both ways. Not tried on a real phone, and Bluetooth has not been tried on real hardware |
 | iPhone app | Does not exist yet. iPhones use the browser page |
 | Voice and video calls | Do not work yet |
 
@@ -227,7 +227,7 @@ The section ends with the version, how long messages are kept, and the size of s
 
 | Warning | What to do |
 |---|---|
-| This computer's address changed | Print the poster again, and reserve the address in the router (section 10). Browser users look like new people unless they move their account (section 6) |
+| This computer's address changed | Best: give the computer its old address back by reserving it in the router (section 10), and browser users' accounts return. Otherwise print the poster again. Only people who saved their account text get their account back (section 6) |
 | Some phones say it is a later day | Check this computer's date. If it is wrong, set it |
 | Another computer runs with a copy of this server's data | Stop the program there, delete its data folder, and start it again. The two cannot link, and messages can get lost |
 
@@ -258,6 +258,7 @@ There is nothing to install. This is the only way for an iPhone today.
 2. Scan the code with the camera, or type the address in the browser.
 3. Enter **Your name**. No phone number or email is asked for.
 4. Enter the **Join code** if the page asks for it, then tap **Join**.
+5. After the first join, the page asks you to save your account text. Tap **Save it** and copy the text to a safe place. It is your way back to your account if the page's address changes.
 
 ### Three rules that protect your browser account
 
@@ -269,7 +270,7 @@ Your account and messages are stored in the browser itself, not on the server. S
 
 ### Moving your account to another address
 
-You need this if you moved to a neighbour's server, or if the computer's address changed.
+You need this if you move to a neighbour's server, or if the computer's address changes. Copy the text before the change, because the old page does not open after it.
 
 <img src="images/phone-move.png" alt="The first screen with the box for an account from another page" width="260">
 
@@ -279,7 +280,7 @@ You need this if you moved to a neighbour's server, or if the computer's address
 
 People see the same person, with the same safety number. Old messages stay on the old page and do not move. Use the account on one page at a time.
 
-If the address has already changed and the old page no longer opens, you cannot get the text. If this worries you, copy it in advance and keep it somewhere safe.
+If the address has changed and you had not saved the text, ask the server's owner to give the computer its old address back in the router. Your page and account then open as before.
 
 > **This text is a secret.** Anyone who has it can read your new messages and write as you. Send it to no one.
 
@@ -318,13 +319,13 @@ Anyone can enter any name. To be sure, tap **Verify** on both devices while you 
 
 ## 7. The Android app
 
-> **No download has been released yet.** This section describes version 0.1.0 as it is in the code. The pictures are the app's own screens in the project's new colours, with sample data. Small details may change before the first release. Bluetooth has not been tried on real phones.
+> **Tried on an emulator, not on a real phone.** This section describes version 0.1.0. Connecting to the server and exchanging messages worked on an Android 15 emulator. Bluetooth and relaying between phones have not been tried on real hardware, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
-It needs Android 8 or later. It adds four things to the browser page: notifications, Bluetooth, the radar, and relaying neighbours' messages. It lacks files: if someone sends you a file from the browser, the app does not show it, although the sender sees "Received".
+It needs Android 8 or later. It adds four things to the browser page: notifications, Bluetooth, the radar, and relaying neighbours' messages. It cannot send pictures or files. If someone sends you a file from the browser, you see "Sent something this version cannot open" while the sender sees "Received". Ask them for text, or open the file in a browser.
 
 ### Installing from outside the app stores
 
-**Server owner:** name the app's file `app.apk` and put it in the place shown in the Settings section. A download link then appears on the joining page.
+**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown in the Settings section. The file's original name starts with `lockdown-chat-0.1.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
 
 <img src="images/phone-apk.png" alt="The app download link on the joining page" width="260">
 
@@ -366,11 +367,12 @@ It shows what your phone picks up now. Closer to the centre means a stronger sig
 | Diamond with a letter | A person with the app, linked to you by Bluetooth |
 | Small circle | A Wi-Fi network |
 | Small empty diamond | A Bluetooth device without the app. You cannot message it |
-| Square with a house | A server. It appears in the list under the radar, without a signal strength |
+| Square with a house | A server. If it is on your Wi-Fi network, it appears in the list under the radar without a signal strength |
 
 - Tap a name to see its signal, and the **Write a message** button if it is a person.
 - The **All**, **Wi-Fi** and **Bluetooth** buttons filter the list.
 - Devices appear under the name they broadcast. Some have none.
+- If the top of the screen says that a neighborhood computer **is nearby over Bluetooth**, tap **Join** or **Not now**. Joining shows your name to everyone on that computer's network. The app asks once for each computer.
 - Android refreshes Wi-Fi networks at most four times every two minutes.
 
 ### Chats and "Where is your message?"
@@ -385,6 +387,7 @@ Tap the status under any message you sent to see how far it got:
 | On neighborhood server, not received yet | It waits for the person on the server |
 | Carried by a nearby phone, not received yet | On its way through other phones |
 | Received | It reached their phone. We do not know whether they read it |
+| Not delivered. Tap to send again | Seven days passed and they did not get it. Tap it, then tap **Send again** |
 
 - **Safety number:** the lock button at the top of a chat. Compare it face to face. **Block** and **Delete chat from my phone** are there too.
 - The **Neighborhood room** in the app is the **Public room** of the browser page. It is public and not encrypted.
@@ -393,9 +396,9 @@ Tap the status under any message you sent to see how far it got:
 
 ### The Network tab
 
-It shows the server you are connected to, how many others are on it, the servers on your network, and the ones you added. You can type a server's address instead of scanning, but scanning is safer because typing trusts the first server that answers.
+It shows the server you are connected to, how many others are on it, how many of the known neighborhood computers are running, the servers on your network, and the ones you added. You can type a server's address instead of scanning, but scanning is safer because typing trusts the first server that answers.
 
-In the app you are the same person on every server of the neighbourhood, unlike in the browser.
+In the app you are the same person on every server of the neighbourhood, unlike in the browser. If your server stops, the app is built to connect by itself to another server of the same neighbourhood that it finds on the Wi-Fi network. This has not been tried between real houses.
 
 ### Settings
 
@@ -405,6 +408,7 @@ In the app you are the same person on every server of the neighbourhood, unlike 
 | **Show my name to people nearby** | When off, Bluetooth stops completely, both sending and receiving. It does not hide your name from the server |
 | **Relay messages for others** | Your phone carries neighbours' messages between Bluetooth and the server, and cannot read the private ones. On by default. Uses more battery |
 | **Your phone’s technologies** | What your phone has, and what the app uses today |
+| **Privacy policy** and **Terms of use** | You can read them in the app without internet |
 
 ### How relaying works
 
@@ -468,7 +472,7 @@ The best setup for each house that takes part is two separate devices: one on th
 | AP isolation or client isolation | Off | When on, phones cannot reach the computer |
 | Guest network | Do not use it | It usually isolates devices |
 | DHCP | One device only hands out addresses on a network | Two of them cause address conflicts |
-| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working, servers linked by address lose the link, and browser users look like new people unless they move their account |
+| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working, servers linked by address lose the link, and browser users reach their accounts only with a saved account text or when the old address returns |
 
 A computer with more than one network card can be a bridge itself: cable to the roof device, Wi-Fi to the phones in the house. The server passes messages between the two sides even if the networks are separate.
 
@@ -499,6 +503,7 @@ Worked example: a 500 Wh battery with devices that use 50 W lasts about eight an
 - [ ] The computer's address is reserved in the router.
 - [ ] The poster is printed, with the address and join code on it.
 - [ ] Neighbours have joined at least once, and their names appear.
+- [ ] Browser users have saved their account text, and Android users have installed the app.
 - [ ] You compared safety numbers with the people who matter to you.
 - [ ] This guide is saved on your device, and the server program is on a USB stick.
 - [ ] The devices are on a battery or UPS, tested by cutting the power.
@@ -537,8 +542,10 @@ Try these in order:
 | "This computer is not on any network" | Connect it to the router by cable or Wi-Fi |
 | "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
 | "Your device clock is wrong" | Set the phone's date and time |
+| App: "Your phone’s clock and the server’s clock do not match" | Check the date and time on the phone and on the server computer |
+| App: "Sent something this version cannot open" | Most likely a file sent from a browser. The app cannot open files yet |
 | "The chat was opened in another page" | The account is open in a second page. Close it and reload |
-| My chats are gone in the browser | Open exactly the address you used before. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
+| My chats are gone in the browser | Open exactly the address you used before. If the computer's address changed, giving the old one back returns your account and messages. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
 | Neighbours' servers do not appear | Check that the key is the same, then enter the address under **A computer does not appear?** |
 | "different network key" beside an address | One of the two computers has another key |
 | "Windows hides nearby networks" | Press the button shown and allow location for desktop apps |
