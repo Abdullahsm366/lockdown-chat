@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.4.0) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -268,6 +268,31 @@
     ]
    },
    {
+    "heading": "What a server announces about itself",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server announces itself from the start, so that phones and other servers can find it. It never announces a member's name or a message."
+     },
+     {
+      "type": "li",
+      "text": "To everyone on its local network, every few seconds: the server's name, its local addresses, a fixed local name such as lockdown-a1b2c3.local, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share."
+     },
+     {
+      "type": "li",
+      "text": "To everyone in Bluetooth range, only while the owner has Bluetooth turned on: the server's name and address, part of its identity number, and whether joining is open."
+     },
+     {
+      "type": "li",
+      "text": "If the computer broadcasts its own Wi-Fi network, the program suggests the server's name as the network name. Everyone in range can see a network's name."
+     },
+     {
+      "type": "p",
+      "text": "People who have not joined can see all of this, so a server owner who does not want to be recognized should not use a family name or a house number as the server's name. The owner can hide the name or stop these announcements in the settings on the control page. After that, someone on the network who already knows the server's address can still open it and see its identity number and fingerprint, and its name unless it is hidden. Members and linked servers always see the name. The network name is changed separately."
+     }
+    ]
+   },
+   {
     "heading": "Nearby computers over Bluetooth",
     "blocks": [
      {
@@ -305,7 +330,7 @@
      },
      {
       "type": "li",
-      "text": "The server sends by radio short private messages for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
+      "text": "The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
      },
      {
       "type": "li",
@@ -355,6 +380,39 @@
     ]
    },
    {
+    "heading": "Updates",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Neither the app nor the server contacts GitHub or the publisher to look for updates. What this section says about the app starts with version 0.3 of the Android app; earlier versions, and the iPhone app, are updated by installing the new file yourself. Someone downloads the update file and adds it to a server, and the neighborhood passes it on."
+     },
+     {
+      "type": "li",
+      "text": "Linked servers copy update files to each other automatically. Each keeps a full copy of the latest version of the server and the app on its disk, about 50 to 60 MB, even if its owner does not install it."
+     },
+     {
+      "type": "li",
+      "text": "The app asks its server for the latest version when it connects and then every hour. The question does not contain your version or your identity."
+     },
+     {
+      "type": "li",
+      "text": "If your phone has a newer version of the app than the server, it gives the server the app file automatically. The server can then tell that your phone has that version. The file holds nothing personal."
+     },
+     {
+      "type": "li",
+      "text": "Files that are not signed with the publisher's key are refused."
+     },
+     {
+      "type": "li",
+      "text": "Nothing is installed without consent. On a computer the owner presses a button. On a phone the update downloads only after you tap it, and Android then asks you."
+     },
+     {
+      "type": "li",
+      "text": "\"Send the app to a nearby phone\" shares the app file only, without your data."
+     }
+    ]
+   },
+   {
     "heading": "Android permissions",
     "blocks": [
      {
@@ -380,11 +438,52 @@
     ]
    },
    {
+    "heading": "The iPhone app",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "What this policy says about the app applies to the iPhone app too, except as follows."
+     },
+     {
+      "type": "li",
+      "text": "This version has no calls, voice messages, photos, files or Wi-Fi password sharing. If someone sends you one of these, the app says that it cannot open it."
+     },
+     {
+      "type": "li",
+      "text": "Your private keys are kept in the iPhone's Keychain for that phone only. They do not move to another phone with a backup."
+     },
+     {
+      "type": "li",
+      "text": "Your messages are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them."
+     },
+     {
+      "type": "li",
+      "text": "Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, only to read a server's code, and its picture is not saved; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message may appear in them."
+     },
+     {
+      "type": "li",
+      "text": "The app does not ask for your location or the microphone, and does not use mobile data to reach a server."
+     },
+     {
+      "type": "li",
+      "text": "iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi."
+     },
+     {
+      "type": "li",
+      "text": "Deleting the app deletes your messages. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity."
+     }
+    ]
+   },
+   {
     "heading": "The chat page in a browser",
     "blocks": [
      {
       "type": "li",
-      "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer."
+      "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you."
+     },
+     {
+      "type": "li",
+      "text": "The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser."
      },
      {
       "type": "li",
@@ -598,7 +697,7 @@
      },
      {
       "type": "li",
-      "text": "The program does not update itself. Checking for new versions and installing them is up to you."
+      "text": "An update may reach your server or phone from the neighborhood's servers, but it is never installed without your consent. Installing it, and checking for new versions, is up to you."
      }
     ]
    },

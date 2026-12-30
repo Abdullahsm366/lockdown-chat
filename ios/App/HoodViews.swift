@@ -5,6 +5,10 @@ import SwiftUI
 struct HoodView: View {
     @Environment(AppModel.self) private var m
     @State private var address = ""
+    @FocusState private var typing: Bool
+
+    /// The keyboard would cover the tabs after joining.
+    private func join() { if let s = ServerInfo.fromAddress(address) { m.node.connect(s); address = ""; typing = false } }
 
     private func phaseText(_ s: NodeState) -> String {
         switch s.phase {
@@ -44,11 +48,10 @@ struct HoodView: View {
                 ForEach(s.servers, id: \.id) { v in row(v, "\u{2066}\(v.host)\u{2069}", "delete") { if let id = v.id { m.node.forget(id) } } }
 
                 Text(tr("or_address")).font(.heading).padding(.top, 12)
-                TextField("192.168.1.10", text: $address).modifier(Field()).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("address")
+                TextField("192.168.1.10", text: $address).modifier(Field()).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().focused($typing).submitLabel(.go).onSubmit(join).accessibilityIdentifier("address")
                 Text(tr("address_hint")).font(.small).foregroundStyle(Color(.inkSoft))
                 if !address.isEmpty {
-                    let typed = ServerInfo.fromAddress(address)
-                    Button(tr("connect")) { if let typed { m.node.connect(typed); address = "" } }.buttonStyle(PrimaryButton()).disabled(typed == nil).accessibilityIdentifier("connect")
+                    Button(tr("connect"), action: join).buttonStyle(PrimaryButton()).disabled(ServerInfo.fromAddress(address) == nil).accessibilityIdentifier("connect")
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24)
         }.background(Color(.bg)).scrollDismissesKeyboard(.interactively)

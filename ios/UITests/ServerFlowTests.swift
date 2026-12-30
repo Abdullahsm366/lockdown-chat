@@ -69,7 +69,8 @@ final class ServerFlowTests: XCTestCase {
 
         let sara = badr.sync { badr.store.names().first { $0.value == "Sara" }!.key }
         _ = badr.sync { badr.engine.send(Engine.roomChat, "Good evening, neighbors") }
-        tap(app.tabBars.buttons["Chats"], "chats tab")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard is gone after joining")
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons["room"], "room")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Good evening'")).firstMatch.waitForExistence(timeout: 10))
         write("Hello everyone")
