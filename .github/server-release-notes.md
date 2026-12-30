@@ -1,0 +1,18 @@
+<!-- server 0.3.0 -->
+First public build of the home server. The Android app is not included yet, so phones use the chat page in their browser.
+
+**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It has not been tried on real Windows or macOS computers, with real phones, or with real Wi-Fi, Bluetooth or hotspot hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+
+| System | File |
+|---|---|
+| Windows 10 or 11 | `lockdown-server-windows.zip` |
+| Windows on ARM | `lockdown-server-windows-arm.zip` |
+| Mac with an Apple chip | `lockdown-server-mac-apple.tar.gz` |
+| Mac with an Intel chip | `lockdown-server-mac-intel.tar.gz` |
+| Linux | `lockdown-server-linux.tar.gz` |
+| Raspberry Pi, 64-bit | `lockdown-server-raspberry64.tar.gz` |
+| Raspberry Pi, 32-bit | `lockdown-server-raspberry32.tar.gz` |
+
+The files are not signed with a developer certificate, so Windows and macOS show a warning. Compare your file with `SHA256SUMS.txt`. Setup steps are in the [server guide](https://github.com/Abdullahsm366/lockdown-chat/blob/main/server/README.md).
+
+Copyright 2026 Abdullah sm. GPL-3.0.

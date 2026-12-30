@@ -1,0 +1,27 @@
+name: Publish server release
+# Runs only when started by hand from the Actions page.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: LC_ALL=C.UTF-8 sh scripts/check-tree.sh .
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: cd server && go test ./... && ./build.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/.*[vV]ersion *= *"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' server/main.go | head -1)
+          test -n "$version"
+          grep -q "server $version" .github/server-release-notes.md
+          gh release create "server-v$version" --target "$GITHUB_SHA" --prerelease \
+            --title "Lockdown Chat server $version" --notes-file .github/server-release-notes.md \
+            server/dist/lockdown-* server/dist/SHA256SUMS.txt server/dist/LICENSES.txt
