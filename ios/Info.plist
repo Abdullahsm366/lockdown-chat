@@ -17,12 +17,12 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>To find people around you who use the app and exchange messages with them.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>To scan the code on the home computer, and to take the photos and videos that you choose to send.</string>
+	<string>To scan the code on the home computer, for video calls, and to take the photos and videos that you choose to send.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To record voice messages, and sound in the videos that you take here.</string>
+	<string>For calls and voice messages, and for sound in the videos that you take here.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save a photo or video that you received, when you ask for it.</string>
 	<key>UIBackgroundModes</key>
-	<array><string>bluetooth-central</string><string>bluetooth-peripheral</string></array>
+	<array><string>audio</string><string>bluetooth-central</string><string>bluetooth-peripheral</string></array>
 </dict>
 </plist>

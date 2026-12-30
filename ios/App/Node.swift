@@ -27,6 +27,11 @@ final class Node {
     private var retry: DispatchWorkItem?
     private var publishing = false, revision = 0
     private var files: Transfers!, packing: [String: Task<Void, Never>] = [:]
+    private var calls: Calls!, ptt: Ptt!, ended: CallView?, sounding = false, recording: String?, rung: String?
+    private lazy var gear = CallGear(queue, changed: { [unowned self] in self.publish() }, calls: { [unowned self] in self.calls })
+    private lazy var ear = LiveVoice(queue)
+    private var autoPlay = Set<String>(), voiceMuted = false
+    @MainActor weak var model: AppModel?
     /// This phone's clock and the server's are more than a day apart.
     private var clocksDiffer = false
 
@@ -71,6 +76,7 @@ final class Node {
         engine = Engine(me, store) { [unowned self] in self.now() }
         engine.relay = store["relay"] != "0"
         engine.onMessage = { [unowned self] in self.arrived($0) }
+        openLive()
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts) }
         rotate()
@@ -134,7 +140,7 @@ final class Node {
             self.foreground = on
             guard self.engine != nil else { return }
             self.mesh.setWide(on && self.radar)
-            if !on { self.leftAt = Date() } else if !was, self.running {
+            if !on { self.leftAt = Date(); self.ptt.silence() } else if !was, self.running, self.calls.view == nil {
                 // The system freezes the app in the background, and its connection is likely dead
                 if Date().timeIntervalSince(self.leftAt) > 20 { self.dropServer(); self.attempts = 0; self.lan.refresh(); self.reconnect(0.2) }
             }
@@ -165,12 +171,95 @@ final class Node {
         n.store.deleteMessage(key); n.touch()
     } }
 
+    // MARK: Calls and live voice
+
+    private func openLive() {
+        autoPlay = Set((store["ptt:auto"] ?? "").split(separator: ",").map(String.init)); voiceMuted = store["ptt:muted"] == "1"
+        // Time since the phone started, because the clock may be set during a call
+        let steady = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
+        let later = { [unowned self] (ms: Int, b: @escaping () -> Void) in self.queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }
+        let live = { [unowned self] (to: String, p: Int, d: Data) in self.client?.live(to, p, d) ?? false }
+        calls = Calls(engine, now: steady, later: later, host: CallHost(
+            live: live, askPath: { [unowned self] in self.client?.askPath($0) }, videoBacklog: { [unowned self] in self.client?.videoBacklog ?? 0 }, best: { CallGear.best },
+            changed: { [unowned self] in self.callChanged($0) }, audio: { [unowned self] in self.gear.play($0, $1) }, picture: { [unowned self] in self.gear.show($0) },
+            wantWholePicture: { [unowned self] in self.gear.whole() }, finished: { [unowned self] in self.callFinished($0) }))
+        ptt = Ptt(engine, now: steady, later: later, host: PttHost(
+            live: live, inCall: { [unowned self] in self.calls.view != nil }, allowed: { [unowned self] in self.mayPlay($0) }, soundBusy: { [unowned self] in self.sounding },
+            play: { [unowned self] q in self.ear.play(q) { [weak self] ok in self?.ptt.played(q, ok) } }, stopPlaying: { [unowned self] in self.ear.stop() }, changed: { [unowned self] in self.publish() }))
+        engine.onVoice = { [unowned self] m, id in
+            guard m.chat != Engine.roomChat, let clip = self.store.media(m.key) else { return }
+            // Not heard as it was said. Hours later it would only startle, so then it waits like any message
+            self.ptt.onClip(m.sender, id, m.voiceMs) { h in
+                if h == .none, self.mayPlay(m.sender), self.calls.view == nil, abs(self.now() - m.time) < 300_000 { self.ptt.playClip(m.sender, id, clip) { _ in } }
+            }
+        }
+    }
+
+    private func mayPlay(_ id: String) -> Bool { foreground && !voiceMuted && autoPlay.contains(id) }
+    /// The finger went down, so other voices pause.
+    func hold() { on { $0.ptt.end(); $0.ptt.hold() } }
+    /// Sound is captured. It goes out as it is said, if the other side is connected.
+    func talk(_ chat: String) { on { $0.recording = $0.ptt.begin(chat) } }
+    func said(_ opus: Data) { on { $0.ptt.frame(opus) } }
+    /// The recording follows as an ordinary message with the same id, or nothing if it was discarded.
+    func talked(_ r: (chat: String, ms: Int, clip: Data)?) { on { n in
+        n.ptt.release()
+        if let r { n.engine.sendVoice(r.chat, ms: r.ms, r.clip, id: n.recording); n.touch() }
+        n.recording = nil
+    } }
+    /// A recorded message is playing, so live voices wait.
+    func sounding(_ v: Bool) { on { $0.sounding = v; if v { $0.ptt.silence() } else { $0.ptt.playNext() } } }
+    func setAutoPlay(_ id: String, _ v: Bool) { on { n in
+        if v { n.autoPlay.insert(id); n.voiceMuted = false } else { n.autoPlay.remove(id); n.ptt.silence(id) }
+        n.store["ptt:auto"] = n.autoPlay.sorted().joined(separator: ","); n.store["ptt:muted"] = n.voiceMuted ? "1" : "0"; n.publish()
+    } }
+    func muteVoice(_ v: Bool) { on { n in n.voiceMuted = v; n.store["ptt:muted"] = v ? "1" : "0"; if v { n.ptt.silence() }; n.publish() } }
+
+    func call(_ id: String, video: Bool) { on { n in
+        n.ended = nil
+        if n.phase == .online { n.calls.dial(id, video: video) } else { var v = CallView(id: "", peer: id, outgoing: true, phase: .ended, video: video); v.end = .offline; n.ended = v }
+        n.publish()
+    } }
+    func accept(voiceOnly: Bool) { on { $0.calls.accept(voiceOnly: voiceOnly) } }
+    func hangUp() { on { $0.calls.hangUp() } }
+    func closeEnded() { on { $0.ended = nil; $0.publish() } }
+    func callLevel(_ l: Level) { on { $0.calls.cap(l) } }
+    func mute(_ v: Bool) { on { $0.gear.mute(v) } }
+    func speaker(_ v: Bool) { on { $0.gear.speaker(v) } }
+    func turnCamera() { gear.camera.turn() }
+    var camera: CallCamera { gear.camera }
+    /// The screen that shows the other side opened.
+    @MainActor func attach(_ p: RemotePicture) {
+        p.needWhole = { [weak self] in self?.on { $0.calls.refreshPicture() } }
+        gear.picture = p
+        p.needWhole()
+    }
+
+    private func callChanged(_ v: CallView?) {
+        if v != nil { ptt.silence(); ended = nil }
+        gear.follow(v)
+        let center = UNUserNotificationCenter.current()
+        if let v, v.phase == .incoming, !foreground, rung != v.id {
+            rung = v.id
+            let c = UNMutableNotificationContent()
+            c.title = store.card(v.peer)?.name ?? tr("n_unknown")
+            c.body = tr(v.video ? "call_in_video" : "call_in"); c.sound = .default; c.interruptionLevel = .timeSensitive
+            center.add(UNNotificationRequest(identifier: "call", content: c, trigger: nil))
+        } else if rung != nil, v?.phase != .incoming { rung = nil; center.removeDeliveredNotifications(withIdentifiers: ["call"]) }
+        publish()
+    }
+    private func callFinished(_ v: CallView) {
+        guard v.outgoing, v.answered == false else { return }
+        if v.end == .noAnswer || v.end == .offline || v.end == .hungUp { engine.sendMissed(v.peer, v.id) }
+        if v.end == .noAnswer || v.end == .offline || v.end == .busy { ended = v }
+        touch()
+    }
+
     // MARK: Voice and files
 
     static let dir = URL.applicationSupportDirectory.appending(path: "Lockdown/files", directoryHint: .isDirectory)
     static func file(_ n: FileNote) -> URL { dir.appending(path: n.blob) }
 
-    func sendVoice(_ chat: String, _ ms: Int, _ clip: Data) { on { $0.engine.sendVoice(chat, ms: ms, clip); $0.touch() } }
     func heard(_ key: String) { on { $0.store.setHeard(key); $0.touch() } }
 
     /// Shows a file of mine in its conversation before it is on a server.
@@ -293,6 +382,9 @@ final class Node {
             for a in list { if let fp = a.fp { self.store["hood:\(a.id)"] = fp } }
             self.publish()
         }
+        e.live = { [weak self] from, data in if let self, !self.ptt.onLive(from, data) { self.calls.onLive(from, data) } }
+        e.notOnline = { [weak self] to in self?.ptt.onNotOnline(to); self?.calls.onNotOnline(to) }
+        e.path = { [weak self] to, links in self?.calls.onPath(to, links) }
         e.notice = { [weak self] in if let p = Self.explain($0) { self?.problem = p; self?.publish() } }
         e.closed = { [weak self] code, again in
             guard let self else { return }
@@ -366,6 +458,8 @@ final class Node {
         let people = mesh.people
         s.loaded = true; s.myId = me.id; s.myName = card?.name
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
+        s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
+        s.talk = ptt.view; s.autoPlay = autoPlay; s.voiceMuted = voiceMuted
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }

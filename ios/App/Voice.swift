@@ -7,21 +7,16 @@ private final class Microphone: @unchecked Sendable {
     private let engine = AVAudioEngine(), queue = DispatchQueue(label: "microphone"), encoder = OpusEncoder()
     private var rest: [Int16] = [], packets: [Data] = [], bytes = 0
 
-    /// - Parameter began: called once sound is really being captured.
-    func start(_ began: @escaping () -> Void) throws {
-        let input = engine.inputNode, from = input.outputFormat(forBus: 0)
-        guard encoder != nil, from.sampleRate > 0, from.channelCount > 0, let c = AVAudioConverter(from: from, to: OpusFormat.pcm) else { throw CocoaError(.featureUnsupported) }
+    private var half: Data?, live: (Data) -> Void = { _ in }
+
+    /// - Parameters:
+    ///   - began: called once sound is really being captured.
+    ///   - live: gets the same packets as they are ready, two together.
+    func start(_ began: @escaping () -> Void, live: @escaping (Data) -> Void) throws {
+        guard encoder != nil else { throw CocoaError(.featureUnsupported) }
+        self.live = live
         var first = true
-        input.installTap(onBus: 0, bufferSize: 2048, format: from) { [weak self] b, _ in
-            guard let out = AVAudioPCMBuffer(pcmFormat: OpusFormat.pcm, frameCapacity: AVAudioFrameCount(Double(b.frameLength) * OpusFormat.rate / from.sampleRate) + 64) else { return }
-            var given = false
-            c.convert(to: out, error: nil) { _, status in
-                if given { status.pointee = .noDataNow; return nil }
-                given = true; status.pointee = .haveData
-                return b
-            }
-            guard out.frameLength > 0 else { return }
-            let samples = Array(UnsafeBufferPointer(start: out.int16ChannelData![0], count: Int(out.frameLength)))
+        try Ears.open(engine.inputNode) { [weak self] samples in
             if first { first = false; began() }
             self?.queue.async { [weak self] in self?.take(samples) }
         }
@@ -29,10 +24,16 @@ private final class Microphone: @unchecked Sendable {
         try engine.start()
     }
 
+    private func pair(_ p: Data) {
+        guard let a = half else { half = p; return }
+        half = nil
+        if let both = OpusPacket.pair(a, p) { live(both) } else { live(a); half = p }
+    }
+
     private func take(_ s: [Int16]) {
         rest += s
         while rest.count >= OpusFormat.frame, packets.count < VoiceClip.maxMs / 20, bytes < VoiceClip.maxBytes - 1500 {
-            for p in encoder?.encode(Array(rest.prefix(OpusFormat.frame))) ?? [] { packets.append(p); bytes += p.count + 2 }
+            for p in encoder?.encode(Array(rest.prefix(OpusFormat.frame))) ?? [] { packets.append(p); bytes += p.count + 2; pair(p) }
             rest.removeFirst(OpusFormat.frame)
         }
         // Past the limit nothing more is kept, and sending stays the person's choice
@@ -42,7 +43,11 @@ private final class Microphone: @unchecked Sendable {
     func stop() -> (clip: Data, ms: Int) {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        return queue.sync { (VoiceClip.pack(packets), packets.count * 20) }
+        return queue.sync {
+            if let half { live(half) }
+            half = nil
+            return (VoiceClip.pack(packets), packets.count * 20)
+        }
     }
 }
 
@@ -50,17 +55,20 @@ private final class Microphone: @unchecked Sendable {
 @MainActor @Observable
 final class Voice: NSObject, AVAudioPlayerDelegate {
     /// The conversation being recorded for, and since when sound is captured.
-    private(set) var recording: String?, since: Date?
-    private(set) var playing: String?, at = 0
+    private(set) var recording: String?
+    private(set) var since: Date?
+    private(set) var playing: String?
+    private(set) var at = 0
     private(set) var speed: Float = 1
     var problem: String?
     @ObservationIgnored private var microphone: Microphone?
-    @ObservationIgnored private var player: AVAudioPlayer?, chat = ""
+    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var chat = ""
     @ObservationIgnored let node: Node
     init(_ n: Node) { node = n }
 
     func record(_ chat: String) {
-        guard recording == nil else { return }
+        guard recording == nil, node.model?.state.call == nil else { return }
         problem = nil
         switch AVAudioApplication.shared.recordPermission {
         case .granted: break
@@ -69,16 +77,18 @@ final class Voice: NSObject, AVAudioPlayerDelegate {
         default: problem = "need_mic"; return
         }
         stop()
-        let m = Microphone()
+        node.hold()
+        let m = Microphone(), node = node
         do {
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try AVAudioSession.sharedInstance().setActive(true)
             recording = chat; microphone = m
-            try m.start { [weak self] in Task { @MainActor in
+            // The packets that follow must find it begun
+            try m.start { [weak self] in node.talk(chat); Task { @MainActor in
                 guard let self, self.microphone === m else { return }
                 self.since = .now
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            } }
+            } } live: { node.said($0) }
         } catch { finish(send: false); problem = "e_mic" }
     }
 
@@ -88,15 +98,15 @@ final class Voice: NSObject, AVAudioPlayerDelegate {
         microphone = nil; recording = nil; since = nil
         quiet()
         // Shorter than half a second is a slip of the finger
-        if send, r.ms >= 500 { node.sendVoice(chat, r.ms, r.clip) }
+        node.talked(send && r.ms >= 500 ? (chat, r.ms, r.clip) : nil)
     }
 
-    func toggle(_ m: Message) { if playing == m.key { stop() } else { stop(); chat = m.chat; Task { await play(m.key) } } }
+    func toggle(_ m: Message) { if playing == m.key { stop() } else if node.model?.state.call == nil { stop(); chat = m.chat; node.sounding(true); Task { await play(m.key) } } }
     func faster() { speed = speed == 1 ? 1.25 : speed == 1.25 ? 1.5 : 1; player?.rate = speed }
     func stop() {
         guard playing != nil else { return }
         player?.stop(); player = nil; playing = nil
-        quiet()
+        quiet(); node.sounding(false)
     }
     private func quiet() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
 
@@ -190,6 +200,7 @@ struct RecordingBar: View {
                 Circle().fill(v.since == nil ? Color(.outline) : Color(.danger)).frame(width: 12, height: 12)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: v.since == nil ? tr("wait_mic") : "\(minutes(ms)) / \(minutes(VoiceClip.maxMs))").font(.strong).monospacedDigit()
+                    if m.state.talk.live { Text(tr("ptt_live")).font(.small).foregroundStyle(Color(.accent)) }
                     Text(tr(ms >= VoiceClip.maxMs ? "rec_full" : "rec_how")).font(.small).foregroundStyle(Color(.inkSoft))
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button { v.finish(send: false) } label: { Image(systemName: "xmark").frame(width: 48, height: 48) }.buttonStyle(.plain).accessibilityLabel(tr("discard"))

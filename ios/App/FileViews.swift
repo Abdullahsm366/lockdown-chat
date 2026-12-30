@@ -122,7 +122,10 @@ struct FileView: View {
     @State private var picture: UIImage?
     @State private var player: AVPlayer?
     @State private var share: URL?
-    @State private var zoom = 1.0, base = 1.0, at = CGSize.zero, from = CGSize.zero
+    @State private var zoom = 1.0
+    @State private var base = 1.0
+    @State private var at = CGSize.zero
+    @State private var from = CGSize.zero
 
     var body: some View {
         SubPage(title: n.map { "\u{2068}\($0.name)\u{2069}" } ?? "") {

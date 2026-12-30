@@ -36,6 +36,8 @@ struct RootView: View {
                 }
             }
             .tint(Color(.accent)).foregroundStyle(Color(.ink))
+            .safeAreaInset(edge: .top, spacing: 0) { if m.folded, let v = m.state.call { CallBar(v: v) } }
+            .overlay { if !m.folded, let v = m.state.call ?? m.state.ended { CallScreen(v: v).transition(.opacity) } }
         }
     }
 }

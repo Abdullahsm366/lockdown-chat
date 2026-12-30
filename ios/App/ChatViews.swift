@@ -72,7 +72,9 @@ struct ConversationView: View {
     @State private var draft = ""
     @State private var unheard = Set<String>()
     @State private var attached: Attachment?
-    @State private var library = false, browsing = false, camera: CameraUse?
+    @State private var library = false
+    @State private var browsing = false
+    @State private var camera: CameraUse?
     @State private var item: PhotosPickerItem?
     /// Waits until the camera has closed, because two sheets cannot trade places.
     @State private var shot: Attachment?
@@ -91,6 +93,8 @@ struct ConversationView: View {
                     ForEach(list) { x in if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender], fresh: unheard.contains(x.key)) } else { Bubble(x: x, fresh: unheard.contains(x.key)) { m.path.append(.message(x.key)) } } }
                 }.padding(16)
             }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+            if !isRoom, s.talk.from != nil { Label(tr("ptt_from", s.names[s.talk.from ?? ""] ?? tr("unknown_person")), systemImage: "waveform").font(.strong).foregroundStyle(Color(.bluetooth)).padding(12) }
+            if let p = m.needs { Notice(title: tr(p), text: "", button: tr("open_settings"), action: openSettings).onTapGesture { m.needs = nil } }
             if let p = m.voice.problem { Notice(title: tr(p), text: "", button: p == "need_mic" ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.voice.problem = nil } }
             composer(enabled: isRoom || (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom && s.noRoute(chat) ? tr("no_route_b") : nil)
         }
@@ -101,6 +105,14 @@ struct ConversationView: View {
                 VStack(spacing: 0) {
                     Text(isRoom ? tr("room_title") : name ?? tr("unknown_person")).font(.heading).lineLimit(1)
                     if !isRoom { Text(s.reach(chat)).font(.small).foregroundStyle(Color(.inkSoft)).lineLimit(1) }
+                }
+            }
+            if !isRoom, name != nil, !blocked {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(tr("voice_call"), systemImage: "phone") { m.call(chat, video: false) }
+                        if CallCamera.exists { Button(tr("video_call"), systemImage: "video") { m.call(chat, video: true) } }
+                    } label: { Image(systemName: "phone") }.disabled(s.call != nil).accessibilityLabel(tr("call")).accessibilityIdentifier("call")
                 }
             }
             if !isRoom { ToolbarItem(placement: .topBarTrailing) { Button { m.path.append(.safety(chat)) } label: { Image(systemName: "lock.shield") }.accessibilityLabel(tr("safety")) } }
@@ -257,6 +269,7 @@ struct SafetyView: View {
                     GridRow { ForEach(3..<6) { Text(verbatim: g[$0]) } }
                 }.font(.title22).minimumScaleFactor(0.6).frame(maxWidth: .infinity).padding(20).background(Color(.surfaceRaised), in: .rect(cornerRadius: 20)).environment(\.layoutDirection, .leftToRight)
             }
+            if !blocked { Switcher(title: tr("ptt_auto"), sub: tr(m.state.autoPlay.contains(id) && m.state.voiceMuted ? "ptt_auto_muted" : m.state.autoPlay.contains(id) ? "ptt_auto_on" : "ptt_auto_off"), on: Binding(get: { m.state.autoPlay.contains(id) && !m.state.voiceMuted }, set: { m.node.setAutoPlay(id, $0) })).padding(.top, 16) }
             Button(tr(blocked ? "unblock" : "block")) { m.node.setBlocked(id, !blocked) }.buttonStyle(QuietButton()).padding(.top, 16)
             Button(tr(sure ? "delete_sure" : "delete_chat")) { if sure { m.node.deleteChat(id); m.path = [] } else { sure = true } }.buttonStyle(QuietButton(color: Color(.danger)))
         }

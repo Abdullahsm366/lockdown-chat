@@ -5,6 +5,9 @@ import Security
 /// Another server of the neighbourhood. `fp` is its certificate fingerprint, if that server signed it.
 public struct AreaServer: Identifiable, Equatable { public let id: String, name: String, hops: Int, fp: String? }
 
+/// One step of the way to another person, with its last measured round trip. -1 if there is none yet.
+public struct PathLink: Equatable { public let name: String, ms: Int }
+
 /// One session with a server. Everything runs on the engine's queue.
 ///
 /// It uses the Network framework and not URLSession, because the server's certificate is self-signed and
@@ -20,6 +23,10 @@ public final class ServerClient: Link {
         /// False means that trying again by itself is useless or not allowed.
         public var closed: (_ code: String?, _ retry: Bool) -> Void = { _, _ in }
         public var changed: () -> Void = {}
+        public var live: (_ from: String, _ data: Data) -> Void = { _, _ in }
+        /// Nil when the server does not say who.
+        public var notOnline: (_ to: String?) -> Void = { _ in }
+        public var path: (_ to: String, [PathLink]) -> Void = { _, _ in }
         public init() {}
     }
 
@@ -41,7 +48,7 @@ public final class ServerClient: Link {
     private var ready = false, closed = false
     private var fatalCode: String?
     private var online = Set<String>(), away = Set<String>()
-    private var videoIn: Int64 = 0
+    private var videoIn: Int64 = 0, videoOut: Int64 = 0, videoConfirmed: Int64 = 0
     /// What waits for the server's `stored`, in order.
     private var unsent: [(key: String, c: Carried)] = []
     private var inFlight = Set<String>(), refused = Set<String>()
@@ -183,8 +190,14 @@ public final class ServerClient: Link {
             let id = o.str("id"), good = Bytes.isHex(id, 32)
             tickets.removeValue(forKey: o.str("req"))?(good ? id : nil, good ? nil : o.str("error"))
         case "live":
-            // Calls are not in this version. Video still has to be confirmed, or the server stops sending it.
-            if o.int("p") == 2, let d = o.str("data").unb64 { videoIn += Int64(d.count); tx(["t": "got", "n": videoIn]) }
+            guard let d = o.str("data").unb64 else { return }
+            // Video has to be confirmed, or the server stops sending it
+            if o.int("p") == 2 { videoIn += Int64(d.count); tx(["t": "got", "n": videoIn]) }
+            events.live(o.str("from"), d)
+        case "got": videoConfirmed = min(max(o.int("n") ?? 0, 0), videoOut)
+        case "path":
+            let links = (o["links"] as? [JSON] ?? []).prefix(12).map { PathLink(name: String($0.str("name").prefix(60)), ms: Int($0.int("ms") ?? -1)) }
+            events.path(o.str("to"), links)
         default: break
         }
     }
@@ -248,6 +261,19 @@ public final class ServerClient: Link {
         later(15) { $0.tickets.removeValue(forKey: req)?(nil, nil) }
     }
 
+    // MARK: Live traffic
+
+    /// Bytes of video sent and not confirmed yet.
+    public var videoBacklog: Int64 { videoOut - videoConfirmed }
+    /// False when not connected. It can be lost, and nothing sends it again.
+    public func live(_ to: String, _ priority: Int, _ data: Data) -> Bool {
+        guard ready, !closed else { return false }
+        if priority == 2 { videoOut += Int64(data.count) }
+        tx(["t": "live", "to": to, "p": priority, "data": data.b64])
+        return true
+    }
+    public func askPath(_ to: String) { if ready, !closed { tx(["t": "path", "to": to]) } }
+
     // MARK: Sending
 
     public func offerAck(_ a: Ack) {
@@ -291,7 +317,7 @@ public final class ServerClient: Link {
         let code = o.str("code")
         // An error about someone I relay for, not about my own connection
         if o["who"] != nil { return events.notice("proxy_\(code)") }
-        if code == "not_online" { return }
+        if code == "not_online" { let to = o.str("to"); return events.notOnline(to.isEmpty ? nil : to) }
         if Self.fatal.contains(code) { fatalCode = code; return finish(nil) }
         if let key = match(o) {
             switch code {

@@ -59,6 +59,8 @@ public final class Engine {
     let store: Store
     let now: () -> Int64
     public var onMessage: (Message) -> Void = { _ in }
+    /// A voice message, with the id of its recording. Called before `onMessage`.
+    public var onVoice: (Message, _ recording: String) -> Void = { _, _ in }
     /// Does this phone carry other people's messages? Its owner decides.
     public var relay = true
 
@@ -69,11 +71,14 @@ public final class Engine {
     /// Added to the date of what I send, when the server's clock differs from this phone's by up to a day.
     /// Keys, cards, cleaning and checks use the phone's clock only.
     private var gap: Int64 = 0
+    /// The same difference without rounding small ones away. Only for live signals, which live for seconds.
+    private var exactGap: Int64 = 0
     /// False if the clocks are too far apart, and then the person has to set the phone's clock.
     @discardableResult
     public func serverTime(_ ms: Int64) -> Bool {
         let d = ms.subtractingReportingOverflow(now())
         let near = !d.overflow && d.partialValue.magnitude < UInt64(Self.day)
+        exactGap = near ? d.partialValue : 0
         gap = near && d.partialValue.magnitude > 120_000 ? d.partialValue : 0
         return near
     }
@@ -102,9 +107,26 @@ public final class Engine {
 
     /// Only to one person. Nil if the clip does not fit.
     @discardableResult
-    public func sendVoice(_ chat: String, ms: Int, _ clip: Data) -> Message? {
+    public func sendVoice(_ chat: String, ms: Int, _ clip: Data, id: String? = nil) -> Message? {
         guard chat != Self.roomChat, clip.count <= VoiceClip.maxBytes, (1...VoiceClip.maxMs + 1000).contains(ms) else { return nil }
-        return post(chat, .voice, String(ms), ["k": "voice", "id": Bytes.hex(Crypto.random(16)), "ms": ms, "data": clip.b64], media: clip)
+        return post(chat, .voice, String(ms), ["k": "voice", "id": id ?? Bytes.hex(Crypto.random(16)), "ms": ms, "data": clip.b64], media: clip)
+    }
+
+    /// Tells a person who did not answer. It waits for them like any message.
+    @discardableResult
+    public func sendMissed(_ chat: String, _ call: String) -> Message? { post(chat, .missed, "", ["k": "missed", "call": call]) }
+
+    /// A signal of a call or of push-to-talk, for live traffic. Nil if this person's card is unknown.
+    func signal(_ to: String, _ content: JSON) -> Data? {
+        guard let card = store.card(to), let e = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(content), now: now() + exactGap, ttl: 60) else { return nil }
+        return Data([Live.signal]) + e.bytes
+    }
+    /// Opens a signal, and says how long ago it was made. Nil unless `from` really made it and is not blocked.
+    func opened(_ from: String, _ data: Data) -> (content: JSON, age: Int64)? {
+        guard data.first == Live.signal, let e = Envelope.parse(data.part(1, data.count)), e.type == Envelope.privateType, e.senderId == from,
+              !store.isBlocked(from), let content = decode(e.plaintext(me)) else { return nil }
+        let age = (now() + exactGap).subtractingReportingOverflow(e.createdMs)
+        return age.overflow ? nil : (content, age.partialValue)
     }
 
     /// The file must be on a server already.
@@ -197,7 +219,10 @@ public final class Engine {
                 carry = c
             }
         }
-        if let shown { onMessage(shown) }
+        if let shown {
+            if shown.kind == .voice, let id = content?.str("id") { onVoice(shown, id) }
+            onMessage(shown)
+        }
         if forMe && content != nil {
             if env.type == Envelope.privateType { acknowledge(env) }
             // It reached me outside the server, so tell its carriers it arrived

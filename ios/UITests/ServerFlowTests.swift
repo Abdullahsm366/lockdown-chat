@@ -9,17 +9,27 @@ final class ServerFlowTests: XCTestCase {
         let store = try! Store(path: nil), queue = DispatchQueue(label: "peer"), me: Identity, card: Card, engine: Engine
         var client: ServerClient!, ready = false
         var files: Transfers!, waiting: [FileNote] = [], to = ""
+        var events = ServerClient.Events(), calls: Calls!, view: CallView?, ended: CallView?, heard = 0
         init(_ name: String) {
             let now = { Int64(Date().timeIntervalSince1970 * 1000) }
             me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now)
             var e = ServerClient.Events()
             e.ready = { [unowned self] _, _ in self.ready = true }
+            e.live = { [unowned self] in self.calls.onLive($0, $1) }
+            e.path = { [unowned self] in self.calls.onPath($0, $1) }
             files = try! Transfers(FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), store, queue: queue, now: now, host: .init(
                 server: { [unowned self] in self.ready ? self.client : nil }, waiting: { [unowned self] in self.waiting },
                 uploaded: { [unowned self] l, n in self.waiting.removeAll { $0.blob == l }; self.engine.sendFile(self.to, n) }, changed: {}))
-            client = ServerClient(engine, ServerInfo(host: "127.0.0.1", port: 7443), queue: queue, card: { [unowned self] in self.card }, events: e)
+            events = e
+            client = make()
+            let steady = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
+            calls = Calls(engine, now: steady, later: { [queue] ms, b in queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }, host: CallHost(
+                live: { [unowned self] in self.client.live($0, $1, $2) }, askPath: { [unowned self] in self.client.askPath($0) }, videoBacklog: { 0 }, best: { .voice }, changed: { [unowned self] in self.view = $0 },
+                audio: { [unowned self] _, _ in self.heard += 1 }, picture: { _ in }, wantWholePicture: {}, finished: { [unowned self] in self.ended = $0 }))
             queue.sync { client.connect() }
         }
+        private func make() -> ServerClient { ServerClient(engine, ServerInfo(host: "127.0.0.1", port: 7443), queue: queue, card: { [unowned self] in self.card }, events: events) }
+        func reconnect() { queue.sync { ready = false; client = make(); client.connect() } }
         func sync<T>(_ b: () -> T) -> T { queue.sync(execute: b) }
     }
 
@@ -90,6 +100,7 @@ final class ServerFlowTests: XCTestCase {
         _ = badr.sync { badr.engine.send(sara, "Yes, come over") }
         XCTAssertTrue(app.staticTexts["Yes, come over"].waitForExistence(timeout: 10)); shot("07-private")
         voiceAndFiles(badr, sara)
+        aCall(badr, sara)
         app.buttons.containing(NSPredicate(format: "label CONTAINS 'Received'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Saved on your phone"].waitForExistence(timeout: 5)); shot("08-where")
         back()
@@ -144,6 +155,39 @@ final class ServerFlowTests: XCTestCase {
         tap(app.descendants(matching: .any)["talk"].firstMatch, "talk"); Thread.sleep(forTimeInterval: 2); shot("07f-recording")
         if app.buttons["Discard"].exists { app.buttons["Discard"].tap() }
         Thread.sleep(forTimeInterval: 1); shot("07g-after")
+    }
+
+    /// Badr calls, they talk and write, and Sara ends it. Then nobody answers her.
+    private func aCall(_ badr: Peer, _ sara: String) {
+        badr.sync { badr.calls.dial(sara, video: false) }
+        XCTAssertTrue(app.buttons["Accept"].waitForExistence(timeout: 15), "it rings")
+        wait("Badr knows that it rings") { badr.sync { badr.view?.phase == .ringing } }
+        shot("07h-incoming"); app.buttons["Accept"].tap(); allowAlerts()
+        wait("the call begins") { badr.sync { badr.view?.phase == .active } }
+        let e = OpusEncoder(bitrate: 24_000)!, tone = (0..<9600).map { (i: Int) -> Int16 in let a: Double = Double(i) * 0.0576; return Int16(8000.0 * sin(a)) }
+        for _ in 0..<30 {
+            for i in stride(from: 0, to: 9600, by: 960) { for p in e.encode(Array(tone[i..<(i + 960)])) { badr.sync { badr.calls.sendAudio(p) } } }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        shot("07i-call")
+        let level = badr.sync { "\(String(describing: badr.view)) heard \(badr.heard)" }
+        let a = XCTAttachment(string: level); a.name = "call"; a.lifetime = .keepAlways; add(a)
+        XCTAssertTrue(app.buttons["Mute"].exists)
+        if app.buttons["Message"].exists { app.buttons["Message"].tap() }
+        Thread.sleep(forTimeInterval: 1); shot("07j-call-chat")
+        app.buttons["Back"].firstMatch.tap()
+        tap(app.buttons["Return to the call"], "bar"); shot("07k-returned")
+        tap(app.buttons["End call"], "end")
+        wait("it ends for both") { badr.sync { badr.ended != nil } }
+
+        badr.sync { badr.client.close() }
+        Thread.sleep(forTimeInterval: 2)
+        tap(app.buttons["call"], "call menu"); shot("07l-menu"); tap(app.buttons["Voice call"], "voice call")
+        XCTAssertTrue(app.buttons["Call again"].waitForExistence(timeout: 20), "he is not connected"); shot("07m-offline")
+        app.buttons["Back"].firstMatch.tap()
+        badr.reconnect()
+        wait("Badr is back") { badr.sync { badr.ready } }
+        wait("the missed call reaches him") { badr.sync { badr.store.messages(sara).contains { $0.kind == .missed } } }
     }
 
     private func write(_ t: String) {

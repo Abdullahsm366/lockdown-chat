@@ -1,3 +1,4 @@
+import AVFoundation
 import LockdownCore
 import SwiftUI
 
@@ -32,6 +33,11 @@ struct NodeState {
     var invite: Card?
     var names: [String: String] = [:]
     var chats: [ChatRow] = [], roomLast: Message?, roomUnread = 0, carrying = 0
+    var call: CallView?
+    /// An unanswered call, kept on screen until the person chooses what to do next.
+    var ended: CallView?
+    var callSince = Date(), muted = false, speaker = false
+    var talk = PttView(), autoPlay: Set<String> = [], voiceMuted = false
     /// Changes with every database change, so an open conversation reads again.
     var revision = 0
 }
@@ -46,11 +52,38 @@ final class AppModel {
     var path: [Page] = []
     /// Stays true until the last welcome page is done.
     var welcoming = false
+    /// The call goes on behind the other pages.
+    var folded = false
+    /// Key of the text about a permission that a call needs.
+    var needs: String?
     @ObservationIgnored private(set) var node: Node!
     @ObservationIgnored private(set) var voice: Voice!
     @ObservationIgnored private var task = UIBackgroundTaskIdentifier.invalid
 
-    init() { node = Node { [weak self] s in Task { @MainActor in self?.state = s } }; voice = Voice(node) }
+    init() {
+        node = Node { [weak self] s in Task { @MainActor in self?.show(s) } }
+        voice = Voice(node)
+        node.model = self
+    }
+
+    private func show(_ s: NodeState) {
+        let new = s.call?.id != nil && s.call?.id != state.call?.id
+        state = s
+        if new { folded = false; voice.finish(send: true); voice.stop() }
+        if s.call == nil && s.ended == nil { folded = false }
+    }
+
+    // MARK: Calls
+
+    func call(_ id: String, video: Bool) { Task { if await allowed(video) { voice.finish(send: true); voice.stop(); folded = false; node.call(id, video: video) } } }
+    func accept(video: Bool) { Task { if await allowed(video) { node.accept(voiceOnly: !video) } } }
+    /// The microphone is needed. Without the camera the call goes on, and the other side sees nothing.
+    private func allowed(_ video: Bool) async -> Bool {
+        needs = nil
+        guard await AVAudioApplication.requestRecordPermission() else { needs = "need_mic"; return false }
+        if video { _ = await AVCaptureDevice.requestAccess(for: .video) }
+        return true
+    }
 
     func openChat(_ id: String) { tab = .chats; path = [.chat(id)] }
 

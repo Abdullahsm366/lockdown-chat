@@ -29,11 +29,14 @@ public enum VoiceClip {
         // A row of tiny packets must not unpack into hours
         var pcm = Data()
         for p in packets.prefix(2 * maxMs / 20) { pcm += d.decode(p) }
-        guard !pcm.isEmpty else { return nil }
+        return pcm.isEmpty ? nil : wave(pcm, rate: Int(OpusFormat.rate))
+    }
+
+    /// Puts the head of a WAV file before plain samples of one channel and 16 bits.
+    public static func wave(_ pcm: Data, rate: Int) -> Data {
         var h = Data()
         func word(_ t: String) { h.append(t.data) }
         func number(_ v: Int, _ n: Int) { for i in 0..<n { h.append(UInt8(truncatingIfNeeded: v >> (8 * i))) } }
-        let rate = Int(OpusFormat.rate)
         word("RIFF"); number(36 + pcm.count, 4); word("WAVEfmt "); number(16, 4)
         // Plain samples, one channel, 16 bits
         number(1, 2); number(1, 2); number(rate, 4); number(rate * 2, 4); number(2, 2); number(16, 2)
@@ -96,7 +99,12 @@ public final class OpusDecoder {
 
     /// Samples of 16 bits in little-endian order. Empty for a damaged packet.
     public func decode(_ packet: Data) -> Data {
-        guard !packet.isEmpty, packet.count <= 4000, let out = AVAudioPCMBuffer(pcmFormat: OpusFormat.pcm, frameCapacity: AVAudioFrameCount(OpusFormat.frame * 6)) else { return Data() }
+        guard packet.count <= 4000 else { return Data() }
+        return OpusPacket.split(packet).reduce(into: Data()) { $0.append(one($1)) }
+    }
+
+    private func one(_ packet: Data) -> Data {
+        guard !packet.isEmpty, let out = AVAudioPCMBuffer(pcmFormat: OpusFormat.pcm, frameCapacity: AVAudioFrameCount(OpusFormat.frame * 6)) else { return Data() }
         let b = AVAudioCompressedBuffer(format: c.inputFormat, packetCapacity: 1, maximumPacketSize: packet.count)
         packet.withUnsafeBytes { b.data.copyMemory(from: $0.baseAddress!, byteCount: packet.count) }
         b.byteLength = UInt32(packet.count); b.packetCount = 1

@@ -162,6 +162,7 @@ struct SettingsView: View {
                 if clean != s.myName { Button(tr("save_name")) { m.node.setName(clean) }.buttonStyle(PrimaryButton()).disabled(!Card.validName(clean)) }
                 Switcher(title: tr("visible"), sub: tr(s.visible ? "visible_on" : "visible_off"), on: Binding(get: { s.visible }, set: { m.node.setVisible($0) }))
                 Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))
+                if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }
                 if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
                 Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton())
@@ -178,8 +179,7 @@ struct SettingsView: View {
 struct TechView: View {
     var body: some View {
         SubPage(title: tr("your_tech")) {
-            group("tg_used", ["wifi", "t_ble", "t_cam"])
-            group("tg_later", ["t_calls", "t_media"])
+            group("tg_used", ["wifi", "t_ble", "t_cam", "t_media", "t_calls"])
             group("tg_none", ["t_scan", "t_direct"])
         }
     }
