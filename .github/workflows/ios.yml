@@ -6,6 +6,9 @@ on:
     paths: ['ios/**', '.github/workflows/ios.yml']
 permissions:
   contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   core:
     runs-on: macos-26

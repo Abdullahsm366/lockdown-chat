@@ -130,21 +130,15 @@ private struct Field2D: View {
         let at = layout(list)
         ZStack {
             Stars { p, s in hypot(p.x - s.width / 2, p.y - s.height / 2) < r3 + 10 }
-            ForEach([r1, r2, r3], id: \.self) { Circle().stroke(.white.opacity(0.28), lineWidth: 1.5).frame(width: $0 * 2, height: $0 * 2) }
-            if !still && !saving {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { t in
-                    let v = 0.1 + 0.9 * (t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.2) / 3.2)
-                    Circle().stroke(Tint.radarServer.opacity((1 - v) * 0.8), lineWidth: 2).frame(width: r3 * 2 * v, height: r3 * 2 * v).frame(width: r3 * 2, height: r3 * 2)
-                }
-            }
-            ForEach([(r1, "s3"), (r2, "s2"), (r3, "s1")], id: \.1) { r, t in Text(tr(t)).font(.small).foregroundStyle(Tint.radarMuted).offset(x: r * 0.5, y: r * 0.866 - 10) }
+            ring(r1)
+            ring(r2)
+            ring(r3)
+            if !still && !saving { pulse }
+            label(r1, "s3")
+            label(r2, "s2")
+            label(r3, "s1")
             Text(tr("you")).font(.small).foregroundStyle(Tint.radarInk).frame(width: 42, height: 42).background(.white, in: .circle)
-            ForEach(list) { b in
-                if let p = at[b.id] {
-                    Button { pick(b) } label: { Spot(b: b) }.buttonStyle(.plain)
-                        .offset(x: min(max(p.x, -fieldW / 2 + 44), fieldW / 2 - 44), y: min(max(p.y, -fieldH / 2 + 26), fieldH / 2 - 26))
-                }
-            }
+            ForEach(list) { b in spot(b, at[b.id]) }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
         .frame(width: fieldW, height: fieldH)
@@ -152,7 +146,35 @@ private struct Field2D: View {
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("radar_cd", String(list.count)))
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in saving = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
+            saving = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+    }
+
+    private func ring(_ r: CGFloat) -> some View {
+        Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5).frame(width: r * 2, height: r * 2)
+    }
+
+    private func label(_ r: CGFloat, _ key: String) -> some View {
+        let x: CGFloat = r * 0.5, y: CGFloat = r * 0.866 - 10
+        return Text(tr(key)).font(.small).foregroundStyle(Tint.radarMuted).offset(x: x, y: y)
+    }
+
+    private var pulse: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { t in
+            let phase: Double = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.2) / 3.2
+            let v: Double = 0.1 + 0.9 * phase
+            let side: Double = r3 * 2 * v
+            Circle().stroke(Tint.radarServer.opacity((1 - v) * 0.8), lineWidth: 2).frame(width: side, height: side).frame(width: r3 * 2, height: r3 * 2)
+        }
+    }
+
+    @ViewBuilder private func spot(_ b: Blip, _ p: CGPoint?) -> some View {
+        if let p {
+            let mx: CGFloat = fieldW / 2 - 44, my: CGFloat = fieldH / 2 - 26
+            let x: CGFloat = min(max(p.x, -mx), mx), y: CGFloat = min(max(p.y, -my), my)
+            Button { pick(b) } label: { Spot(b: b) }.buttonStyle(.plain).offset(x: x, y: y)
+        }
     }
 }
 
