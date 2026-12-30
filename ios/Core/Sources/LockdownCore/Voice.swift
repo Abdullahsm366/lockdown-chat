@@ -7,7 +7,7 @@ public enum VoiceClip {
     /// The protocol's limit.
     public static let maxBytes = 65_536
 
-    public static func pack(_ packets: [Data]) -> Data { packets.reduce(into: Data()) { $0 += Bytes.u16($1.count) + $1 } }
+    public static func pack(_ packets: [Data]) -> Data { packets.reduce(into: Data()) { $0.append(Bytes.u16($1.count)); $0.append($1) } }
 
     /// Nil if damaged.
     static func unpack(_ b: Data) -> [Data]? {
@@ -30,9 +30,16 @@ public enum VoiceClip {
         var pcm = Data()
         for p in packets.prefix(2 * maxMs / 20) { pcm += d.decode(p) }
         guard !pcm.isEmpty else { return nil }
-        func le(_ v: Int, _ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: v >> (8 * $0)) }) }
+        var h = Data()
+        func word(_ t: String) { h.append(t.data) }
+        func number(_ v: Int, _ n: Int) { for i in 0..<n { h.append(UInt8(truncatingIfNeeded: v >> (8 * i))) } }
         let rate = Int(OpusFormat.rate)
-        return "RIFF".data + le(36 + pcm.count, 4) + "WAVEfmt ".data + le(16, 4) + le(1, 2) + le(1, 2) + le(rate, 4) + le(rate * 2, 4) + le(2, 2) + le(16, 2) + "data".data + le(pcm.count, 4) + pcm
+        word("RIFF"); number(36 + pcm.count, 4); word("WAVEfmt "); number(16, 4)
+        // Plain samples, one channel, 16 bits
+        number(1, 2); number(1, 2); number(rate, 4); number(rate * 2, 4); number(2, 2); number(16, 2)
+        word("data"); number(pcm.count, 4)
+        h.append(pcm)
+        return h
     }
 }
 

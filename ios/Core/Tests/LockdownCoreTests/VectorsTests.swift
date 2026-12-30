@@ -72,15 +72,17 @@ final class VectorsTests: XCTestCase {
         XCTAssertNil(VoiceClip.unpack(clip.dropLast())); XCTAssertNil(VoiceClip.unpack(clip + [0])); XCTAssertNil(VoiceClip.unpack(Data())); XCTAssertNil(VoiceClip.unpack(Data([0, 0])))
         // Two seconds of a 440 Hz tone through the system's Opus and back
         let e = try XCTUnwrap(OpusEncoder())
-        let tone = (0..<96_000).map { Int16(12_000 * sin(Double($0) * 2 * .pi * 440 / 48_000)) }
-        let packets = stride(from: 0, to: tone.count, by: 960).flatMap { e.encode(Array(tone[$0..<$0 + 960])) }
+        let tone = (0..<96_000).map { (i: Int) -> Int16 in let a: Double = Double(i) * 2.0 * Double.pi * 440.0 / 48_000.0; return Int16(12_000.0 * sin(a)) }
+        let packets = stride(from: 0, to: tone.count, by: 960).flatMap { (i: Int) -> [Data] in e.encode(Array(tone[i..<(i + 960)])) }
         XCTAssertGreaterThan(packets.count, 95); XCTAssertLessThanOrEqual(packets.count, 100)
         XCTAssertLessThan(packets.reduce(0) { $0 + $1.count }, 6000, "about 16 kbit/s")
         XCTAssertTrue(packets.allSatisfy { $0[0] & 3 == 0 }, "one frame in each packet")
         let wav = try XCTUnwrap(VoiceClip.wav(VoiceClip.pack(packets)))
         let pcm = wav.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
         XCTAssertGreaterThan(pcm.count, 90_000)
-        let middle = pcm[24_000..<72_000], crossings = zip(middle, middle.dropFirst()).filter { ($0 < 0) != ($1 < 0) }.count
+        let middle: [Int16] = Array(pcm[24_000..<72_000])
+        var crossings = 0
+        for i in 1..<middle.count where (middle[i] < 0) != (middle[i - 1] < 0) { crossings += 1 }
         XCTAssertEqual(Double(crossings) / 2, 440, accuracy: 15, "the same tone")
         XCTAssertNil(VoiceClip.wav(Data([9])))
     }

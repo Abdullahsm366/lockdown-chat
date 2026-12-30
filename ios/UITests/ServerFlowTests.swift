@@ -109,8 +109,8 @@ final class ServerFlowTests: XCTestCase {
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {
         // A tone of three seconds and a drawn picture come from Badr
-        let e = OpusEncoder()!, tone = (0..<144_000).map { Int16(8000 * sin(Double($0) * 0.0576)) }
-        let packets = stride(from: 0, to: tone.count, by: 960).flatMap { e.encode(Array(tone[$0..<$0 + 960])) }
+        let e = OpusEncoder()!, tone = (0..<144_000).map { (i: Int) -> Int16 in let a: Double = Double(i) * 0.0576; return Int16(8000.0 * sin(a)) }
+        let packets = stride(from: 0, to: tone.count, by: 960).flatMap { (i: Int) -> [Data] in e.encode(Array(tone[i..<(i + 960)])) }
         _ = badr.sync { badr.engine.sendVoice(sara, ms: packets.count * 20, VoiceClip.pack(packets)) }
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["Not heard"].exists)
         app.swipeDown()

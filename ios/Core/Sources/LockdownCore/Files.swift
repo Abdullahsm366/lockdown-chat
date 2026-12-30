@@ -50,7 +50,8 @@ public struct FileNote: Equatable {
 
     private static func validMime(_ s: String) -> Bool {
         let p = s.utf8.split(separator: 47, omittingEmptySubsequences: false)
-        return p.count == 2 && p.allSatisfy { (1...80).contains($0.count) && $0.allSatisfy { (97...122).contains($0) || (65...90).contains($0) || (48...57).contains($0) || "!#$&^_.+-".utf8.contains($0) } }
+        let ok = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$&^_.+-".utf8)
+        return p.count == 2 && p.allSatisfy { part in !part.isEmpty && part.count <= 80 && part.allSatisfy(ok.contains) }
     }
 
     /// No folders and nothing invisible. Marks that turn text around could hide the real ending of a name.
