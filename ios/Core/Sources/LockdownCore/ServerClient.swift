@@ -1,0 +1,299 @@
+import Foundation
+import Network
+import Security
+
+/// Another server of the neighbourhood. `fp` is its certificate fingerprint, if that server signed it.
+public struct AreaServer: Identifiable, Equatable { public let id: String, name: String, hops: Int, fp: String? }
+
+/// One session with a server. Everything runs on the engine's queue.
+///
+/// It uses the Network framework and not URLSession, because the server's certificate is self-signed and
+/// recognised by its fingerprint alone.
+public final class ServerClient: Link {
+    public struct Events {
+        public var ready: (_ info: ServerInfo, _ keepDays: Int) -> Void = { _, _ in }
+        public var presence: (Set<String>) -> Void = { _ in }
+        public var notice: (String) -> Void = { _ in }
+        /// The server's clock, before anything that depends on time.
+        public var serverTime: (Int64) -> Void = { _ in }
+        public var area: ([AreaServer], Int) -> Void = { _, _ in }
+        /// False means that trying again by itself is useless or not allowed.
+        public var closed: (_ code: String?, _ retry: Bool) -> Void = { _, _ in }
+        public var changed: () -> Void = {}
+        public init() {}
+    }
+
+    public static let via = "server"
+    private static let room = "room", members = "members", up = "up:"
+    private static let burst = 60, maxFrame = 1 << 20
+    private static let fatal: Set = ["bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced"]
+    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app"]
+
+    public let label = ServerClient.via
+    public let isServerLink = true
+    private let engine: Engine, info: ServerInfo, queue: DispatchQueue, events: Events
+    private let myCard: () -> Card
+    private var store: Store { engine.store }
+
+    private var link: NWConnection?
+    private var seenFp: String?
+    private var serverId = "", serverName = ""
+    private var ready = false, closed = false
+    private var fatalCode: String?
+    private var online = Set<String>(), away = Set<String>()
+    private var videoIn: Int64 = 0
+    /// What waits for the server's `stored`, in order.
+    private var unsent: [(key: String, c: Carried)] = []
+    private var inFlight = Set<String>(), refused = Set<String>()
+    private var tokens = ServerClient.burst
+    private var backoff: [String: Double] = [:]
+    private var hadGrants = false
+
+    public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, events: Events) {
+        self.engine = engine; self.info = info; self.queue = queue; myCard = card; self.events = events
+    }
+
+    // MARK: Connection
+
+    public func connect() {
+        var u = URLComponents()
+        u.scheme = "wss"; u.host = info.host.contains(":") ? "[\(info.host)]" : info.host; u.port = info.port; u.path = "/v1/ws"
+        guard let url = u.url else { return finish("unreachable") }
+        let tls = NWProtocolTLS.Options(), expected = info.fp
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { [weak self] _, trust, done in
+            // The block runs on the engine's queue. The fingerprint is the server's identity, not its name or issuer.
+            let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
+            guard let self, let first = chain?.first else { return done(false) }
+            let got = Bytes.hex(Crypto.sha256(SecCertificateCopyData(first) as Data))
+            if let expected, expected != got { self.fatalCode = "fingerprint_changed"; return done(false) }
+            self.seenFp = got
+            done(true)
+        }, queue)
+        let tcp = NWProtocolTCP.Options()
+        tcp.connectionTimeout = 8; tcp.noDelay = true
+        let p = NWParameters(tls: tls, tcp: tcp)
+        // The server is on the local network. Without this, a Wi-Fi without internet could be passed over for mobile data.
+        p.prohibitedInterfaceTypes = [.cellular]
+        p.preferNoProxies = true
+        let ws = NWProtocolWebSocket.Options()
+        ws.autoReplyPing = true; ws.maximumMessageSize = Self.maxFrame
+        p.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
+        let c = NWConnection(to: .url(url), using: p)
+        link = c
+        c.stateUpdateHandler = { [weak self] s in
+            switch s {
+            // Waiting would try forever by itself. Node decides when and where to try next.
+            case .failed, .waiting: self?.finish("unreachable")
+            default: break
+            }
+        }
+        c.start(queue: queue)
+        read(c)
+        later(20) { if !$0.ready { $0.finish("timeout") } }
+        keepAlive()
+    }
+
+    /// Notices a server that vanished without closing.
+    private func keepAlive() {
+        later(20) { me in
+            guard let link = me.link else { return }
+            let meta = NWProtocolWebSocket.Metadata(opcode: .ping)
+            var answered = false
+            meta.setPongHandler(me.queue) { if $0 == nil { answered = true } }
+            link.send(content: Data("p".utf8), contentContext: .init(identifier: "ping", metadata: [meta]), completion: .contentProcessed { _ in })
+            me.later(15) { if !answered { $0.finish("unreachable") } }
+            me.keepAlive()
+        }
+    }
+
+    public func close() { finish("closed_by_app") }
+
+    private func finish(_ reason: String?) {
+        guard !closed else { return }
+        closed = true
+        engine.detach(self)
+        link?.stateUpdateHandler = nil
+        link?.cancel(); link = nil
+        let code = fatalCode ?? reason
+        events.closed(code, !Self.noRetry.contains(code ?? ""))
+    }
+
+    private func later(_ seconds: Double, _ block: @escaping (ServerClient) -> Void) {
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in if let self, !self.closed { block(self) } }
+    }
+
+    private func read(_ c: NWConnection) {
+        c.receiveMessage { [weak self] data, context, _, error in
+            guard let self, !self.closed else { return }
+            let meta = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            if error != nil || meta == nil || meta?.opcode == .close { return self.finish(self.ready ? nil : "unreachable") }
+            if meta?.opcode == .text, let data { self.handle(data) }
+            if !self.closed { self.read(c) }
+        }
+    }
+
+    private func tx(_ o: JSON) {
+        link?.send(content: encode(o), contentContext: .init(identifier: "text", metadata: [NWProtocolWebSocket.Metadata(opcode: .text)]), isComplete: true, completion: .contentProcessed { _ in })
+    }
+
+    // MARK: Frames
+
+    private func handle(_ data: Data) {
+        guard let o = decode(data) else { return finish("bad_server") }
+        switch o.str("t") {
+        case "hello": hello(o)
+        case "error": error(o)
+        case "ready":
+            guard !serverId.isEmpty, !ready else { return finish("bad_server") }
+            let n = String(o.str("name").prefix(60))
+            if !n.isEmpty { serverName = n }
+            started(Int(o.int("keepDays") ?? 7))
+        case _ where !ready: break
+        case "members":
+            store.atomically {
+                (o["list"] as? [Any] ?? []).forEach { if let c = Card.from($0 as? JSON) { engine.learn(c) } }
+                // Only the last page has it
+                if let seq = o.int("seq") { store.setCursor(serverId, Self.members, seq) }
+            }
+            events.changed()
+        case "presence":
+            if let all = o["online"] as? [String] { online = Set(all) }
+            let id = o.str("id")
+            if !id.isEmpty { if o.bool("on") { online.insert(id) } else { online.remove(id) } }
+            present()
+        case "area":
+            away.formUnion(o["on"] as? [String] ?? []); away.subtract(o["off"] as? [String] ?? [])
+            let list = (o["servers"] as? [JSON] ?? []).map {
+                AreaServer(id: $0.str("id"), name: String($0.str("name").prefix(60)), hops: Int($0.int("hops") ?? 0), fp: vouched($0.str("id"), $0.str("fp"), $0.str("fpSig")))
+            }
+            events.area(list, Int(o.int("known") ?? 0))
+            present()
+        case "env":
+            guard let seq = o.int("seq") else { return }
+            // Unacknowledged, it stays on the server and comes again
+            if receive(o) != .tooEarly { tx(["t": "ack", "seq": seq]) }
+        case "room":
+            guard let seq = o.int("seq") else { return }
+            receive(o)
+            store.setCursor(serverId, Self.room, seq)
+        case "relay": receive(o)
+        case "stored":
+            guard let key = match(o) else { return }
+            unsent.removeAll { $0.key == key }
+            inFlight.remove(key); backoff[key] = nil
+            uploaded(key)
+            engine.handedOver(key, label)
+            events.changed()
+        case "live":
+            // Calls are not in this version. Video still has to be confirmed, or the server stops sending it.
+            if o.int("p") == 2, let d = o.str("data").unb64 { videoIn += Int64(d.count); tx(["t": "got", "n": videoIn]) }
+        default: break
+        }
+    }
+
+    @discardableResult
+    private func receive(_ o: JSON) -> Engine.Outcome {
+        guard let b = o.str("env").unb64 else { return .rejected }
+        // Already stored on this server, so it is not sent back
+        if o.str("t") != "env", let k = Envelope.keyOf(b) { uploaded(k) }
+        let r = engine.receive(b, hops: Engine.maxHops, via: label, from: self)
+        if r == .new { events.changed() }
+        return r
+    }
+
+    /// A neighbour's fingerprint counts only if that neighbour signed it with its own identity.
+    private func vouched(_ id: String, _ fp: String, _ sig: String) -> String? {
+        guard Bytes.isHex(fp, 64), Bytes.isHex(id, 64), let pub = Bytes.unhex(id), let s = sig.unb64 else { return nil }
+        return Crypto.verify(pub, "LDC1-fp\n\(fp)".data, s) ? fp : nil
+    }
+
+    private func present() { events.presence(online.union(away).subtracting([engine.me.id])) }
+
+    private func hello(_ o: JSON) {
+        let id = o.str("serverId"), nonce = o.str("nonce")
+        guard serverId.isEmpty, Bytes.isHex(id, 64), Bytes.isHex(nonce, 64) else { return finish("bad_server") }
+        if let want = info.id, want != id { fatalCode = "server_changed"; return finish(nil) }
+        if let t = o.int("now"), t > 0 { events.serverTime(t) }
+        serverId = id
+        serverName = String(o.str("name").prefix(60))
+        tx(["t": "auth", "v": 1, "card": myCard().json, "sig": engine.me.authSignature(id, nonce),
+            "joinProof": info.code.map { engine.me.joinProof($0, nonce) } ?? "",
+            "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)])
+    }
+
+    private func started(_ keepDays: Int) {
+        ready = true
+        engine.attach(self)
+        var full = info
+        full.id = serverId; full.name = serverName; full.fp = seenFp ?? info.fp
+        events.ready(full, keepDays)
+        for c in engine.live() where store.cursor(serverId, Self.up + c.env.key) == 0 { queueUp(c) }
+        store.acks().filter { store.cursor(serverId, Self.up + $0.key) == 0 }.forEach(offerAck)
+        grantsChanged()
+        refill()
+        pump()
+    }
+
+    // MARK: Sending
+
+    public func offerAck(_ a: Ack) {
+        guard ready, !closed else { return }
+        tx(["t": "ack.for", "key": a.key, "sig": a.sig])
+        uploaded(a.key)
+    }
+
+    public func grantsChanged() {
+        guard ready, !closed else { return }
+        let g = engine.grants()
+        if g.isEmpty && !hadGrants { return }
+        hadGrants = !g.isEmpty
+        tx(["t": "proxy", "list": g.map { ["card": $0.card.json, "until": $0.until, "sig": $0.sig] as JSON }])
+    }
+
+    private func queueUp(_ c: Carried) { if !unsent.contains(where: { $0.key == c.env.key }) { unsent.append((c.env.key, c)) } }
+    public func offer(_ c: Carried) { queueUp(c); pump() }
+
+    /// Sends slower than the server's limit. An envelope waits here until its `stored` reply.
+    private func pump() {
+        guard ready, !closed else { return }
+        for (k, c) in unsent where !refused.contains(k) && !inFlight.contains(k) {
+            if tokens <= 0 { return }
+            inFlight.insert(k)
+            tokens -= 1
+            tx(["t": "send", "env": c.env.bytes.b64])
+        }
+    }
+    private func refill() { later(1.2) { $0.tokens = min($0.tokens + 1, Self.burst); $0.pump(); $0.refill() } }
+
+    private func uploaded(_ key: String) { store.setCursor(serverId, Self.up + key, engine.now()) }
+
+    /// The server replies with id and to only, so match them with what we sent.
+    private func match(_ o: JSON) -> String? {
+        let id = o.str("id"), to = o.str("to")
+        return id.isEmpty ? nil : unsent.first { $0.c.env.idHex == id && (to.isEmpty || $0.c.env.type == Envelope.room || $0.c.env.recipientId == to) }?.key
+    }
+
+    private func error(_ o: JSON) {
+        let code = o.str("code")
+        // An error about someone I relay for, not about my own connection
+        if o["who"] != nil { return events.notice("proxy_\(code)") }
+        if code == "not_online" { return }
+        if Self.fatal.contains(code) { fatalCode = code; return finish(nil) }
+        if let key = match(o) {
+            switch code {
+            case "slow_down", "queue_full", "storage_full":
+                let wait = backoff[key] ?? 5
+                backoff[key] = min(wait * 2, 300)
+                later(wait) { $0.inFlight.remove(key); $0.pump() }
+            case "expired", "bad_envelope":
+                unsent.removeAll { $0.key == key }
+                uploaded(key)
+                if code == "expired" { engine.expired(key) }
+            // Stays saved, to arrive another way
+            default: refused.insert(key)
+            }
+        }
+        events.notice(code)
+        events.changed()
+    }
+}

@@ -1,0 +1,216 @@
+import Foundation
+
+/// State of my message as shown. It only advances on evidence.
+public enum Status: String {
+    case saved, onWay, delivered
+    /// Arrived, but no key opened it.
+    case unreadable
+    /// Seven days passed without a receipt.
+    case expired
+}
+
+/// An envelope kept for relaying: mine until they arrive, and others' that I carry.
+public struct Carried {
+    public let env: Envelope
+    let hops: Int, mine: Bool, expires: Int64
+}
+
+public struct Message: Identifiable, Equatable {
+    /// What a message is. The words for anything but text belong to the screens.
+    public enum Kind: String { case text, missed, unsupported }
+    public let key: String, chat: String, sender: String, mine: Bool, kind: Kind, text: String, time: Int64
+    public let status: Status, via: String
+    public var id: String { key }
+}
+
+/// A transport connected now: a server, or a nearby phone over Bluetooth.
+public protocol Link: AnyObject {
+    var label: String { get }
+    var isServerLink: Bool { get }
+    func offer(_ c: Carried)
+    func offerAck(_ a: Ack)
+    /// The mail permissions of phones connected to me have changed.
+    func grantsChanged()
+}
+
+/// A nearby phone that let me collect its mail.
+struct Grant { let card: Card, until: Int64, sig: String }
+
+/// The heart of the app, independent of transports and screens. Call from one queue.
+public final class Engine {
+    public static let roomChat = "room"
+    static let maxHops = 7
+    static let day: Int64 = 86_400_000
+    public static let ttl: Int64 = 7 * 86_400
+    static let seenExtra = 2 * day
+    public static let maxText = 8000
+    /// Above the server's limit (10), because sync after an outage comes in one burst.
+    static let roomPerMinute = 200
+
+    public let me: Identity
+    let store: Store
+    let now: () -> Int64
+    public var onMessage: (Message) -> Void = { _ in }
+    /// Does this phone carry other people's messages? Its owner decides.
+    public var relay = true
+
+    private var links: [Link] = []
+    private var roomRate: [String: [Int64]] = [:]
+    private var granted: [Grant] = []
+
+    public init(_ me: Identity, _ store: Store, now: @escaping () -> Int64) { self.me = me; self.store = store; self.now = now }
+
+    func attach(_ l: Link) { if !links.contains(where: { $0 === l }) { links.append(l) } }
+    func detach(_ l: Link) { links.removeAll { $0 === l } }
+
+    func grant(_ g: Grant) {
+        guard relay else { return }
+        granted.removeAll { $0.card.id == g.card.id }
+        granted.append(g)
+        links.forEach { $0.grantsChanged() }
+    }
+    func revoke(_ id: String) {
+        let n = granted.count
+        granted.removeAll { $0.card.id == id }
+        if n != granted.count { links.forEach { $0.grantsChanged() } }
+    }
+    func grants() -> [Grant] { granted.removeAll { $0.until <= now() }; return granted.suffix(8) }
+
+    /// The saved message, or nil if the recipient's card is unknown.
+    @discardableResult
+    public func send(_ chat: String, _ text: String) -> Message? {
+        let plain = encode(["k": "text", "text": text]), t = now()
+        let env: Envelope?
+        if chat == Self.roomChat { env = try? .make(Envelope.room, from: me, to: nil, plain, now: t, ttl: Self.ttl) }
+        else { env = store.card(chat).flatMap { try? .make(Envelope.privateType, from: me, to: $0, plain, now: t, ttl: Self.ttl) } }
+        guard let env else { return nil }
+        let m = Message(key: env.key, chat: chat, sender: me.id, mine: true, kind: .text, text: text, time: t, status: .saved, via: "")
+        launch(env, m)
+        return m
+    }
+
+    private func launch(_ env: Envelope, _ m: Message?) {
+        let c = Carried(env: env, hops: Self.maxHops, mine: true, expires: expiry(env))
+        store.atomically {
+            store.markSeen(env.key, c.expires + Self.seenExtra)
+            store.putCarried(c)
+            if let m { store.add(m) }
+        }
+        links.forEach { $0.offer(c) }
+    }
+
+    /// The next hop refused it for good, or its time ran out.
+    func expired(_ key: String) {
+        store.dropCarried(key)
+        if let m = store.message(key), m.mine, m.status == .saved || m.status == .onWay { store.setStatus(key, .expired, m.via) }
+    }
+
+    enum Outcome { case new, duplicate, rejected, tooEarly }
+
+    /// Takes envelope bytes from any transport. `rejected` means damaged, expired or refused.
+    @discardableResult
+    func receive(_ bytes: Data, hops: Int, via: String, from: Link?) -> Outcome {
+        guard let env = Envelope.parse(bytes) else { return .rejected }
+        let key = env.key, t = now()
+        if store.isSeen(key) { return .duplicate }
+        // Dated over a day ahead of this phone's clock. Checked before anything is added to the time.
+        if env.createdMs > t + Self.day { return .tooEarly }
+        let expires = expiry(env), isRoom = env.type == Envelope.room
+        if expires <= t || store.isBlocked(env.senderId) { return .rejected }
+        // The server applies its own limit, and its sync after an absence comes in one burst
+        let fromServer = from?.isServerLink == true
+        if isRoom && !fromServer && !allowRoom(env.senderId) { return .rejected }
+
+        let forMe = !isRoom && env.recipient == me.signPub
+        let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
+        let chat = isRoom ? Self.roomChat : env.senderId
+        var shown: Message?, carry: Carried?
+        func show(_ kind: Message.Kind, _ text: String, _ status: Status = .delivered) {
+            shown = Message(key: key, chat: chat, sender: env.senderId, mine: false, kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
+        }
+        store.atomically {
+            store.markSeen(key, expires + Self.seenExtra)
+            if env.type == Envelope.receipt {
+                if forMe, let content { applyReceipt(env, content, via) }
+            } else if forMe, content == nil { show(.text, "", .unreadable) }
+            else if let content {
+                switch content.str("k") {
+                case "text":
+                    let text = String(content.str("text").prefix(Self.maxText))
+                    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { show(.text, text) }
+                case "missed" where forMe: show(.missed, "")
+                case "call", "ptt": break
+                // A Wi-Fi password in the public room is dropped without showing it
+                case "wifi" where isRoom: break
+                // A receipt goes out for it, so the recipient must at least see that something came
+                default: show(.unsupported, "")
+                }
+            }
+            if let shown { store.add(shown) }
+            if !forMe && relay {
+                let c = Carried(env: env, hops: min(max(hops - 1, 0), Self.maxHops), mine: false, expires: expires)
+                store.putCarried(c)
+                carry = c
+            }
+        }
+        if let shown { onMessage(shown) }
+        if forMe && content != nil {
+            if env.type == Envelope.privateType { acknowledge(env) }
+            // It reached me outside the server, so tell its carriers it arrived
+            if !fromServer { receiveAck(.of(me, env), from: nil) }
+        }
+        if let carry, carry.hops > 0 { links.filter { $0 !== from }.forEach { $0.offer(carry) } }
+        return .new
+    }
+
+    /// A proof of arrival that stops carrying an envelope. It passes between phones up to the server.
+    @discardableResult
+    func receiveAck(_ a: Ack, from: Link?) -> Bool {
+        guard a.isValid, store.putAck(a, now() + 9 * Self.day) else { return false }
+        // My own message is only released by the recipient's encrypted receipt, which changes its state
+        let own = a.envelopeKey.hasPrefix(me.id)
+        if !own || store.carried().contains(where: { $0.env.key == a.envelopeKey && $0.env.type == Envelope.receipt }) { store.dropCarried(a.envelopeKey) }
+        links.filter { $0 !== from }.forEach { $0.offerAck(a) }
+        return true
+    }
+
+    private func acknowledge(_ env: Envelope) {
+        guard let card = store.card(env.senderId),
+              let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": [env.idHex]]), now: now(), ttl: Self.ttl) else { return }
+        launch(r, nil)
+    }
+
+    private func applyReceipt(_ env: Envelope, _ content: JSON, _ via: String) {
+        for id in (content["ids"] as? [String] ?? []).prefix(500) {
+            let key = "\(me.id):\(id)"
+            // A receipt from anyone but the recipient is worthless
+            guard let m = store.message(key), m.mine, m.chat == env.senderId else { continue }
+            store.setStatus(key, .delivered, via)
+            store.dropCarried(key)
+        }
+    }
+
+    /// The next hop really has it: a server sent `stored`, or a phone confirmed the write.
+    func handedOver(_ key: String, _ via: String) {
+        if let m = store.message(key), m.mine, m.status == .saved { store.setStatus(key, .onWay, via) }
+    }
+
+    /// Takes a card whose signature was checked by `Card.from`.
+    func learn(_ card: Card) {
+        if let old = store.card(card.id), old.ts >= card.ts { return }
+        store.putCard(card)
+    }
+
+    func live() -> [Carried] { let t = now(); return store.carried().filter { $0.expires > t } }
+    private func expiry(_ e: Envelope) -> Int64 { e.createdMs + min(e.ttlSeconds, Self.ttl) * 1000 }
+
+    private func allowRoom(_ sender: String) -> Bool {
+        let from = now() - 60_000
+        var q = (roomRate[sender] ?? []).filter { $0 >= from }
+        guard q.count < Self.roomPerMinute else { return false }
+        q.append(now())
+        roomRate[sender] = q
+        if roomRate.count > 5000 { roomRate = roomRate.filter { ($0.value.last ?? 0) >= from } }
+        return true
+    }
+}

@@ -1,0 +1,21 @@
+name: ios
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: cd server && go build -o "$RUNNER_TEMP/lockdown-server" .
+      - name: Protocol tests, with the real server
+        run: cd ios/Core && LOCKDOWN_SERVER="$RUNNER_TEMP/lockdown-server" swift test
