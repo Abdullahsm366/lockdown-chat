@@ -51,6 +51,7 @@ func startNode(t testing.TB, dir, addr, key string, peers ...string) *tnode {
 	}
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	hub := newHub(st)
+	hub.radios = newRadios(hub)
 	mesh := newMesh(st, hub, fp)
 	ctx, cancel := context.WithCancel(context.Background())
 	b0, err := newBridge(hub)

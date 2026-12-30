@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 8. Server 0.3.3 implements it, apart from calls and push-to-talk, which live in the apps. Draft 8 adds voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 9. Server 0.4.1 implements it, apart from calls and push-to-talk, which live in the apps. Draft 9 says when a server uses slow radios (section 5). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -285,6 +285,18 @@ There is no central server. Each server has an Ed25519 identity and its own numb
 - `beat {o,n,v,ids}`: a heartbeat every 20 seconds that spreads through the neighbourhood, with the list of connected people when it changed. The first copy to arrive shows the fastest way to that server, and `live` and `path` follow it.
 - `got {n}` confirms video and file bytes. The sending window shrinks when delay grows, so chat and voice do not wait behind video.
 - mDNS: the `net` record is the first 16 characters of `HMAC(key,"LDC1-net")`, by which servers of one neighbourhood recognise each other. Across different subnets the address is typed by hand.
+
+### Slow radios
+
+A server may have LoRa (Meshtastic) and packet radio (KISS) attached. The packets are those of `LINKS.md`, section 2, the same as between phones. What arrives is checked and stored like any other envelope, card or signed acknowledgement, and so continues by every other way. What leaves by radio:
+
+- Private envelopes of at most 4096 bytes, whose recipient is connected neither to this server nor to a linked one. If the recipient has not been heard by this radio, the envelope must be 10 minutes old. If nobody confirms it, it is sent at most 3 times, 30 minutes apart.
+- Public envelopes of at most 1024 bytes with `"k":"text"`, that arrived after the radio was started.
+- Cards that were asked for.
+
+An envelope that was heard by a radio is not sent again by the same radio. Air time is counted in advance: private envelopes may use 8 percent of the time and public ones 2 percent, after a reserve of 180 and 30 seconds. Private ones wait for time, and public ones without time are left out. A server that is linked to others waits a random moment first, so that two of them do not send the same thing.
+
+A server cannot sign an acknowledgement for a person. A message that crossed by radio therefore stays waiting on the first server until the two are linked, the recipient's phone brings a signed acknowledgement, or it expires.
 
 ## 6. Known security limits
 

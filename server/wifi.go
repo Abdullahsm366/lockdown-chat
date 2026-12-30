@@ -51,6 +51,7 @@ type wifiAbility struct {
 var (
 	errLocation    = errors.New("location")
 	errNoWifi      = errors.New("no_wifi")
+	errWifiOff     = errors.New("wifi_off")
 	errBadPassword = errors.New("bad_password")
 	errNotJoined   = errors.New("not_connected")
 	errUnsupported = errors.New("unsupported")

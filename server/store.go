@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -112,19 +114,20 @@ type blobHome struct {
 }
 
 type Settings struct {
-	Seed      []byte   `json:"seed"`
-	Name      string   `json:"name"`
-	JoinCode  string   `json:"joinCode"`
-	Join      string   `json:"join"` // open | code | closed
-	NetKey    string   `json:"netKey"`
-	Peers     []string `json:"peers"`
-	WifiName  string   `json:"wifiName"`
-	WifiPass  string   `json:"wifiPass"`
-	HideName  bool     `json:"hideName"`
-	Bluetooth bool     `json:"bluetooth"`
-	Always    bool     `json:"always"`   // start with the computer and hold off sleep
-	InviteIP  string   `json:"inviteIP"` // the address phones were last invited to
-	OldIP     string   `json:"oldIP"`    // an earlier one, until the owner has read the notice
+	Seed      []byte     `json:"seed"`
+	Name      string     `json:"name"`
+	JoinCode  string     `json:"joinCode"`
+	Join      string     `json:"join"` // open | code | closed
+	NetKey    string     `json:"netKey"`
+	Peers     []string   `json:"peers"`
+	WifiName  string     `json:"wifiName"`
+	WifiPass  string     `json:"wifiPass"`
+	HideName  bool       `json:"hideName"`
+	Bluetooth bool       `json:"bluetooth"`
+	Always    bool       `json:"always"`   // start with the computer and hold off sleep
+	InviteIP  string     `json:"inviteIP"` // the address phones were last invited to
+	OldIP     string     `json:"oldIP"`    // an earlier one, until the owner has read the notice
+	Radios    []RadioSet `json:"radios"`   // slow radios attached by the owner
 }
 
 // PublicName is what devices that have not joined may see.
@@ -620,6 +623,62 @@ func (s *Store) Pending(id string, after uint64, limit int) (out []Delivery, las
 				}
 			}
 		}
+		return nil
+	})
+	return
+}
+
+type carried struct {
+	key string // to|from|id
+	raw []byte
+}
+
+// Carry returns private messages of at most size bytes that wait for their owners and pass want, oldest first.
+func (s *Store) Carry(size int, want func(key string, at int64) bool) (out []carried) {
+	type found struct {
+		carried
+		at int64
+	}
+	var l []found
+	s.db.View(func(tx *bolt.Tx) error {
+		in := tx.Bucket(bInbox)
+		return in.ForEachBucket(func(id []byte) error {
+			return in.Bucket(id).ForEach(func(_, v []byte) error {
+				var ref msgRef
+				if json.Unmarshal(v, &ref) != nil {
+					return nil
+				}
+				o := tx.Bucket(bLog).Bucket([]byte(ref.O))
+				if o == nil {
+					return nil
+				}
+				// The record holds the envelope as text, so a long one is skipped without reading it.
+				if raw := o.Get(key64(ref.S)); raw == nil || len(raw) > size*4/3+1000 {
+					return nil
+				}
+				r, ok := get[record](o, string(key64(ref.S)))
+				if !ok || !want(ref.Key, r.At) {
+					return nil
+				}
+				if raw, err := base64.StdEncoding.DecodeString(r.D); err == nil && len(raw) <= size {
+					l = append(l, found{carried{ref.Key, raw}, r.At})
+				}
+				return nil
+			})
+		})
+	})
+	slices.SortStableFunc(l, func(a, b found) int { return cmp.Compare(a.at, b.at) })
+	for _, f := range l[:min(len(l), 100)] {
+		out = append(out, f.carried)
+	}
+	return
+}
+
+// MemberBy finds a person by the first characters of the id.
+func (s *Store) MemberBy(prefix string) (m Member, ok bool) {
+	s.db.View(func(tx *bolt.Tx) error {
+		k, v := tx.Bucket(bMembers).Cursor().Seek([]byte(prefix))
+		ok = k != nil && strings.HasPrefix(string(k), prefix) && json.Unmarshal(v, &m) == nil
 		return nil
 	})
 	return

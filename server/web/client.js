@@ -92,7 +92,7 @@ function receive(m) {
         const id = LDC.hex(LDC.unb64(c.signKey)), old = cards.get(id);
         if ((!old || c.ts > old.ts) && LDC.checkCard(c)) cards.set(id, c);
       }
-      if (m.seq) { membersAfter = m.seq; drawPeople(); drawHead(); flush(); }
+      if (m.seq) { membersAfter = m.seq; drawPeople(); drawHead(); drawTalk(); flush(); } // old messages also get their names now
       break;
     case "presence":
       if (m.online) m.online.forEach((x) => online.add(x));

@@ -30,7 +30,7 @@ If the address does not open on a phone:
 - Check that Windows treats the network as private and that the firewall allows the program.
 - Turn off AP isolation in the router, and do not use its guest network.
 
-## Wi-Fi, cable and Bluetooth
+## Wi-Fi, cable, Bluetooth and radio
 
 The server answers on every cable and Wi-Fi network the computer is connected to, at the same time. The control page can also do the following, if the owner presses the button. Phones cannot reach these controls.
 
@@ -41,11 +41,28 @@ The server answers on every cable and Wi-Fi network the computer is connected to
 | Broadcast a network without a router | If the Wi-Fi card supports Wi-Fi Direct | If the card supports it | No |
 | Exchange messages with nearby phones by Bluetooth | Yes, needs Bluetooth LE | Yes, needs BlueZ | No |
 
+| LoRa radio with Meshtastic, on USB or the network | Yes | Yes | Yes |
+| Two-way radio through a KISS modem, such as Dire Wolf | Yes | Yes | Yes |
+
 Bluetooth is off until you turn it on. It carries messages and not calls or files.
+
+All of these work at the same time, and the server is the bridge between them: a message that arrives by one goes on by the others, once. The control page shows for each whether it works, is off, or needs a device.
+
+**LoRa and two-way radio** need extra hardware: a LoRa radio with the Meshtastic firmware and its region set, or a two-way radio with a KISS modem (for example the free Dire Wolf program and a sound cable). Add them under "Add a LoRa or two-way radio". Nothing is sent by radio before you do. They are very slow, so they carry short messages only:
+
+- A private message goes by radio when the person is on none of the linked computers. If that person was never heard by radio, it waits 10 minutes first.
+- Short messages of the public room go too, in a small share of the time. When the room is busy, most of them stay on the network.
+- Voice messages, video, pictures and files stay on Wi-Fi and cable. The short notice about a file in a private chat can arrive by radio before the file itself can be opened.
+- A Wi-Fi password that you share in a private chat is a short message too, and goes by radio encrypted.
+- Names, keys and public messages can be read by anyone in range. Private messages stay encrypted, but others can see who sends to whom.
+
+On Linux, a radio on USB needs your user in the group `dialout` (on some systems `uucp`).
+
+**One Wi-Fi card** usually cannot be on a network and broadcast its own at the same time. Use a cable for one of the two, or a second Wi-Fi card.
 
 The browser page sends text and files, shares a Wi-Fi password with one person if you choose to, and plays voice messages, sound and video that others send. It cannot record or call, because browsers block the microphone on a page without a trusted certificate. An upload that breaks off goes on from where it stopped.
 
-**Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only.
+**Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only. LoRa was tested against a program built on the official Meshtastic library, and packet radio with two Dire Wolf modems joined by sound, without radios.
 
 ## Join the servers of a neighbourhood
 

@@ -78,7 +78,8 @@
 
     <section class="panel stack">
       <h2>This computer's connections</h2>
-      <ul id="cards" class="list"></ul>
+      <p id="allNote">All of these work at the same time. What arrives by one goes on by the others.</p>
+      <ul id="techs" class="list"></ul>
 
       <div id="wifiBox" class="stack">
         <div class="row"><h3 class="grow">Wi-Fi</h3><button id="scan">Find networks</button></div>
@@ -113,6 +114,22 @@
         <small>While Bluetooth is on and anyone can join, nearby phones with the app can become members without asking you, and so can the people whose cards they carry.</small>
         <ul id="btLinks" class="list"></ul>
       </div>
+
+      <details id="radioBox">
+        <summary>Add a LoRa or two-way radio</summary>
+        <div class="stack">
+          <p>These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Voice messages, video and files stay on Wi-Fi and cable.</p>
+          <small>Names, keys and public room messages can be read by anyone in range. Private messages stay encrypted, but others can see who sends to whom.</small>
+          <form id="radioForm" class="stack">
+            <label class="choice"><input type="radio" name="rmode" value="lora" checked><span>LoRa radio with Meshtastic</span></label>
+            <label class="choice"><input type="radio" name="rmode" value="kiss"><span>Two-way radio through a KISS modem</span></label>
+            <div><label for="rport">Where is it plugged in?</label><select id="rport"></select></div>
+            <div id="raddrBox" hidden><label for="raddr">Its network address</label><input type="text" id="raddr" class="ltr" placeholder="127.0.0.1:8001" autocomplete="off"></div>
+            <div id="rcallBox" hidden><label for="rcall">Your radio call sign <small>it is sent with every packet</small></label><input type="text" id="rcall" class="ltr" maxlength="9" autocomplete="off"></div>
+            <button type="submit" class="main">Start this radio</button>
+          </form>
+        </div>
+      </details>
     </section>
 
     <section class="panel stack">

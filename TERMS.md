@@ -49,7 +49,7 @@ If you distribute a modified copy, you are responsible for it. Do not present it
 ## Do not rely on it in an emergency
 
 - A message may not arrive, may be delayed, or may expire before it arrives. This depends on distance, on the devices and on who is around you.
-- The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first.
+- The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers.
 - The program is in its early versions, and no independent expert has reviewed its encryption yet.
 
 ## Warranty and liability

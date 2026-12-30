@@ -11,8 +11,9 @@ function el(tag, cls, text) {
 }
 const ERR = { bad_key: t("The key is 16 letters and digits. Check it."), bad_addr: t("Enter a valid IP address, such as 192.168.1.20"), bad_name: t("Enter a name."), too_long: t("The network name or password is too long."),
   bad_ssid: t("The network name is empty or not accepted."), bad_password: t("This password is not accepted. Use 8 to 63 English letters or digits."),
-  not_connected: t("The computer did not connect. Check the password, and that the network is near."), no_wifi: t("This computer has no working Wi-Fi."),
+  not_connected: t("The computer did not connect. Check the password, and that the network is near."), no_wifi: t("This computer has no working Wi-Fi."), wifi_off: t("Wi-Fi is turned off on this computer. Turn it on in the system, then try again."),
   enterprise: t("This network needs special settings. Connect to it from the system settings, and it will then show here."), unsupported: t("This system does not allow that."),
+  bad_radio_addr: t("Enter the radio's address and port, such as 127.0.0.1:8001"), bad_call: t("Enter your call sign: 3 to 6 English letters and digits, then -1 to -15 if you use one."), too_many: t("This computer already uses four radios."),
   denied: t("The system refused. Do it from the system settings."), wifi_failed: t("That did not work. Details are in the server's log file."),
   location: t("Windows hides nearby networks until you allow location for desktop apps.") };
 
@@ -41,7 +42,7 @@ function item(name, on, action, label, note) {
   const box = el("span", "grow", name);
   if (note) box.append(el("small", "", " " + note));
   li.append(box);
-  if (action) { const b = el("button", "danger", label); b.setAttribute("aria-label", label + " " + name); b.onclick = action; li.append(b); }
+  if (action) { const b = el("button", "danger", label); b.setAttribute("aria-label", label + " " + name); b.onclick = () => { b.blur(); action(); }; li.append(b); }
   return li;
 }
 function fill(id, items, empty) {
@@ -129,7 +130,11 @@ function draw() {
 }
 
 const NETWORK = { wired: t("The router this computer reaches by cable"), wifi: t("The Wi-Fi this computer is connected to"), hotspot: t("The Wi-Fi this computer broadcasts") };
-const KIND = { wired: t("Cable"), wifi: t("Wi-Fi card"), hotspot: t("Broadcast by this computer") };
+const RADIO = {
+  connecting: t("Connecting to the radio…"), no_radio: t("The radio does not answer. Check that it is plugged in and that no other program uses it."),
+  no_region: t("The radio has no region set. Choose your region once in the Meshtastic app."),
+};
+const heardAgo = (sec) => sec < 0 ? t("nothing heard yet") : t("last heard {0}", ago(Date.now() - sec * 1000));
 const BT = {
   starting: t("Bluetooth is starting…"), no_radio: t("This computer's Bluetooth is off or missing. Turn it on, and it will be tried again automatically."),
   failed: t("Bluetooth stopped because of an error. It will be tried again automatically. The rest of the server works."),
@@ -139,7 +144,25 @@ const BT = {
 let nets = [], picked = null, wifiBusy = false;
 
 function drawLinks(s) {
-  fill("cards", s.cards.map((c) => item(KIND[c.kind], c.ips.length > 0, null, "", c.ips.length ? ltr(c.ips.join("  ")) : t("not connected"))), t("This computer has no network card."));
+  const ips = (kind) => s.cards.filter((c) => c.kind === kind).flatMap((c) => c.ips);
+  const has = (kind) => s.cards.some((c) => c.kind === kind);
+  const net = (kind) => ips(kind).length ? t("Working") + " · " + ltr(ips(kind).join("  ")) : has(kind) ? t("Not connected") : t("Needs a device");
+  const cast = s.hotspot.state === "on", bt = s.bluetooth, btOn = bt.on && bt.state === "working";
+  const techs = [
+    item(t("Cable"), ips("wired").length > 0, null, "", net("wired")),
+    item(t("Wi-Fi"), ips("wifi").length > 0, null, "", net("wifi")),
+    item(t("Own Wi-Fi broadcast"), cast, null, "", cast ? t("Working") + " · " + s.hotspot.ssid : s.can.host ? t("Off") : t("This system does not allow that.")),
+    item(t("Bluetooth"), btOn, null, "", btOn ? t("Working") : bt.state === "unsupported" ? t("This version does not use Bluetooth on a Mac.") : !bt.on ? t("Off") : bt.state === "no_radio" ? t("Needs a device") : t("Starting…")),
+  ];
+  for (const [mode, name] of [["lora", t("LoRa")], ["kiss", t("Two-way radio")]]) {
+    const mine = s.radios.filter((r) => r.mode === mode);
+    if (!mine.length) techs.push(item(name, false, null, "", t("Needs a device")));
+    for (const r of mine) {
+      techs.push(item(name, r.state === "working", () => { if (confirm(t("Stop using this radio?"))) act("radio.del", { addr: r.addr }); }, t("Remove"),
+        (r.state === "working" ? t("Working") + " · " + heardAgo(r.last) + " · " + t("short messages only") : RADIO[r.state]) + " · " + ltr(r.addr)));
+    }
+  }
+  fill("techs", techs);
   $("wifiBox").hidden = !s.can.join || !s.cards.some((c) => c.kind === "wifi");
   $("scan").hidden = !s.can.scan;
 
@@ -236,6 +259,27 @@ $("openHotspot").onclick = () => act("settings", { mode: "hotspot" });
 $("apForm").onsubmit = (e) => { e.preventDefault(); act("hotspot", { on: true, name: $("apName").value.trim(), pass: $("apPass").value }); };
 $("apStop").onclick = () => { if (confirm(t("Stop broadcasting? Phones on this network will be disconnected."))) act("hotspot", { on: false }); };
 $("btSwitch").onclick = () => act("bluetooth", { on: !state.bluetooth.on });
+async function radioPorts() {
+  const r = await ask("radio.ports", {});
+  const list = r.ok ? r.out : [], was = $("rport").value;
+  $("rport").replaceChildren(...list.map((p) => new Option(ltr(p), p)), new Option(t("On the network, by address"), ""));
+  $("rport").value = list.includes(was) ? was : list[0] || "";
+  radioFields();
+}
+function radioFields() {
+  const kiss = document.querySelector("input[name=rmode]:checked").value === "kiss";
+  $("raddrBox").hidden = $("rport").value !== "";
+  $("raddr").placeholder = kiss ? "127.0.0.1:8001" : "192.168.1.50:4403";
+  $("rcallBox").hidden = !kiss;
+}
+$("radioBox").ontoggle = () => { if ($("radioBox").open) radioPorts(); };
+$("rport").onchange = radioFields;
+$("rport").onfocus = radioPorts;
+document.querySelectorAll("input[name=rmode]").forEach((r) => { r.onchange = radioFields; });
+$("radioForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (await act("radio.add", { mode: document.querySelector("input[name=rmode]:checked").value, addr: $("rport").value || $("raddr").value, name: $("rcall").value })) { $("radioBox").open = false; $("raddr").value = ""; }
+};
 $("print").onclick = () => print();
 $("stop").onclick = async () => {
   if (confirm(t("Stop the server? People who rely on it lose the chat. Messages stay saved.")) && await act("stop")) {

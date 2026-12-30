@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.3.3 and Android app 0.1.0 · 30 December 2026
+By Abdullah sm · Server 0.4.1 and Android app 0.1.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -41,6 +41,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Finding and joining Wi-Fi networks from the control page | Built. Tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
+| LoRa and two-way radio | Built for short messages only, and needs an extra device. Tried in simulations, not on real devices |
 | Android app | Version 0.1.0 is ready. Tried on an Android 15 emulator with the real server: connecting, and messages both ways. Not tried on a real phone, and Bluetooth has not been tried on real hardware |
 | iPhone app | Does not exist yet. iPhones use the browser page |
 | Voice and video calls | Do not work yet |
@@ -160,7 +161,7 @@ This lists the members of the neighbourhood. A green dot means connected to this
 
 <img src="images/panel-wifi-found.png" alt="The connections section after a search for networks" width="420">
 
-The first list shows the cable and Wi-Fi cards and their addresses. The server works on all of them at once, so you do not choose between them.
+The first list shows every way to connect: cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio. Beside each one is its state, such as **Working**, **Off** or **Needs a device**. They all work at the same time, and what arrives by one goes on by the others, so you do not choose between them.
 
 What is available depends on the system:
 
@@ -170,6 +171,7 @@ What is available depends on the system:
 | Connect to a network | Yes | Yes, with NetworkManager | By typing its name |
 | **Broadcast a network without a router** | If the card supports Wi-Fi Direct | If the card supports it | No |
 | **Bluetooth** | If it has Bluetooth LE | If it has BlueZ | No |
+| **LoRa** and **Two-way radio** | Yes, with an extra device | Yes, with an extra device | Yes, with an extra device |
 
 **Wi-Fi**
 
@@ -196,6 +198,35 @@ Press **Turn Bluetooth on** to let the computer exchange messages with nearby ph
 - It serves 4 phones at a time, then moves on to others.
 - It does not help people who use the browser page, and that includes all iPhone users.
 - If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. You are not asked: phones can join without your permission. Choose a join code if you do not want that.
+
+**LoRa and two-way radio**
+
+<img src="images/panel-radio.png" alt="The option to add a LoRa or two-way radio" width="420">
+
+These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Use them to connect two houses that Wi-Fi cannot link. Each end needs a device attached to its server computer. People write from their phones as usual.
+
+> **Not tried on real devices.** LoRa was tried with a program that imitates the device, and two-way radio between two servers without any transmitters. Test it yourself before you rely on it.
+
+What you need:
+
+- **LoRa:** a device with the Meshtastic firmware. Choose your region in it once with the Meshtastic app, or it does not transmit.
+- **Two-way radio:** a radio with a KISS modem, such as the free Dire Wolf program and a sound cable.
+
+Steps:
+
+1. Open **Add a LoRa or two-way radio** and choose the type.
+2. Under **Where is it plugged in?**, choose the USB port, or **On the network, by address** and then enter the device's address and port.
+3. For a two-way radio, enter **Your radio call sign**. It is sent with every packet.
+4. Press **Start this radio**. Nothing is sent by radio before that. Its state appears in the list, with a **Remove** button.
+
+What to expect:
+
+- A private message goes by radio when the person is not connected to any linked computer. If nothing was ever heard from them by radio, it waits 10 minutes first.
+- Short messages of the public room go too, but most of them stay off the radio when the room is busy.
+- A distant person's name appears in the list only after something is heard from them. Start with a short message in the public room from each end.
+- Files and sound stay on Wi-Fi and cable. The notice about a file in a private chat can arrive by radio before the file can be opened.
+- Anyone in range can read and record names and public room messages. Private messages stay encrypted, but others can see who sends to whom.
+- On Linux, your user must be in the group `dialout` to use a USB device. Some systems call it `uucp`.
 
 ### Other computers in the neighbourhood
 
@@ -242,10 +273,11 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 | Network cable | Computer to router or repeater | Messages and files | Plug it in. No setup |
 | Broadcast from the computer | Emergencies without a router | Messages and files | **Start broadcasting** on the control page |
 | Bluetooth on the computer | Nearby Android phones | Messages | **Turn Bluetooth on** on the control page |
+| LoRa or two-way radio on the computer | Two distant houses that Wi-Fi cannot link | Short messages only, slowly | **Add a LoRa or two-way radio** on the control page, with a device at each end |
 | Bluetooth between phones | The Android app without any server | Messages | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
-The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS, satellites or LoRa today. The app may list some of them under "In your phone, not used yet".
+The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS or satellites today. LoRa and two-way radio work from the computer only, not from the phone app. The app may list some of them under "In your phone, not used yet".
 
 ## 6. Chat from a phone's browser (iPhone and Android)
 
@@ -554,6 +586,8 @@ Try these in order:
 | "different network key" beside an address | One of the two computers has another key |
 | "Windows hides nearby networks" | Press the button shown and allow location for desktop apps |
 | "This computer's Wi-Fi card cannot broadcast" | Use a router, or the hotspot in Windows Settings |
+| LoRa: "The radio has no region set" | Choose your region once in the Meshtastic app |
+| LoRa or two-way radio: "The radio does not answer" | Check that it is plugged in and that no other program uses it, such as the Meshtastic app. On Linux, check the group `dialout` (section 4) |
 | Bluetooth does not work | Turn on the computer's Bluetooth in the system. The server tries again by itself, and the rest of it works |
 | "File storage is full, or you reached your daily limit" | Wait, or send text. The limits are in section 14 |
 | App: "This server’s certificate changed" | It may be an impostor. Ask the owner, then scan the code again |
@@ -568,6 +602,7 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 | Owners of neighbourhood servers | Who wrote to whom, when, and roughly how much. Not the text of private messages |
 | Everyone on the network | Your name, and the messages and files of the public room |
 | Whoever relays your message | The sender, the receiver and the time. Not the text |
+| Anyone in range of a LoRa or two-way radio | Names, public room messages, and who sends to whom. Not the text of private messages |
 | The author of this project | Nothing. There is no central server and no tracking |
 
 - A message cannot be taken back once it is sent.

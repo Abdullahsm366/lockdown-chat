@@ -16,6 +16,7 @@ func TestLinuxWifi(t *testing.T) {
 	script := `#!/bin/sh
 echo "$*" >> "` + dir + `/calls"
 case "$*" in
+"radio wifi") if [ -f "` + dir + `/radio-off" ]; then echo disabled; else echo enabled; fi;;
 *"DEVICE,TYPE,STATE device") printf 'wlan0:wifi:connected\neth0:ethernet:connected\nwlan1:wifi:disconnected\n';;
 *"NAME,TYPE connection") printf 'Home\\:1:802-11-wireless\neth:802-3-ethernet\n';;
 *"wifi list"*) printf 'wlan0:*:70:WPA2:Home\\:1\nwlan0: :40:WPA2:Home\\:1\nwlan0: :90::Open net\nwlan0: :50:WPA2 802.1X:Office\nwlan0: :20:WPA2:\n';;
@@ -38,6 +39,12 @@ esac
 	if l.Nets[1].Sec != "open" || l.Nets[2].Sec != "other" {
 		t.Fatal(l.Nets)
 	}
+	off := filepath.Join(dir, "radio-off")
+	os.WriteFile(off, nil, 0o600)
+	if _, err := wifiScan(ctx); !errors.Is(err, errWifiOff) {
+		t.Fatal("Wi-Fi off: ", err)
+	}
+	os.Remove(off)
 	if err := wifiConnect(ctx, wifiJoin{Dev: "wlan0", SSID: "Bad", Pass: "12345678", Sec: "psk"}); !errors.Is(err, errBadPassword) {
 		t.Fatal(err)
 	}

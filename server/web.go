@@ -426,7 +426,7 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	waiting, bytes := a.st.Stats()
 	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
-		"cards": netCards(), "bluetooth": a.bridge.State(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
+		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
 		"always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
 		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version})
 }
@@ -504,6 +504,16 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		err = a.hub.Block(in.ID)
 	case "unblock":
 		err = a.st.SetBlocked(in.ID, false)
+	case "radio.ports":
+		reply(w, radioPorts())
+		return
+	case "radio.add":
+		if code := a.hub.radios.Add(RadioSet{Mode: in.Mode, Addr: in.Addr, Call: in.Name}); code != "" {
+			bad(code)
+			return
+		}
+	case "radio.del":
+		err = a.hub.radios.Remove(in.Addr)
 	case "bluetooth":
 		err = a.bridge.Switch(in.On)
 	case "wifi.scan":
@@ -562,7 +572,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 }
 
 func wifiErr(err error) string {
-	for _, k := range []error{errLocation, errNoWifi, errBadPassword, errNotJoined, errUnsupported, errDenied} {
+	for _, k := range []error{errLocation, errNoWifi, errWifiOff, errBadPassword, errNotJoined, errUnsupported, errDenied} {
 		if errors.Is(err, k) {
 			return k.Error()
 		}

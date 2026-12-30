@@ -8,6 +8,7 @@ require (
 	github.com/libp2p/zeroconf/v2 v2.2.0
 	github.com/saltosystems/winrt-go v0.0.0-20261016124014-b298124d7472
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	go.bug.st/serial v1.8.0
 	go.etcd.io/bbolt v1.5.1
 	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0

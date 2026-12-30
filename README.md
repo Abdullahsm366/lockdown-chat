@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. There is no central server and no account.
+Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers can also exchange short messages over LoRa or two-way radio. There is no central server and no account.
 
 > **Early, experimental software.** No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
@@ -23,18 +23,19 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.3.3 and Android app 0.1.0.
+Server 0.4.1 and Android app 0.1.0.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine, not on real Windows |
+| Windows build | Under Wine. Version 0.3.2 also ran on one real Windows computer, and one phone connected to it through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
+| LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** real Windows or macOS computers, real phones, real Wi-Fi, Bluetooth or hotspot hardware, and Safari.
+**Not tested yet:** version 0.4.1 on real Windows, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
 
 ## How messages are protected
 

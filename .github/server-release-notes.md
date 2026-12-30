@@ -1,6 +1,9 @@
-<!-- server 0.3.3 -->
+<!-- server 0.4.1 -->
 New in this version:
 
+- One bridge for everything: cable, Wi-Fi, Bluetooth, LoRa (Meshtastic) and two-way radio (KISS modem) work at the same time, and a message that arrives by one goes on by the others. Radios carry short messages only and stay off until you add one.
+- The control page shows for each technology whether it works, is off, or needs a device.
+- Fixed: sender names in the public room after a reload, and a clear message when Wi-Fi is turned off.
 - The server can offer the Android app to phones without internet: put `app.apk` next to the program or in the data folder.
 - The browser page plays voice messages, sound and video that others send. It cannot record. An interrupted file upload continues from where it stopped.
 - You can share a Wi-Fi password with one person in a private chat. The control page asks which network the phones are on when the computer is on more than one.
@@ -8,7 +11,7 @@ New in this version:
 - Each sender has a size limit, so large messages cannot fill the servers of a neighbourhood.
 - Updated privacy policy.
 
-**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It has not been tried on real Windows or macOS computers, with real phones, or with real Wi-Fi, Bluetooth or hotspot hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. Version 0.3.2 also ran on one real Windows computer, and one phone connected to it through a router. This version has not been tried on real Windows or macOS computers, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
 A join code protects one computer only. The public room is shared by all linked computers, so anyone who joins through an open computer can read and write there.
 

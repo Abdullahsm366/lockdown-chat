@@ -170,6 +170,7 @@ var (
 	procWlanSetProfile = wlanapi.NewProc("WlanSetProfile")
 	procWlanDelProfile = wlanapi.NewProc("WlanDeleteProfile")
 	procWlanConnect    = wlanapi.NewProc("WlanConnect")
+	procWlanQuery      = wlanapi.NewProc("WlanQueryInterface")
 )
 
 // These follow the structures in wlanapi.h.
@@ -264,6 +265,25 @@ func wlanNetworks(h uintptr, g *windows.GUID) ([]wlanNetwork, error) {
 	return wlanItems[wlanNetwork](list), nil
 }
 
+// wlanOff tells whether the owner turned this card's Wi-Fi off, in Windows or by a switch on the computer.
+// When Windows does not say, it counts as on.
+func wlanOff(h uintptr, g *windows.GUID) bool {
+	const radioState, off = 4, 2 // wlan_intf_opcode_radio_state, dot11_radio_state_off
+	type phy struct{ Index, Software, Hardware uint32 }
+	var size uint32
+	var data unsafe.Pointer
+	if wlanCall(procWlanQuery, h, uintptr(unsafe.Pointer(g)), radioState, 0, uintptr(unsafe.Pointer(&size)), uintptr(unsafe.Pointer(&data)), 0) != nil || data == nil {
+		return false
+	}
+	defer procWlanFree.Call(uintptr(data))
+	if size < 4 {
+		return false
+	}
+	n := min(*(*uint32)(data), (size-4)/uint32(unsafe.Sizeof(phy{})), 64)
+	list := unsafe.Slice((*phy)(unsafe.Add(data, 4)), n)
+	return n > 0 && !slices.ContainsFunc(list, func(p phy) bool { return p.Software != off && p.Hardware != off })
+}
+
 func wlanScan() (wifiList, error) {
 	l := wifiList{Devs: []wifiDev{}, Nets: []wifiNet{}}
 	h, err := wlanOpen()
@@ -274,6 +294,9 @@ func wlanScan() (wifiList, error) {
 	ifs, err := wlanInterfaces(h)
 	if err != nil {
 		return l, err
+	}
+	if !slices.ContainsFunc(ifs, func(i wlanInterface) bool { return !wlanOff(h, &i.GUID) }) {
+		return l, errWifiOff
 	}
 	denied := func(err error) bool { return errors.Is(err, windows.ERROR_ACCESS_DENIED) }
 	scan := func(g *windows.GUID) error { return wlanCall(procWlanScan, h, uintptr(unsafe.Pointer(g)), 0, 0, 0) }
@@ -369,6 +392,9 @@ func wlanJoin(j wifiJoin) error {
 		if ifs[i].GUID.String() == j.Dev {
 			at = i
 		}
+	}
+	if wlanOff(h, &ifs[at].GUID) {
+		return errWifiOff
 	}
 	g := uintptr(unsafe.Pointer(&ifs[at].GUID))
 	name, err := windows.UTF16PtrFromString(j.SSID)

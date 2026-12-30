@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	version = "0.3.3"
+	version = "0.4.1"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
@@ -119,6 +119,7 @@ func run() error {
 		return err
 	}
 	hub.bridge = bridge
+	hub.radios = newRadios(hub)
 	beside := ""
 	if exe, err := os.Executable(); err == nil {
 		beside = filepath.Join(filepath.Dir(exe), "app.apk")
@@ -138,8 +139,9 @@ func run() error {
 	}
 	go mesh.Run(ctx)
 	go app.watchNetwork(ctx)
-	bridgeDone := make(chan struct{})
-	go func() { bridge.Run(ctx); close(bridgeDone) }()
+	var links sync.WaitGroup
+	links.Go(func() { bridge.Run(ctx) })
+	links.Go(func() { hub.radios.Run(ctx) })
 
 	srv := &http.Server{Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	// Admin is loopback-only, so the app port serves just the public routes.
@@ -184,7 +186,7 @@ func run() error {
 	}
 	app.mdns.Stop()
 	app.hotspot.Stop()
-	<-bridgeDone
+	links.Wait()
 	srv.Close()
 	ssrv.Close()
 	return nil

@@ -134,6 +134,7 @@ type Hub struct {
 	st     *Store
 	mesh   *Mesh
 	bridge *Bridge // phones reached over Bluetooth
+	radios *Radios // LoRa and packet radio
 	mu     sync.Mutex
 	conns  map[string]*conn
 	open   int
@@ -694,6 +695,9 @@ func (h *Hub) Notify(fx Effects) {
 	h.mu.Unlock()
 	if h.bridge != nil {
 		h.bridge.Notify(fx)
+	}
+	if h.radios != nil && (fx.Room || len(fx.Inbox) > 0) {
+		h.radios.Notify()
 	}
 	if fx.Log && h.mesh != nil {
 		h.mesh.Changed()
