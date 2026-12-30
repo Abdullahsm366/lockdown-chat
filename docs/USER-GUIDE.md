@@ -443,7 +443,7 @@ The best setup for each house that takes part is two separate devices: one on th
 | AP isolation or client isolation | Off | When on, phones cannot reach the computer |
 | Guest network | Do not use it | It usually isolates devices |
 | DHCP | One device only hands out addresses on a network | Two of them cause address conflicts |
-| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working and browser users lose their accounts |
+| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working, servers linked by address lose the link, and browser users lose their accounts |
 
 A computer with more than one network card can be a bridge itself: cable to the roof device, Wi-Fi to the phones in the house. The server passes messages between the two sides even if the networks are separate.
 
@@ -485,6 +485,7 @@ Worked example: a 500 Wh battery with devices that use 50 W lasts about eight an
 3. If the router fails, use **Broadcast a network without a router**.
 4. If the battery is low, stop the server with its button before it runs out. Messages are saved on the disk.
 5. Prefer text to files.
+6. When the power returns, check that the computer is on and the server program is open. It does not start by itself unless you set it to (section 3).
 
 Save the phone's battery by lowering the screen brightness. In the Android app you can turn off **Relay messages for others**, but that lowers the chance that neighbours' messages arrive.
 
