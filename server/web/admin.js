@@ -63,7 +63,7 @@ function draw() {
   document.querySelector(".alwaysOn").hidden = $("always").checked = s.always;
   $("alwaysNote").textContent = s.system === "windows" ? t("After a power cut, it starts when someone signs in to Windows.") : t("After a power cut, it starts when someone signs in to this computer.");
   $("moved").hidden = !s.oldIP;
-  $("movedText").textContent = t("This computer's address changed from {0} to {1}. Phones that use the browser page must scan the new code, and they will look like new people. To prevent this, reserve the address in the router's settings (DHCP).", ltr(s.oldIP), ltr(s.inviteIP));
+  $("movedText").textContent = t("This computer's address changed from {0} to {1}. People who use the browser page cannot open their accounts at the new address, unless they saved their account text. Give this computer its old address back in the router's settings (DHCP reservation), and their accounts return.", ltr(s.oldIP), ltr(s.inviteIP));
   $("copy").hidden = !s.copyAt;
   $("copy").textContent = t("Another computer ({0}) runs with a copy of this server's data. The two cannot link, and messages can get lost. Stop the program there, delete its data folder, and start it again.", ltr(s.copyAt));
   $("clock").hidden = !s.clockOdd;

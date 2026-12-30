@@ -58,7 +58,7 @@ The computers must be able to reach each other: by routers, repeaters, cables or
 
 "Start with the computer and keep it awake" on the control page is off until you turn it on. It adds the program to your own sign-in list and holds off idle sleep. Turning it off removes both. After a power cut the program starts when someone signs in. Closing a laptop's lid can still put it to sleep.
 
-Reserve the computer's address in the router's settings (DHCP). If the address changes, phones that use the browser page must scan the new code and look like new people, unless they moved their account with "Move my account".
+Reserve the computer's address in the router's settings (DHCP). If the address changes, people who use the browser page cannot open their accounts at the new address. Their way back is the account text, which they must save **before** the change under "Move my account", or the old address: give it back to the computer and the accounts return.
 
 "Only people with the join code" protects one computer. Someone who joined through another computer needs this code here too. The public room is shared by all linked computers, so an open computer lets its people read and write there.
 

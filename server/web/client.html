@@ -44,10 +44,14 @@
     <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
     <div id="people" class="people"></div>
     <button id="unhide" class="top" hidden></button>
-    <details class="top">
+    <div id="saveNote" class="top" hidden>
+      <small>Save your account text now. If the address of this page changes, it is the way back to your account.</small>
+      <div class="row"><button id="saveNow">Save it</button><button id="saveLater">Not now</button></div>
+    </div>
+    <details class="top" id="moveBox">
       <summary>Move my account</summary>
       <div class="stack">
-        <small>Your account lives in this page's address only. To keep it at another house, or when the address changes, copy this text and paste it on the first screen there. Messages on this device do not move.</small>
+        <small>Your account lives in this page's address only. Copy this text now and keep it somewhere safe: once the address changes, this page no longer opens and the text cannot be copied. Paste it on the first screen at the new address or at another house. Messages on this device do not move.</small>
         <small class="bad">Anyone who has this text can read your new messages and write as you. Send it to no one, and use the account on one page at a time.</small>
         <button id="moveShow">Show the text</button>
         <textarea id="moveOut" class="ltr" rows="4" readonly hidden aria-label="Account text"></textarea>

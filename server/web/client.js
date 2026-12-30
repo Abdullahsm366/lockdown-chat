@@ -82,6 +82,7 @@ function receive(m) {
       ready = true; retry = 1000; serverName = m.name || hello.name;
       save("joined", true);
       $("join").hidden = true; $("chat").hidden = false;
+      $("saveNote").hidden = load("saved", false);
       online.clear(); area.clear();
       showState(); draw();
       flush();
@@ -328,8 +329,10 @@ $("moveShow").onclick = () => {
   const box = $("moveOut");
   box.hidden = !box.hidden;
   box.value = box.hidden ? "" : "LDC-ACCOUNT-" + btoa(JSON.stringify({ sign: me.sign, name: encodeURIComponent(me.name), ts: me.ts, keys: me.keys }));
-  if (!box.hidden) box.select();
+  if (!box.hidden) { box.select(); save("saved", true); $("saveNote").hidden = true; }
 };
+$("saveNow").onclick = () => { $("moveBox").open = true; if ($("moveOut").hidden) $("moveShow").click(); $("moveOut").scrollIntoView(); };
+$("saveLater").onclick = () => { $("saveNote").hidden = true; save("saved", true); };
 $("moveGo").onclick = () => {
   let a = null;
   try {

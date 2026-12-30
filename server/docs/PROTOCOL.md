@@ -143,6 +143,7 @@ When the owner turns Bluetooth on, the server speaks the phones' own link protoc
 
 - The computer only scans and connects. It never advertises, so the phone is always the peripheral.
 - Its `AUTH` frame has one more field: `{"card","sig","server":true}`. The card's `signKey` is the `serverId`. Show it as a computer and not as a person: nobody can write to it.
+- The phone sends its card only after a valid `AUTH` from the computer. If the phone's owner has not approved that computer, the phone closes the link without sending its card, and asks its owner once.
 - It offers mail and recent public messages with `HAVE`, and sends only what the phone asks for with `WANT`. It delivers private mail only to its owner, and only after `GRANT`. `ACKS` stops an envelope for the whole neighbourhood.
 - If the phone is already connected to this server over Wi-Fi, the computer closes the Bluetooth link after `AUTH` and leaves the phone alone for 2 minutes. This is not a fault.
 - When joining needs a code or is closed, only people whom this server let in before are accepted over Bluetooth.
@@ -197,6 +198,9 @@ The first byte of `data` is the kind.
 - `{"k":"call","op":"ringing|accept|reject|busy|end","call"}`. `accept` also has `key` and `max`.
 - Repeat `offer` every 2 seconds until an answer comes, and stop after 45 seconds. Ignore an `offer` older than 60 seconds. Verify the envelope's signature and that its sender is `from`.
 - If nobody answers, send an ordinary stored message `{"k":"missed","call"}`.
+- If both sides call each other at once, the call of the smaller identity (hex) stays, and the other side accepts it by itself.
+- `live` can lose a frame, so whoever accepts repeats `accept` every second until the first media or report frame arrives.
+- A call ends after 60 seconds without reports.
 
 **1 audio, 2 video, 3 report:** each side encrypts with the key it sent in `offer` or `accept`:
 
@@ -222,6 +226,8 @@ Each side sends a JSON report every second: `{"loss":share of audio lost,"late":
 | Chat only | anything worse, or 5 seconds without reports. A report every 2 seconds goes on testing the path |
 
 - Within "video and voice", lower the video rate first (for example 600, then 300, then 150 kbit/s) before turning video off.
+- In "chat only" the loss is taken from the reports of the last 10 seconds.
+- When a step up fails within 20 seconds, the wait before the next one doubles, up to 160 seconds, so the level does not swing.
 - Going down is immediate. Going up is one level at a time after 10 stable seconds. The level in use is the lower of the two sides.
 - These limits are a starting proposal and were not measured on real phones.
 
