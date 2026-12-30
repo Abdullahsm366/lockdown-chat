@@ -72,6 +72,10 @@ cd android
 
 Rules on radio use, encryption and communication differ between countries. Each person who uses, runs or distributes this software is responsible for following the rules where they are.
 
+## Support
+
+Lockdown Chat is free. If it helps you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Abdullahsm366).
+
 ## Author and licence
 
 Created by Abdullah sm. Copyright (C) 2026 Abdullah sm.
