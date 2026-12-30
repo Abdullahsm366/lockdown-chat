@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.4.0) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.4) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -109,7 +109,7 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 
 A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:
 
-- The server sends by radio short private messages for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio.
+- The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio.
 - Anyone in range with a suitable receiver can read the room messages, names and public keys, and can see who sends to whom and when. Range can extend well beyond the neighborhood. The content of private messages stays encrypted.
 - What is sent by radio can be recorded and kept by strangers, and the 7-day period does not apply to their copies.
 - A two-way radio also sends the owner's call sign with every packet, which may identify the owner.
@@ -135,7 +135,8 @@ You cannot choose from the app or the chat page whether a message goes by radio.
 
 ## The chat page in a browser
 
-- The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer.
+- The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you.
+- The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser.
 - The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
 - "Move my account" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
