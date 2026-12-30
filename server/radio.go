@@ -73,11 +73,21 @@ func serveRadio(in io.Reader, out io.Writer, r radio) error {
 	l := &radioLoop{r: r, p: &pipe{w: out}, seen: map[string]seenPhone{}, links: map[uint32]*radioLink{}, busy: map[string]bool{}, rest: map[string]time.Time{}, state: "starting"}
 	go l.scan(ctx)
 	go l.plan(ctx)
+	cast := make(chan []byte, 1)
+	defer close(cast)
+	go castLoop(r, cast, castTurn)
 	br := bufio.NewReader(in)
 	for {
 		kind, n, data, err := readPipe(br)
 		if err != nil {
 			return err
+		}
+		if kind == pipeCast {
+			select {
+			case cast <- data:
+			default: // the server repeats it
+			}
+			continue
 		}
 		l.mu.Lock()
 		k := l.links[n]

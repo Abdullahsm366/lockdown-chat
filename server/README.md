@@ -24,10 +24,12 @@ On Windows the program has no window. The control page opens in the browser, and
 2. Scan the QR code on the control page with a phone's camera, or type the address in its browser.
 3. Enter a name and start.
 
+The server also broadcasts its name and address on its networks, and over Bluetooth while that is on, so that phones with the app find it by themselves. For browsers it answers to a name that stays the same, such as `http://lockdown-3fa2c1.local`, which most phones can open. The control page shows it. You can hide the name, or turn all broadcasting off, under "Settings". A name can be copied, so someone who joins without the code should compare the check number there with the one on their phone.
+
 If the address does not open on a phone:
 
 - Turn mobile data off for a moment. Some phones leave a Wi-Fi network that has no internet.
-- Check that Windows treats the network as private and that the firewall allows the program.
+- Check that Windows treats the network as private and that the firewall allows the program, for UDP too.
 - Turn off AP isolation in the router, and do not use its guest network.
 
 ## Wi-Fi, cable, Bluetooth and radio
@@ -60,7 +62,7 @@ On Linux, a radio on USB needs your user in the group `dialout` (on some systems
 
 **One Wi-Fi card** usually cannot be on a network and broadcast its own at the same time. Use a cable for one of the two, or a second Wi-Fi card.
 
-The browser page sends text and files, shares a Wi-Fi password with one person if you choose to, and plays voice messages, sound and video that others send. It cannot record or call, because browsers block the microphone on a page without a trusted certificate. An upload that breaks off goes on from where it stopped.
+The browser page sends text and files, shares a Wi-Fi password with one person if you choose to, and plays voice messages, sound and video that others send. Use it on a network you trust: it has no encryption between the browser and the server's page, so whoever controls the network could change it. It cannot record or call, because browsers block the microphone on a page without a trusted certificate. An upload that breaks off goes on from where it stopped.
 
 **Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only. LoRa was tested against a program built on the official Meshtastic library, and packet radio with two Dire Wolf modems joined by sound, without radios.
 
@@ -104,6 +106,24 @@ go test ./...
 - Protocol: `docs/PROTOCOL.md`.
 - Languages: this version is in English. To add a language, add one file `web/lang/<code>.json` such as `web/lang/fr.json` and build again:
   `{"name": "Français", "dir": "ltr", "text": {"Join": "Rejoindre"}}`. Use `"dir": "rtl"` for right-to-left languages. The keys are the English texts of the pages, and a missing one stays in English. Translated legal pages go in `web/legal/<code>/`.
+
+## Updates
+
+A server passes new versions of itself and of the Android app to linked servers and to phones, without internet. To bring one in, download `lockdown-update-….zip` anywhere, then use **Add an update file** on the control page, or put it next to the program before starting it. One house is enough for the whole neighbourhood. Installing always needs the owner's click.
+
+The program never looks for updates on the internet.
+
+Making an update (the private key is not in this repository):
+
+```
+sh build.sh
+go run ./tools/release sign -key release.key -product server -version 1.2.3 -notes "What is new" -out server.release.json dist/lockdown-server-*
+go run ./tools/release sign -key release.key -product android -version 1.2.3 -code 7 -out android.release.json lockdown-chat-1.2.3.apk
+go run ./tools/release bundle -out lockdown-update-1.2.3.zip -dir FOLDER_WITH_THE_FILES server.release.json android.release.json
+go run ./tools/release check lockdown-update-1.2.3.zip
+```
+
+A fork has to put its own public key in `releases/keys.go`: `go run ./tools/release keygen -out FOLDER` makes a pair.
 
 ## Privacy and terms
 

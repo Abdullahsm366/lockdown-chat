@@ -23,19 +23,20 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.4.1 and Android app 0.1.0.
+Server 0.5.1. The Android app in this repository is version 0.1.0. It has no public download yet, and an update is being prepared.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Version 0.3.2 also ran on one real Windows computer, and one phone connected to it through a router |
+| Windows build | Under Wine. Versions 0.3.2 to 0.4.2 also ran on one real Windows computer, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
+| Updates without internet | Between linked servers on Linux |
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** version 0.4.1 on real Windows, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
+**Not tested yet:** updates on real Windows or Mac computers, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
 
 ## How messages are protected
 
@@ -48,7 +49,7 @@ Server 0.4.1 and Android app 0.1.0.
 
 ## Download
 
-Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store. There is no release right now, because the next version is being prepared. Wait for it before you use Lockdown Chat with other people. The current source is for development and testing.
+Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store. If the page is empty, the next version is still being prepared.
 
 ## Build
 

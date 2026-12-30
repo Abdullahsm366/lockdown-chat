@@ -34,17 +34,6 @@ func wifiConnect(ctx context.Context, j wifiJoin) error {
 	return knownErr(callHelper(ctx, "wifi.join", j, nil))
 }
 
-func knownErr(err error) error {
-	if err != nil {
-		for _, k := range []error{errLocation, errNoWifi, errBadPassword, errNotJoined, errUnsupported, errDenied} {
-			if err.Error() == k.Error() {
-				return k
-			}
-		}
-	}
-	return err
-}
-
 func hostWifi(ctx context.Context, ssid, pass string, up func()) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -129,9 +118,11 @@ func readKinds() map[string]string {
 			switch {
 			case strings.Contains(desc, "Wi-Fi Direct"):
 				out[windows.UTF16PtrToString(a.FriendlyName)] = "hotspot"
+			case isVirtual(desc):
+				out[windows.UTF16PtrToString(a.FriendlyName)] = kindVirtual
 			case a.IfType == windows.IF_TYPE_IEEE80211:
 				out[windows.UTF16PtrToString(a.FriendlyName)] = "wifi"
-			case a.IfType == windows.IF_TYPE_ETHERNET_CSMACD && !strings.Contains(desc, "Bluetooth") && !isVirtual(desc):
+			case a.IfType == windows.IF_TYPE_ETHERNET_CSMACD && !strings.Contains(desc, "Bluetooth"):
 				out[windows.UTF16PtrToString(a.FriendlyName)] = "wired"
 			}
 		}

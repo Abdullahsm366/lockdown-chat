@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.4) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -95,6 +95,16 @@ Neighborhood servers copy their records to each other so that the network keeps 
 
 Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another.
 
+## What a server announces about itself
+
+A server announces itself from the start, so that phones and other servers can find it. It never announces a member's name or a message.
+
+- To everyone on its local network, every few seconds: the server's name, its local addresses, a fixed local name such as lockdown-a1b2c3.local, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share.
+- To everyone in Bluetooth range, only while the owner has Bluetooth turned on: the server's name and address, part of its identity number, and whether joining is open.
+- If the computer broadcasts its own Wi-Fi network, the program suggests the server's name as the network name. Everyone in range can see a network's name.
+
+People who have not joined can see all of this, so a server owner who does not want to be recognized should not use a family name or a house number as the server's name. The owner can hide the name or stop these announcements in the settings on the control page. After that, someone on the network who already knows the server's address can still open it and see its identity number and fingerprint, and its name unless it is hidden. Members and linked servers always see the name. The network name is changed separately.
+
 ## Nearby computers over Bluetooth
 
 A server owner can turn on Bluetooth on their computer. It is off until they do. While it is on:
@@ -125,6 +135,17 @@ You cannot choose from the app or the chat page whether a message goes by radio.
 - Your phone automatically allows phones connected to it over Bluetooth to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
 - To stop carrying messages for others: Settings, then "Relay messages for others". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire.
 
+## Updates
+
+Neither the app nor the server contacts GitHub or the publisher to look for updates. What this section says about the app starts with version 0.3 of the Android app; earlier versions, and the iPhone app, are updated by installing the new file yourself. Someone downloads the update file and adds it to a server, and the neighborhood passes it on.
+
+- Linked servers copy update files to each other automatically. Each keeps a full copy of the latest version of the server and the app on its disk, about 50 to 60 MB, even if its owner does not install it.
+- The app asks its server for the latest version when it connects and then every hour. The question does not contain your version or your identity.
+- If your phone has a newer version of the app than the server, it gives the server the app file automatically. The server can then tell that your phone has that version. The file holds nothing personal.
+- Updates that are not signed with the publisher's key are refused. A server owner can still offer phones an app file that they put on the server themselves, and the server does not check that one.
+- Nothing is installed without consent. On a computer the owner presses a button. On a phone the update downloads only after you tap it, and Android then asks you.
+- "Send the app to a nearby phone" shares the app file only, without your data.
+
 ## Android permissions
 
 - Nearby devices and local network: to find phones and servers and connect to them.
@@ -132,6 +153,18 @@ You cannot choose from the app or the chat page whether a message goes by radio.
 - Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app.
 - Microphone: during a call, and while you record a voice message. Not at any other time.
 - Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it.
+
+## The iPhone app
+
+What this policy says about the app applies to the iPhone app too, except as follows.
+
+- This version has no calls, voice messages, photos, files or Wi-Fi password sharing. If someone sends you one of these, the app says that it cannot open it.
+- Your private keys are kept in the iPhone's Keychain for that phone only. They do not move to another phone with a backup.
+- Your messages are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them.
+- Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, only to read a server's code, and its picture is not saved; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message may appear in them.
+- The app does not ask for your location or the microphone, and does not use mobile data to reach a server.
+- iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi.
+- Deleting the app deletes your messages. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity.
 
 ## The chat page in a browser
 

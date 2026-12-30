@@ -319,7 +319,7 @@ func (t *phoneTalk) onFrame(f []byte) error {
 		if err != nil {
 			return nil
 		}
-		fx, code := h.accept(p[1:], env, t.rate.take)
+		fx, code := h.accept(p[1:], env, "bluetooth", t.rate.take)
 		if code == "" {
 			t.envIn.Add(1)
 			h.Notify(fx)

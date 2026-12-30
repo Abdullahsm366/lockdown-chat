@@ -25,10 +25,15 @@ type Discovery struct {
 }
 
 func (d *Discovery) txt() []string {
-	s := d.app.st.Settings()
-	out := []string{"v=1", "id=" + d.app.st.id, "http=" + strconv.Itoa(d.app.httpPort), "fp=" + d.app.certFP, "net=" + netTag(s.NetKey), "caps=" + caps}
-	if !s.HideName {
-		out = append(out, "name="+s.Name)
+	s, b := d.app.st.Settings(), d.app.beacon
+	if b == nil {
+		b = &Beacon{app: d.app}
+	}
+	m := b.make("")
+	out := []string{"v=1", "id=" + m.ID, "http=" + strconv.Itoa(m.HTTP), "fp=" + m.FP, "net=" + netTag(s.NetKey), "caps=" + caps,
+		"ip=" + strings.Join(m.IPs, ","), "join=" + m.Join, "host=" + m.Host, "sig=" + m.Sig}
+	if m.Name != "" {
+		out = append(out, "name="+m.Name)
 	}
 	return out
 }
@@ -37,7 +42,7 @@ func (d *Discovery) Start(ctx context.Context) error {
 	d.mu.Lock()
 	d.again = make(chan struct{}, 1)
 	d.mu.Unlock()
-	srv, err := zeroconf.Register("LockdownChat-"+d.app.st.id[:8], serviceType, "local.", d.app.tlsPort, d.txt(), nil)
+	srv, err := d.register()
 	d.mu.Lock()
 	d.srv = srv
 	d.mu.Unlock()
@@ -89,6 +94,14 @@ func (d *Discovery) browse(ctx context.Context) {
 	}
 }
 
+// register announces the server, unless its owner wants it quiet. It still finds others then.
+func (d *Discovery) register() (*zeroconf.Server, error) {
+	if d.app.st.Settings().Quiet {
+		return nil, nil
+	}
+	return zeroconf.Register("LockdownChat-"+d.app.st.id[:8], serviceType, "local.", d.app.tlsPort, d.txt(), realCards())
+}
+
 // Again announces the server on the networks this computer has now.
 func (d *Discovery) Again() {
 	d.mu.Lock()
@@ -100,7 +113,7 @@ func (d *Discovery) Again() {
 		d.srv.Shutdown()
 		d.srv = nil
 	}
-	srv, err := zeroconf.Register("LockdownChat-"+d.app.st.id[:8], serviceType, "local.", d.app.tlsPort, d.txt(), nil)
+	srv, err := d.register()
 	if err != nil {
 		log.Print("discovery: ", err)
 		return
@@ -145,7 +158,7 @@ func (a *App) watchNetwork(ctx context.Context) {
 		if cur := list(); cur != last || !tried && cur != "" {
 			last, tried = cur, true
 			a.noteAddress()
-			a.mdns.Again()
+			a.signalChanged(true)
 			a.mesh.Redial()
 		}
 	}
@@ -164,7 +177,7 @@ func (d *Discovery) Update() {
 func (d *Discovery) On() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.srv != nil
+	return d.srv != nil || d.again != nil && d.app.st.Settings().Quiet
 }
 
 func (d *Discovery) Stop() {

@@ -351,7 +351,7 @@ func (x *radioRun) envelope(raw []byte) {
 	if _, ok := h.st.Member(from); !ok {
 		x.link1().WantCard(env.From[:8])
 	}
-	fx, code := h.accept(raw, env, func() bool { return h.take(h.news, "radio:"+x.Addr, 120, 1) })
+	fx, code := h.accept(raw, env, "radio:"+x.Addr, func() bool { return h.take(h.news, "radio:"+x.Addr, 120, 1) })
 	if code == "" {
 		h.Notify(fx)
 	}

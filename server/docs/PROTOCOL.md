@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 9. Server 0.4.1 implements it, apart from calls and push-to-talk, which live in the apps. Draft 9 says when a server uses slow radios (section 5). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 9. Server 0.5.1 implements it, apart from calls and push-to-talk, which live in the apps. Draft 9 says when a server uses slow radios (section 5), adds a login signature that names the certificate (section 3), changes how servers use `upto` (section 5), and describes how a server makes itself known (`BEACON.md`). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -95,6 +95,7 @@ The recipient's app sends a receipt after it has stored a type 1 message. Types 
 ### Discovery and pairing
 
 - mDNS: type `_lockdownchat._tcp`, on the TLS port. TXT records: `v=1`, `id` server id, `http` browser port, `fp` certificate fingerprint.
+- The records are signed, and the same signal also goes out by UDP broadcast (port 47655), Bluetooth and a name for browsers: see `BEACON.md`.
 - Reserved for direct links between phones, and not used by the server: UDP 47653, TCP 47654 and the mDNS type `_lockdownpeer._tcp`.
 - The QR code is a link that a browser can open and the app can read:
   `http://IP:PORT/#id=..&tls=7443&fp=..&c=..&w=..&p=..`
@@ -112,9 +113,10 @@ The recipient's app sends a receipt after it has stored a type 1 message. Types 
 
 Every message is a JSON text frame with a `t` field, at most 256 KiB. Ignore unknown `t` values.
 
-1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms}`
+1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms,"auth":2}`. `auth` 2 says that the server knows the login signature that names the certificate. It is missing before server 0.4.3.
 2. Phone: `{"t":"auth","v":1,"card":{card},"sig":b64,"joinProof":hex,"roomAfter":0,"membersAfter":0}`
-   - `sig` = Ed25519 over `"LDC1-auth\n" + serverId + "\n" + nonce`
+   - Over TLS: add `"fp":hex64`, the fingerprint of the certificate **that the phone sees on this connection**, and `sig` = Ed25519 over `"LDC1-auth-tls\n" + serverId + "\n" + nonce + "\n" + fp`. The server compares with its own. The app uses the older form only when `auth` 2 is missing **and** the certificate matches a fingerprint that it trusts from the QR code or an earlier connection. Without a trusted fingerprint and without `auth` 2 it does not log in, and tells the person that the server needs an update.
+   - In the browser page, which has no TLS, and in apps from before draft 9: no `fp`, and `sig` = Ed25519 over `"LDC1-auth\n" + serverId + "\n" + nonce`
    - `joinProof` = HMAC-SHA256, keyed with the join code (upper case, no dashes), over `"LDC1-join\n" + nonce + "\n" + signKey(b64)`. Needed only when `join` is `code` and **this server** has not let the member in before. Being known in the neighbourhood is not enough, so a phone that moves to such a server asks its owner for that server's code.
    - `roomAfter` and `membersAfter` are the last positions saved **for this server** (`serverId`), zero the first time.
 3. Server: `{"t":"ready","id":hex64,"name","keepDays":7,"maxBlob":26214400}`, or an error and then it closes.
@@ -159,7 +161,7 @@ Files: after the ticket, `PUT /v1/blob/{id}` with exactly the announced size wit
 
 When the owner turns Bluetooth on, the server speaks the phones' own link protocol (`BLE-LINK.md` in the Android project, version 1):
 
-- The computer only scans and connects. It never advertises, so the phone is always the peripheral.
+- The computer only scans and connects, so the phone is always the peripheral. What it advertises (`BEACON.md`) cannot be connected to.
 - Its `AUTH` frame has one more field: `{"card","sig","server":true}`. The card's `signKey` is the `serverId`. Show it as a computer and not as a person: nobody can write to it.
 - The phone sends its card only after a valid `AUTH` from the computer. If the phone's owner has not approved that computer, the phone closes the link without sending its card, and asks its owner once.
 - It offers mail and recent public messages with `HAVE`, and sends only what the phone asks for with `WANT`. It delivers private mail only to its owner, and only after `GRANT`. `ACKS` stops an envelope for the whole neighbourhood.
@@ -171,15 +173,19 @@ When the owner turns Bluetooth on, the server speaks the phones' own link protoc
 ### Error codes
 
 - These close the connection: `bad_request` `bad_version` `bad_card` `bad_signature` `bad_code` `join_closed` `blocked` `rate_limited` `server_full` `server_error`, and `replaced` (the identity was opened elsewhere; do not reconnect automatically).
-- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `storage_full` `slow_down` (retry after a few seconds, then less and less often) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`. When at least three people, and more than half, are ahead, the server takes its own clock to be wrong and accepts) `blocked_sender`.
+- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `storage_full` `slow_down` (retry after a few seconds, then less and less often) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`. When at least three people whom the server has known for more than a day, and more than half of those, are ahead, the server takes its own clock to be wrong and accepts) `blocked_sender`.
 
 ### Limits
 
 - 60 envelopes a minute per connection, with a first burst of 120. The public room takes 10 a minute from one sender.
 - 4 MiB of new envelopes per **sender** at once, then 100 bytes a second. That is about 50 full voice messages in a row, then about 100 a day. Past it the answer is `slow_down`, whoever brings the envelope. Double the wait after each `slow_down`, up to 5 minutes. A repeat of a stored envelope costs nothing.
-- When a server holds more than 4 GiB of messages, it answers `storage_full` to envelopes over 8 KiB. Text still goes through.
+- When a server holds more than 4 GiB of messages, it answers `storage_full` to envelopes over 8 KiB. Text still goes through. Above 5 GiB, only text from people it has known for more than a day does.
 - A server keeps an envelope for the shorter of its lifetime and `keepDays`, counted from its arrival and not from the sender's clock.
 - An identity works on every open server of the neighbourhood without joining again. A server with a code or closed joining lets in only the people it admitted itself. The same envelope can arrive from two servers, so ignore repeats.
+- People whom a server has known for less than a day share 64 MiB of envelopes, then 5 KiB a second, and 500 MiB of files a day with the other newcomers behind the same address. An IPv6 address counts by its /64.
+- An inbox holds 5000 envelopes, at most 500 from one sender. In a full one, senders to whom the owner has written come first, then people known for more than a day, then others, and within a group whoever has fewer waiting.
+- At most 8 unfinished uploads per person.
+- When too many connections have not logged in yet, the oldest of them is closed. When 1000 people are connected, the one who joined last gives way.
 
 ## 4. The neighbourhood and calls
 
@@ -278,9 +284,10 @@ There is no central server. Each server has an Ed25519 identity and its own numb
 - Connection: `wss://IP:tlsPort/v1/peer`, with a shared network key (16 characters) that is never sent:
   1. Receiver: `{"t":"hello","id","name","nonce"}`
   2. Caller: `{"t":"auth","id","name","nonce","mac"}` with `mac = HMAC(key, "LDC1-peer-c\n"+nonceS+"\n"+nonceC+"\n"+idS+"\n"+idC+"\n"+fpS)`
-  3. Receiver: `{"t":"ok","mac"}` over the same text with `LDC1-peer-s`. The certificate fingerprint `fpS` in it exposes anyone in the middle.
-- Synchronisation: `have {vec:{o:s}}` announces, `want {o,after}` asks, `entries {o,upto,list}` answers. Asking after an announcement keeps every neighbour from sending the same entry.
-- Files are not copied to everyone. `blob.get {id,path}` asks the neighbour closest to the origin, which answers with `blob.data` at a lower priority than chat.
+  3. Receiver: `{"t":"ok","name","mac"}` over the same text with `LDC1-peer-s`. The certificate fingerprint `fpS` in it exposes anyone in the middle.
+- Synchronisation: `have {vec:{o:s}}` announces, `want {o,after}` asks, `entries {o,upto,list}` answers. A server moves its position only to the number of a signed entry that it holds. `upto` says that this neighbour has nothing more up to there, and is remembered for that link alone. The one exception is the server's own log: if a neighbour once saw higher numbers, it continues after them, but never above its clock in milliseconds. Asking after an announcement keeps every neighbour from sending the same entry.
+- Files are not copied to everyone. `blob.get {id,path}` asks the neighbour closest to the origin, which answers with `blob.data` at a lower priority than chat. The question has a number `r`, and the answer repeats it, so that the rest of an interrupted transfer is not taken for a new one (from 0.5.1). A new question about the same file, or `blob.stop {id,r}`, ends the earlier answer.
+- An answer can leave out entries that expired, or that the neighbour holds back. A server remembers each part that was passed over for as long as messages are kept, and asks its neighbours for it one after the other with `want {o,after,upto}`, on every new link and again every hour. `filled {o}` tells neighbours that such a part has arrived. Versions before 0.5.0 ignore `upto` in the question.
 - After a split or a power cut, `have` and `want` fill the gap, within the time that messages are kept.
 - `beat {o,n,v,ids}`: a heartbeat every 20 seconds that spreads through the neighbourhood, with the list of connected people when it changed. The first copy to arrive shows the fastest way to that server, and `live` and `path` follow it.
 - `got {n}` confirms video and file bytes. The sending window shrinks when delay grows, so chat and voice do not wait behind video.
@@ -298,8 +305,38 @@ An envelope that was heard by a radio is not sent again by the same radio. Air t
 
 A server cannot sign an acknowledgement for a person. A message that crossed by radio therefore stays waiting on the first server until the two are linked, the recipient's phone brings a signed acknowledgement, or it expires.
 
-## 6. Known security limits
+## 6. Updates without internet
 
+Servers and phones pass new versions to each other. What is trusted is the maker's signature, not the one who brings the file. Nothing is installed until the owner of the device agrees.
+
+**A release** is `{"release":b64,"sig":b64}`. `sig` is Ed25519 over `"LDC1-release\n"` followed by the decoded bytes of `release`, by a key that is built into the server and the app. Verify those exact bytes before parsing them. They are JSON:
+
+`{"product":"android|server","edition":"public","version":"1.2.3","code":n,"at":ms,"notes":"...","files":[{"name","system","arch","size","sha256"}]}`
+
+- `code` grows with every release: Android's `versionCode`, or 1.2.3 as 1002003 for the server. Never go back to a lower one. `android` has exactly one file.
+- `edition` keeps builds that must not replace each other apart. Take only your own.
+- A file counts only when its size and SHA-256 match. Check them again right before installing.
+- `at` is for display. A device cannot know that a newer version exists somewhere else, so someone who controls the network can delay an update, but cannot change one.
+
+**Phone and server** (either port, no login):
+
+- `GET /v1/release/{product}`: the newest release that is whole on this server, or 404.
+- `GET /v1/release/file/{sha256}`: a file of it. Takes `Range`.
+- `POST /v1/release` with a release that the phone brings from another house: `{"need":[{"sha256","have":bytes}]}`, 409 if the server has this version or a newer one, 400 if it is not valid. Then `PUT /v1/release/file/{sha256}?from=have`: 204, or 400 when cut short or changed, or 416 when `from` is past what is stored, or 429 when too many uploads are under way. Send a random word of your own as the header `LDC-Sender` on both: it keeps your unfinished file apart, so nobody else can spoil or stop it. Without it, the address counts. An upload has to bring 64 KiB every 30 seconds. An address can have 4 uploads under way, so phones behind one repeater that hides their addresses can make each other wait.
+- An app that is already installed gives its own package file, so every updated phone can carry the update.
+
+**Server and server:** `rel {rel:[releases]}` after the link is made and whenever a new one is whole. The other side asks for each missing file with `blob.get {id:sha256,n:first byte}` and gets `blob.data` as for any file, at the same low priority. A server announces a release only when it has all its files, for every system, so the next one can take it from there. Servers before this version ignore `rel`. The files of the two products come side by side. Every 30 seconds a server compares its neighbours, and changes over when another one that has the file is untried or more than twice as fast. When a file with parts from several neighbours turns out wrong, it takes the file again from one at a time, to learn which one is at fault. A server that knows the neighborhood key can still delay an update with wrong files, because a file is checked only when it is complete. It cannot get one installed.
+
+An `app.apk` that the owner put on the server stays the one that phones download, unless the signed one has a higher version code.
+
+**The app** checks the package name, the version code, and that the signing certificate is its own, then gives the package to Android, which asks the user.
+
+**The server** installs only when its owner presses the button on the control page. It unpacks the new program beside the present one, runs it once with `-version`, closes, and renames it into the same place, so firewall rules and the automatic start stay valid. If the new one does not come up within 90 seconds, the earlier one is put back. The earlier one is kept until the new one has run for 10 minutes; if the new one is started more than 4 times without getting that far, the earlier one comes back by itself. A version must therefore leave data that the version before it can still read.
+
+## 7. Known security limits
+
+- Whoever has the update key can offer a program to every device. It is kept outside the code. Losing it means that people must install the next version by hand.
+- An update that a device refuses is not reported to anyone.
 - The join rule protects one server, not the neighbourhood. Whoever joins through an open server cannot enter a server with a code, but can still read and write the public room that all linked servers share, and can write to its members.
 - A server sees who writes to or calls whom, and when. It does not see private content.
 - Everyone who holds the network key is trusted to run the network. They can flood it, claim that a person is present, or drop messages. They cannot read private messages or forge anyone's.
@@ -307,5 +344,9 @@ A server cannot sign an acknowledgement for a person. A message that crossed by 
 - Ed25519 signatures are classical. A future quantum computer could impersonate an identity at that time, but could not decrypt today's messages.
 - ML-KEM is a published standard (FIPS 203). The X-Wing combination is an IETF draft and not yet an RFC. If ML-KEM turned out to be flawed, X25519 would still protect the messages.
 - The public room is not private.
-- The browser page arrives over plain HTTP, so whoever controls the network can change it. The phone app with a pinned fingerprint does not have this problem.
+- The browser page arrives over plain HTTP. Whoever controls the network can change it, and so take the person's keys, read their messages and write in their name. Another device that later has the same address can read what the browser kept for that address. Any device on the network can also answer to a `lockdown-xxxxxx.local` name.
+- A server of the neighbourhood can hold back messages from the servers that get them only through it. They arrive once there is a link to another server that has them. Links to several neighbours reduce this.
+- A server knows at most 5000 people. Whoever holds the network key can fill that list with invented ones. Those whom a server let in itself keep their place, but people who are known only through other servers can be pushed out or not fit in, and then cannot be written to from there until their server announces them again.
+- An inbox holds 5000 waiting messages. Whoever has had hundreds of identities for a day can fill it, so that others get `queue_full` until the recipient connects. Those whom the recipient has written to go first.
+- Someone behind the same address can open so many connections that a neighbour on a slow link does not manage to log in while it lasts.
 - No independent cryptographer has reviewed this protocol.

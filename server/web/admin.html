@@ -47,6 +47,7 @@
         </div>
         <p>Or type this address in the phone's browser, on the same network:</p>
         <p class="big ltr" id="url"></p>
+        <div id="steadyBox" hidden><p>This address also works on most phones, and stays the same when the numbers change: <b class="ltr" id="steady"></b></p><small>A browser keeps a separate account for each address. Whoever joined with one address should go on using it, or move the account first with “Move my account” in the chat.</small></div>
         <p id="codeLine">Join code: <span class="big ltr" id="code"></span></p>
         <div class="row noprint"><button id="print">Print as a poster</button></div>
         <details class="noprint">
@@ -168,9 +169,23 @@
       <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
       <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
       <button id="saveName" class="main">Save name</button>
+      <div id="signalBox" class="stack">
+        <label class="choice"><input type="checkbox" id="signal"><span>Broadcast this server's name and address, so that nearby phones find it by themselves</span></label>
+        <small id="signalNow" role="status"></small>
+        <p>Check number: <b class="ltr" id="check"></b></p>
+        <small>Anyone can copy a name, but not this number. Someone who joins without scanning the code can compare it with the one on their phone.</small>
+      </div>
       <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake</span></label>
       <small id="alwaysNote"></small>
+      <h3>Updates</h3>
+      <p id="upState" role="status"></p>
+      <p id="upFailed" class="warn" hidden></p>
+      <p id="upNotes" class="notes" hidden></p>
+      <button id="upNow" class="main" hidden></button>
       <p id="apk"></p>
+      <button id="upPick">Add an update file</button>
+      <input type="file" id="upFile" accept=".zip" hidden>
+      <small>Linked computers pass updates to each other and to phones, without internet. Only updates signed by the makers of Lockdown Chat are accepted, and nothing is installed until its owner agrees.</small>
       <small id="info"></small>
     </section>
   </div>

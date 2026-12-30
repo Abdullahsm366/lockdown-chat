@@ -1,17 +1,20 @@
-<!-- server 0.4.1 -->
+<!-- server 0.5.1 -->
+**Security fixes. Everyone who runs an earlier version should update, and so should their neighbours.**
+
 New in this version:
 
+- The server announces its name and address, so phones find it. You can turn that off or hide the name.
+- A lasting address for browsers, such as `http://lockdown-3fa2c1.local`.
+- Updates can travel between linked servers and phones without internet. They are signed, and install only when the owner agrees. Install this version by hand; updates of this kind start with the version after it.
 - One bridge for everything: cable, Wi-Fi, Bluetooth, LoRa (Meshtastic) and two-way radio (KISS modem) work at the same time, and a message that arrives by one goes on by the others. Radios carry short messages only and stay off until you add one.
-- The control page shows for each technology whether it works, is off, or needs a device.
-- Fixed: sender names in the public room after a reload, and a clear message when Wi-Fi is turned off.
-- The server can offer the Android app to phones without internet: put `app.apk` next to the program or in the data folder.
+- The control page shows for each technology whether it works, is off, or needs a device. It no longer shows the addresses of virtual machines, and says clearly when Wi-Fi is turned off on Windows.
+- You can share a Wi-Fi password with one person in a private chat.
 - The browser page plays voice messages, sound and video that others send. It cannot record. An interrupted file upload continues from where it stopped.
-- You can share a Wi-Fi password with one person in a private chat. The control page asks which network the phones are on when the computer is on more than one.
-- New look for the pages, and a browser no longer keeps the old look after an update.
-- Each sender has a size limit, so large messages cannot fill the servers of a neighbourhood.
-- Updated privacy policy.
+- Updated privacy policy and terms.
 
-**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. Version 0.3.2 also ran on one real Windows computer, and one phone connected to it through a router. This version has not been tried on real Windows or macOS computers, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+The Android app has no public download yet. Phones use the chat page in their browser.
+
+**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. Versions 0.3.2 to 0.4.2 also ran on one real Windows computer, and one phone connected to 0.3.2 through a router. It has not been tried on real macOS computers, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
 A join code protects one computer only. The public room is shared by all linked computers, so anyone who joins through an open computer can read and write there.
 

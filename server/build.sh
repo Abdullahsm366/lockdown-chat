@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 rm -rf dist && mkdir dist
 b() { # os arch output [ldflags]
-  CGO_ENABLED=0 GOOS=$1 GOARCH=$2 GOARM=7 go build -trimpath -ldflags "-s -w $4" -o "dist/$3" .
+  CGO_ENABLED=0 GOOS=$1 GOARCH=$2 GOARM=7 go build -trimpath -ldflags "-s -w -X main.edition=${EDITION:-public} $4" -o "dist/$3" .
 }
 b windows amd64 lockdown-server-windows.exe "-H windowsgui"
 b windows arm64 lockdown-server-windows-arm.exe "-H windowsgui"

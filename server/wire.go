@@ -40,6 +40,11 @@ func (c Card) check() ed25519.PublicKey {
 	return sk
 }
 
+// authPayloadTLS also names the certificate the phone sees, so the signature is good on that connection only.
+func authPayloadTLS(serverID, nonce, fp string) []byte {
+	return []byte("LDC1-auth-tls\n" + serverID + "\n" + nonce + "\n" + fp)
+}
+
 func authPayload(serverID, nonce string) []byte {
 	return []byte("LDC1-auth\n" + serverID + "\n" + nonce)
 }

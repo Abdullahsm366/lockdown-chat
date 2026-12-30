@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -25,6 +26,8 @@ type Addr struct {
 	Iface string `json:"iface"`
 	Kind  string `json:"kind"` // wired | wifi | hotspot, or empty for others
 	score int
+	// Virtual marks the networks of virtual machines and tunnels, which phones cannot reach.
+	Virtual bool `json:"-"`
 }
 
 // localAddrs lists this computer's IPv4 addresses, the most likely Wi-Fi or router address first.
@@ -55,20 +58,48 @@ func localAddrs() []Addr {
 			if isHotspotIP(n.IP.String()) {
 				kind = "hotspot"
 			}
+			virtual := virtualCard(i.Name, kind, n.IP.String() == routed)
+			if virtual {
+				kind = ""
+				s -= 4
+			}
 			if kind != "" {
 				s++
-			}
-			if isVirtual(i.Name) {
-				s -= 4
 			}
 			if n.IP.IsLinkLocalUnicast() {
 				s -= 8
 			}
-			out = append(out, Addr{IP: n.IP.String(), Iface: i.Name, Kind: kind, score: s})
+			out = append(out, Addr{IP: n.IP.String(), Iface: i.Name, Kind: kind, score: s, Virtual: virtual})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].score > out[j].score })
 	return out
+}
+
+const kindVirtual = "virtual" // from ifaceKind, where the system knows more than the name says
+
+// virtualCard tells whether a card leads only to virtual machines or a tunnel. Hyper-V can put the real
+// network of a computer behind a virtual card, and then that card has the way out.
+func virtualCard(name, kind string, routed bool) bool {
+	if routed && strings.HasPrefix(strings.ToLower(name), "vethernet") {
+		return false
+	}
+	return kind == kindVirtual || isVirtual(name)
+}
+
+// realCards lists the cards on which this server announces itself.
+func realCards() (out []net.Interface) {
+	virtual := map[string]bool{}
+	for _, a := range localAddrs() {
+		virtual[a.Iface] = a.Virtual
+	}
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		if v, known := virtual[i.Name]; known && !v && i.Flags&net.FlagMulticast != 0 {
+			out = append(out, i)
+		}
+	}
+	return
 }
 
 // NetCard is a network card of this computer, connected or not.
@@ -92,7 +123,7 @@ func netCards() []NetCard {
 				}
 			}
 		}
-		if c.Kind == "" || isVirtual(i.Name) || c.Kind == "hotspot" && len(c.IPs) == 0 {
+		if c.Kind == "" || c.Kind == kindVirtual || isVirtual(i.Name) || c.Kind == "hotspot" && len(c.IPs) == 0 {
 			continue
 		}
 		out = append(out, c)
