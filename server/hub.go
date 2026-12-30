@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,6 +32,15 @@ const (
 	sizeBurst     = 4 << 20 // about 50 full voice messages
 	sizePerSec    = 100     // about 8 MB a day
 	smallEnvelope = 8 << 10
+
+	// People known here for less than a day share an allowance with the others behind the same address.
+	newBurst      = 64 << 20
+	newPerSec     = 5 << 10
+	newFilesBurst = 500 << 20
+	newFilesSec   = newFilesBurst / 86400.0
+
+	maxKnock     = 1000 // connections that have not said who they are
+	maxKnockAddr = 200  // of which from one address
 )
 
 var blobRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -40,6 +50,7 @@ type clientMsg struct {
 	V            int    `json:"v"`
 	Card         Card   `json:"card"`
 	Sig          string `json:"sig"`
+	FP           string `json:"fp"` // the certificate the phone sees, if it signed that too
 	JoinProof    string `json:"joinProof"`
 	RoomAfter    uint64 `json:"roomAfter"`
 	MembersAfter uint64 `json:"membersAfter"`
@@ -59,6 +70,8 @@ type clientMsg struct {
 
 type conn struct {
 	id           string
+	ip           string
+	since        int64 // when the person first joined
 	ws           *websocket.Conn
 	out          chan any
 	wake         chan struct{}
@@ -134,9 +147,10 @@ type Hub struct {
 	st     *Store
 	mesh   *Mesh
 	bridge *Bridge // phones reached over Bluetooth
+	radios *Radios // LoRa and packet radio
 	mu     sync.Mutex
 	conns  map[string]*conn
-	open   int
+	door   map[*knock]bool
 	fails  map[string]*bucket // wrong codes and signatures, per IP
 	news   map[string]*bucket // new identities, per IP
 	rooms  map[string]*bucket // public room messages, per sender
@@ -145,7 +159,61 @@ type Hub struct {
 }
 
 func newHub(st *Store) *Hub {
-	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, clock: map[string]bool{}}
+	return &Hub{st: st, conns: map[string]*conn{}, door: map[*knock]bool{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, clock: map[string]bool{}}
+}
+
+// knock is a connection that has not yet said who it is.
+type knock struct {
+	addr string
+	at   time.Time
+	shut func()
+}
+
+// knock registers such a connection and returns the call that ends the wait. When too many wait, the oldest leaves.
+func (h *Hub) knock(addr string, shut func()) func() {
+	k := &knock{addr, time.Now(), shut}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	per := map[string]int{}
+	for x := range h.door {
+		per[x.addr]++
+	}
+	from := ""
+	if per[addr] >= maxKnockAddr {
+		from = addr
+	} else if len(h.door) >= maxKnock {
+		for a, n := range per {
+			if n > per[from] {
+				from = a
+			}
+		}
+	}
+	if from != "" {
+		var old *knock
+		for x := range h.door {
+			if x.addr == from && (old == nil || x.at.Before(old.at)) {
+				old = x
+			}
+		}
+		delete(h.door, old)
+		old.shut()
+	}
+	h.door[k] = true
+	return func() { h.mu.Lock(); delete(h.door, k); h.mu.Unlock() }
+}
+
+// addrKey is the address that limits are counted for. One home has a whole IPv6 /64 to choose from.
+func addrKey(r *http.Request) string {
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = a.Unmap().WithZone(""); a.Is6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return a.String()
 }
 
 func (h *Hub) take(m map[string]*bucket, key string, max, perSec float64) bool {
@@ -189,17 +257,11 @@ type obj = map[string]any
 func errMsg(code string) obj { return obj{"t": "error", "code": code} }
 
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
-	h.mu.Lock()
-	full := h.open >= maxConns
-	if !full {
-		h.open++
-	}
-	h.mu.Unlock()
-	if full {
-		http.Error(w, "busy", http.StatusServiceUnavailable)
-		return
-	}
-	defer func() { h.mu.Lock(); h.open--; h.mu.Unlock() }()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ip := addrKey(r)
+	enter := h.knock(ip, cancel)
+	defer enter()
 
 	// Accept refuses browser requests from another origin by default.
 	ws, err := websocket.Accept(w, r, nil)
@@ -208,11 +270,11 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(maxFrame)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	c, code := h.handshake(ctx, ws, ip)
+	fp := ""
+	if r.TLS != nil {
+		fp = h.mesh.fp
+	}
+	c, code := h.handshake(ctx, ws, ip, fp)
 	if code != "" {
 		writeJSON(ctx, ws, errMsg(code))
 		ws.Close(websocket.StatusPolicyViolation, code)
@@ -222,9 +284,26 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.cancel = cancel
+	enter()
 
 	h.mu.Lock()
 	old := h.conns[c.id]
+	if old == nil && len(h.conns) >= maxConns { // whoever joined last gives way
+		last := c
+		for _, x := range h.conns {
+			if x.since > last.since {
+				last = x
+			}
+		}
+		if last == c {
+			h.mu.Unlock()
+			writeJSON(ctx, ws, errMsg("server_full"))
+			ws.Close(websocket.StatusPolicyViolation, "server_full")
+			return
+		}
+		delete(h.conns, last.id)
+		last.cancel()
+	}
 	h.conns[c.id] = c
 	online := make([]string, 0, len(h.conns))
 	for id := range h.conns {
@@ -261,20 +340,18 @@ func (h *Hub) drop(c *conn) {
 	}
 	h.mu.Unlock()
 	if mine {
+		h.st.Seen(c.id)
 		h.mesh.PeopleChanged()
 		h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": false})
 	}
 }
 
-func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*conn, string) {
-	if h.locked(ip) {
-		return nil, "rate_limited"
-	}
+func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip, fp string) (*conn, string) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	set := h.st.Settings()
 	nonce := randomHex(32)
-	if writeJSON(ctx, ws, obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now()}) != nil {
+	if writeJSON(ctx, ws, obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now(), "auth": 2}) != nil {
 		return nil, ""
 	}
 	_, raw, err := ws.Read(ctx)
@@ -288,16 +365,16 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 	if m.V != protoVersion {
 		return nil, "bad_version"
 	}
-	fail := func(code string) (*conn, string) {
-		h.take(h.fails, ip, 60, 1)
-		return nil, code
-	}
 	pub := m.Card.check()
 	if pub == nil {
-		return fail("bad_card")
+		return nil, "bad_card"
 	}
-	if !ed25519.Verify(pub, authPayload(h.st.id, nonce), decodeKey(m.Sig, 64)) {
-		return fail("bad_signature")
+	signed := authPayload(h.st.id, nonce)
+	if m.FP != "" { // the certificate counts, and not what the phone says about it
+		signed = authPayloadTLS(h.st.id, nonce, fp)
+	}
+	if !ed25519.Verify(pub, signed, decodeKey(m.Sig, 64)) {
+		return nil, "bad_signature"
 	}
 	id := hex.EncodeToString(pub)
 	if h.st.Blocked(id) {
@@ -308,8 +385,12 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 		switch set.Join {
 		case "open":
 		case "code":
+			if h.locked(ip) {
+				return nil, "rate_limited"
+			}
 			if subtle.ConstantTimeCompare([]byte(joinProof(nonce, set.JoinCode, m.Card.SignKey)), []byte(m.JoinProof)) != 1 {
-				return fail("bad_code")
+				h.take(h.fails, ip, 60, 1)
+				return nil, "bad_code"
 			}
 		default:
 			return nil, "join_closed"
@@ -330,7 +411,8 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, ip string) (*co
 		return nil, "server_error"
 	}
 	h.Notify(fx)
-	c := &conn{id: id, ws: ws, out: make(chan any, 1024), wake: make(chan struct{}, 1), roomAfter: m.RoomAfter, membersAfter: m.MembersAfter, bucket: newBucket(120, 1),
+	m2, _ := h.st.Member(id)
+	c := &conn{id: id, ip: ip, since: m2.Joined, ws: ws, out: make(chan any, 1024), wake: make(chan struct{}, 1), roomAfter: m.RoomAfter, membersAfter: m.MembersAfter, bucket: newBucket(120, 1),
 		live: newLiveQueue(), flow: newFlow(), bytes: newBucket(2*liveBytesSec, liveBytesSec)}
 	c.rtt.Store(-1)
 	return c, ""
@@ -606,7 +688,7 @@ func (h *Hub) send(c *conn, b64 string) {
 	}
 	id, to := hex.EncodeToString(env.ID[:]), hex.EncodeToString(env.To[:])
 	refuse := func(code string) { c.push(obj{"t": "error", "code": code, "id": id, "to": to}) }
-	fx, code := h.accept(raw, env, c.bucket.take)
+	fx, code := h.accept(raw, env, c.ip, c.bucket.take)
 	if code != "" {
 		refuse(code)
 		return
@@ -625,13 +707,20 @@ func (h *Hub) clockVote(from string, ahead bool) bool {
 		clear(h.clock)
 	}
 	h.clock[from] = ahead
-	odd := 0
-	for _, x := range h.clock {
+	if h.st != nil && h.st.Newcomer(from) {
+		return false // the owner is told, and people who are known decide
+	}
+	odd, all := 0, 0
+	for id, x := range h.clock {
+		if h.st != nil && h.st.Newcomer(id) {
+			continue
+		}
+		all++
 		if x {
 			odd++
 		}
 	}
-	return odd >= 3 && odd > len(h.clock)/2
+	return odd >= 3 && odd > all/2
 }
 
 // clockOdd counts the people whose clock is far ahead of this computer's.
@@ -647,8 +736,9 @@ func (h *Hub) clockOdd() int {
 	return n
 }
 
-// accept applies the same rules to an envelope whichever way it came: Wi-Fi, cable or Bluetooth.
-func (h *Hub) accept(raw []byte, env *Envelope, rate func() bool) (Effects, string) {
+// accept applies the same rules to an envelope whichever way it came: Wi-Fi, cable, Bluetooth or radio.
+// src is the address or the radio that brought it.
+func (h *Hub) accept(raw []byte, env *Envelope, src string, rate func() bool) (Effects, string) {
 	from := hex.EncodeToString(env.From[:])
 	n := uint64(now())
 	const day = 86400000
@@ -664,8 +754,12 @@ func (h *Hub) accept(raw []byte, env *Envelope, rate func() bool) (Effects, stri
 		return Effects{}, "slow_down"
 	}
 	known := h.st.Known(env)
-	if !known && len(raw) > smallEnvelope && h.st.logFull() {
-		return Effects{}, "storage_full"
+	fresh := !known && h.st.Newcomer(from)
+	if size := h.st.LogSize(); !known && size > h.st.maxLog && len(raw) > smallEnvelope || fresh && size > h.st.maxLog+1<<30 {
+		return Effects{}, "storage_full" // text has room for longer, and from people who are known always
+	}
+	if fresh && !h.takeN(h.sizes, "new "+src, float64(len(raw)), newBurst, newPerSec) {
+		return Effects{}, "slow_down"
 	}
 	// Every server of the neighbourhood keeps a copy for days, so size matters more than count.
 	// A repeat costs nothing: it is not stored again, and a carrier must not use up the sender's share.
@@ -694,6 +788,9 @@ func (h *Hub) Notify(fx Effects) {
 	h.mu.Unlock()
 	if h.bridge != nil {
 		h.bridge.Notify(fx)
+	}
+	if h.radios != nil && (fx.Room || len(fx.Inbox) > 0) {
+		h.radios.Notify()
 	}
 	if fx.Log && h.mesh != nil {
 		h.mesh.Changed()

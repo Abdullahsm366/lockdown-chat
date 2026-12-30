@@ -33,6 +33,7 @@ var webFS embed.FS
 const caps = "chat,file,live"
 
 type App struct {
+	exe       string // this program
 	apkBeside string // an app.apk next to the program, used when the data folder has none
 	always    Always
 	st        *Store
@@ -44,6 +45,9 @@ type App struct {
 	certFP    string
 	apk       string // optional Android app file that phones can download without internet
 	mdns      *Discovery
+	announce  bool // false when discovery is turned off on the command line
+	beacon    *Beacon
+	local     *LocalName
 	bridge    *Bridge
 	hotspot   *Hotspot
 	stop      func()
@@ -189,6 +193,7 @@ func (a *App) public() *http.ServeMux {
 		reply(w, obj{"app": "lockdownchat", "v": protoVersion, "serverId": a.st.id, "name": s.PublicName(), "caps": caps, "tlsPort": a.tlsPort, "fp": a.certFP})
 	})
 	mux.HandleFunc("GET /v1/ws", a.hub.ServeWS)
+	a.mesh.up.routes(mux)
 	mux.HandleFunc("GET /app.apk", func(w http.ResponseWriter, r *http.Request) {
 		path := a.apkFile()
 		if path == "" {
@@ -207,12 +212,22 @@ func (a *App) public() *http.ServeMux {
 
 // apkFile finds the Android app that this server offers to phones, or gives "".
 func (a *App) apkFile() string {
+	own := ""
 	for _, p := range []string{a.apk, a.apkBeside} {
 		if s, err := os.Stat(p); p != "" && err == nil && s.Mode().IsRegular() {
-			return p
+			own = p
+			break
 		}
 	}
-	return ""
+	if a.mesh == nil {
+		return own
+	}
+	// Anyone can bring a signed app, also an old one. It replaces the owner's file only when it is surely newer.
+	p, code := a.mesh.up.APK()
+	if mine := apkCode(own); p != "" && (own == "" || mine > 0 && mine < code) {
+		return p
+	}
+	return own
 }
 
 // appRoutes serves the TLS port: phone apps and neighbouring servers.
@@ -294,7 +309,21 @@ func (a *App) putBlob(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "storage", http.StatusInternalServerError)
 		return
 	}
-	n, err := io.Copy(f, http.MaxBytesReader(w, r.Body, m.Size-from))
+	fresh, src, n := a.st.Newcomer(m.Owner), addrKey(r), int64(0)
+	body := http.MaxBytesReader(w, r.Body, m.Size-from)
+	for err == nil {
+		const step = 4 << 20
+		if a.st.blobBytes()+step > maxBlobTotal+maxBlobSize || fresh && !a.hub.takeN(a.hub.sizes, "files "+src, float64(min(step, m.Size-from-n)), newFilesBurst, newFilesSec) {
+			http.Error(w, "storage", http.StatusInsufficientStorage)
+			return
+		}
+		var k int64
+		k, err = io.CopyN(f, body, step)
+		n += k
+	}
+	if err == io.EOF {
+		err = nil
+	}
 	if big := new(http.MaxBytesError); errors.As(err, &big) {
 		f.Truncate(0)
 	}
@@ -401,6 +430,7 @@ func (a *App) routes() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(png)
 	}))
+	mux.HandleFunc("POST /admin/update", a.localOnly(a.mesh.up.takeBundle))
 	mux.HandleFunc("POST /admin/api/{action}", a.localOnly(a.adminAction))
 	return headers(mux)
 }
@@ -418,7 +448,12 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 		blocked = append(blocked, obj{"id": m.SignKey, "name": m.Name})
 	}
 	addrs := []obj{}
-	for _, x := range localAddrs() {
+	list := localAddrs()
+	reachable := slices.ContainsFunc(list, func(x Addr) bool { return !x.Virtual })
+	for _, x := range list {
+		if x.Virtual && reachable {
+			continue // no phone can reach it
+		}
 		addrs = append(addrs, obj{"ip": x.IP, "iface": x.Iface, "kind": x.Kind, "wifi": first(a.wifiFor(x.IP)), "url": a.base(x.IP), "peer": net.JoinHostPort(x.IP, strconv.Itoa(a.tlsPort))})
 	}
 	links, manual := a.mesh.View()
@@ -426,9 +461,9 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	waiting, bytes := a.st.Stats()
 	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
-		"cards": netCards(), "bluetooth": a.bridge.State(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
-		"always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
-		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version})
+		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
+		"signal": a.signalView(), "always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
+		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "updates": a.mesh.up.View()})
 }
 
 func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
@@ -456,7 +491,10 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = a.st.UpdateSettings(func(s *Settings) { s.Name, s.HideName = name, in.On })
-		a.mdns.Update()
+		a.signalChanged(false)
+	case "announce":
+		err = a.st.UpdateSettings(func(s *Settings) { s.Quiet = !in.On })
+		a.signalChanged(true)
 	case "rotate":
 		err = a.st.UpdateSettings(func(s *Settings) { s.JoinCode = newCode(12) })
 	case "join":
@@ -465,6 +503,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = a.st.UpdateSettings(func(s *Settings) { s.Join = in.Mode })
+		a.signalChanged(false)
 	case "wifi":
 		if len(in.Name) > 32 || len(in.Pass) > 63 {
 			bad("too_long")
@@ -504,6 +543,16 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		err = a.hub.Block(in.ID)
 	case "unblock":
 		err = a.st.SetBlocked(in.ID, false)
+	case "radio.ports":
+		reply(w, radioPorts())
+		return
+	case "radio.add":
+		if code := a.hub.radios.Add(RadioSet{Mode: in.Mode, Addr: in.Addr, Call: in.Name}); code != "" {
+			bad(code)
+			return
+		}
+	case "radio.del":
+		err = a.hub.radios.Remove(in.Addr)
 	case "bluetooth":
 		err = a.bridge.Switch(in.On)
 	case "wifi.scan":
@@ -546,6 +595,17 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		err = a.st.UpdateSettings(func(s *Settings) { s.OldIP = "" })
 	case "settings":
 		openSettings(in.Mode)
+	case "update":
+		s, err := a.mesh.up.Prepare(r.Context(), a.exe)
+		if err != nil {
+			log.Print("updates: ", err)
+			bad(updateErr(err))
+			return
+		}
+		next = s
+		reply(w, obj{"ok": true})
+		go a.stop()
+		return
 	case "stop":
 		reply(w, obj{"ok": true})
 		go a.stop()
@@ -561,20 +621,11 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 	reply(w, obj{"ok": true})
 }
 
-func wifiErr(err error) string {
-	for _, k := range []error{errLocation, errNoWifi, errBadPassword, errNotJoined, errUnsupported, errDenied} {
-		if errors.Is(err, k) {
-			return k.Error()
-		}
-	}
-	return "wifi_failed"
-}
-
 func first(a, _ string) string { return a }
 
 func isVirtual(name string) bool {
 	n := strings.ToLower(name)
-	for _, p := range []string{"docker", "loopback", "veth", "br-", "virbr", "vmnet", "vethernet", "wsl", "virtualbox", "vmware", "hyper-v", "utun", "tun", "tap", "tailscale", "zerotier", "bridge"} {
+	for _, p := range []string{"docker", "loopback", "veth", "br-", "virbr", "vmnet", "vethernet", "wsl", "virtualbox", "vbox", "parallels", "vmware", "hyper-v", "utun", "tun", "tap", "tailscale", "zerotier", "bridge"} {
 		if strings.Contains(n, p) {
 			return true
 		}

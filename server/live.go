@@ -161,6 +161,9 @@ func (m *Mesh) onBeat(p *peer, msg peerMsg) {
 	if msg.N <= d.n && (!msg.Full || msg.V <= d.v) {
 		return // the first copy came by the fastest way; later copies stop here
 	}
+	if msg.O == p.id {
+		p.name = cleanName(msg.Name) // an owner who hides it does not say it before the key is proved
+	}
 	d.n, d.name, d.via, d.hops, d.at = max(d.n, msg.N), cleanName(msg.Name), p.id, msg.Hops, time.Now()
 	if msg.Full {
 		d.v, d.ids = msg.V, make(map[string]bool, len(msg.IDs))

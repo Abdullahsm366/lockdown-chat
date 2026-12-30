@@ -25,6 +25,7 @@ type Bridge struct {
 	box  string
 	set  chan struct{}
 	stat radioState
+	cast func() [][]byte // what to advertise, or nil
 
 	talks   map[*phoneTalk]bool
 	cursors map[string]uint64 // per phone, how many people's cards it was sent since the server started
@@ -233,6 +234,22 @@ func (b *Bridge) attach(ctx context.Context, r io.Reader, w io.Writer) error {
 	p := &pipe{w: w}
 	var mu sync.Mutex
 	links := map[uint32]*pipeLink{}
+	if b.cast != nil {
+		wg.Go(func() { // the Bluetooth process ignores a list it already has
+			for t := time.NewTicker(5 * time.Second); ; {
+				raw, _ := json.Marshal(b.cast())
+				if p.send(pipeCast, 0, raw) != nil {
+					return
+				}
+				select {
+				case <-ctx.Done():
+					t.Stop()
+					return
+				case <-t.C:
+				}
+			}
+		})
+	}
 	br := bufio.NewReaderSize(r, 64<<10)
 	for {
 		kind, n, data, err := readPipe(br)

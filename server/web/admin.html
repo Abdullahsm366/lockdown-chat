@@ -47,6 +47,7 @@
         </div>
         <p>Or type this address in the phone's browser, on the same network:</p>
         <p class="big ltr" id="url"></p>
+        <div id="steadyBox" hidden><p>This address also works on most phones, and stays the same when the numbers change: <b class="ltr" id="steady"></b></p><small>A browser keeps a separate account for each address. Whoever joined with one address should go on using it, or move the account first with “Move my account” in the chat.</small></div>
         <p id="codeLine">Join code: <span class="big ltr" id="code"></span></p>
         <div class="row noprint"><button id="print">Print as a poster</button></div>
         <details class="noprint">
@@ -78,7 +79,8 @@
 
     <section class="panel stack">
       <h2>This computer's connections</h2>
-      <ul id="cards" class="list"></ul>
+      <p id="allNote">All of these work at the same time. What arrives by one goes on by the others.</p>
+      <ul id="techs" class="list"></ul>
 
       <div id="wifiBox" class="stack">
         <div class="row"><h3 class="grow">Wi-Fi</h3><button id="scan">Find networks</button></div>
@@ -113,6 +115,22 @@
         <small>While Bluetooth is on and anyone can join, nearby phones with the app can become members without asking you, and so can the people whose cards they carry.</small>
         <ul id="btLinks" class="list"></ul>
       </div>
+
+      <details id="radioBox">
+        <summary>Add a LoRa or two-way radio</summary>
+        <div class="stack">
+          <p>These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Voice messages, video and files stay on Wi-Fi and cable.</p>
+          <small>Names, keys and public room messages can be read by anyone in range. Private messages stay encrypted, but others can see who sends to whom.</small>
+          <form id="radioForm" class="stack">
+            <label class="choice"><input type="radio" name="rmode" value="lora" checked><span>LoRa radio with Meshtastic</span></label>
+            <label class="choice"><input type="radio" name="rmode" value="kiss"><span>Two-way radio through a KISS modem</span></label>
+            <div><label for="rport">Where is it plugged in?</label><select id="rport"></select></div>
+            <div id="raddrBox" hidden><label for="raddr">Its network address</label><input type="text" id="raddr" class="ltr" placeholder="127.0.0.1:8001" autocomplete="off"></div>
+            <div id="rcallBox" hidden><label for="rcall">Your radio call sign <small>it is sent with every packet</small></label><input type="text" id="rcall" class="ltr" maxlength="9" autocomplete="off"></div>
+            <button type="submit" class="main">Start this radio</button>
+          </form>
+        </div>
+      </details>
     </section>
 
     <section class="panel stack">
@@ -151,9 +169,23 @@
       <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
       <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
       <button id="saveName" class="main">Save name</button>
+      <div id="signalBox" class="stack">
+        <label class="choice"><input type="checkbox" id="signal"><span>Broadcast this server's name and address, so that nearby phones find it by themselves</span></label>
+        <small id="signalNow" role="status"></small>
+        <p>Check number: <b class="ltr" id="check"></b></p>
+        <small>Anyone can copy a name, but not this number. Someone who joins without scanning the code can compare it with the one on their phone.</small>
+      </div>
       <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake</span></label>
       <small id="alwaysNote"></small>
+      <h3>Updates</h3>
+      <p id="upState" role="status"></p>
+      <p id="upFailed" class="warn" hidden></p>
+      <p id="upNotes" class="notes" hidden></p>
+      <button id="upNow" class="main" hidden></button>
       <p id="apk"></p>
+      <button id="upPick">Add an update file</button>
+      <input type="file" id="upFile" accept=".zip" hidden>
+      <small>Linked computers pass updates to each other and to phones, without internet. Only updates signed by the makers of Lockdown Chat are accepted, and nothing is installed until its owner agrees.</small>
       <small id="info"></small>
     </section>
   </div>

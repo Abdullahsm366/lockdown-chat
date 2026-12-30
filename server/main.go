@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,12 +26,19 @@ import (
 )
 
 const (
-	version = "0.3.3"
+	version = "0.5.1"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
+// next is the program that takes over after everything here is closed: a new one that the owner chose, or an earlier one.
+var next interface{ Do() error }
+
 func main() {
-	if err := run(); err != nil {
+	err := run()
+	if err == nil && next != nil {
+		err = next.Do()
+	}
+	if err != nil {
 		log.Print(err)
 		if !helperMode() {
 			showError("The server could not start:\n" + err.Error())
@@ -53,7 +62,12 @@ func run() error {
 	keep := flag.Int("keep-days", 7, "days to keep undelivered messages")
 	noBrowser := flag.Bool("no-browser", false, "do not open the control page")
 	helper := flag.String("helper", "", "internal: used by the program itself")
+	ver := flag.Bool("version", false, "print the version and stop")
 	flag.Parse()
+	if *ver {
+		fmt.Println(version, edition)
+		return nil
+	}
 	if *helper != "" {
 		return runHelper(*helper)
 	}
@@ -90,6 +104,17 @@ func run() error {
 			log.SetOutput(f)
 		}
 	}
+	exe, exeErr := os.Executable()
+	if exeErr == nil {
+		exe, exeErr = filepath.EvalSymlinks(exe)
+	}
+	if exeErr == nil {
+		if back := tooManyStarts(filepath.Join(*data, "updates"), exe); back != nil {
+			log.Print("updates: this version keeps stopping, going back to the one before")
+			next = back
+			return nil
+		}
+	}
 	if err := st.Sweep(time.Now()); err != nil {
 		return err
 	}
@@ -119,14 +144,21 @@ func run() error {
 		return err
 	}
 	hub.bridge = bridge
+	hub.radios = newRadios(hub)
+	if err := mesh.up.Load(); err != nil {
+		return err
+	}
 	beside := ""
-	if exe, err := os.Executable(); err == nil {
+	if exeErr == nil {
+		go mesh.up.ImportBeside(filepath.Dir(exe))
 		beside = filepath.Join(filepath.Dir(exe), "app.apk")
 	}
-	app := &App{apkBeside: beside, bridge: bridge, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
+	app := &App{exe: exe, apkBeside: beside, bridge: bridge, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
 	var once sync.Once
 	app.stop = func() { once.Do(func() { time.Sleep(300 * time.Millisecond); cancel() }) }
-	app.mdns = &Discovery{app: app}
+	app.mdns, app.announce = &Discovery{app: app}, *mdns
+	app.beacon, app.local = &Beacon{app: app, port: beaconPort}, &LocalName{app: app, again: make(chan struct{}, 1)}
+	bridge.cast = app.castFrames
 	if st.Settings().Always {
 		app.always.Awake(true)
 	}
@@ -138,8 +170,17 @@ func run() error {
 	}
 	go mesh.Run(ctx)
 	go app.watchNetwork(ctx)
-	bridgeDone := make(chan struct{})
-	go func() { bridge.Run(ctx); close(bridgeDone) }()
+	var links sync.WaitGroup
+	if *mdns {
+		links.Go(func() { app.beacon.Run(ctx) })
+		links.Go(func() {
+			if err := app.local.Run(ctx); err != nil {
+				log.Print("local name is off: ", err)
+			}
+		})
+	}
+	links.Go(func() { bridge.Run(ctx) })
+	links.Go(func() { hub.radios.Run(ctx) })
 
 	srv := &http.Server{Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	// Admin is loopback-only, so the app port serves just the public routes.
@@ -158,11 +199,14 @@ func run() error {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
 		for range t.C {
+			st.Seen(slices.Collect(maps.Keys(hub.Online()))...)
 			if err := st.Sweep(time.Now()); err != nil {
 				log.Print("sweep: ", err)
 			}
 		}
 	}()
+
+	mesh.up.Started(exe)
 
 	admin := fmt.Sprintf("http://127.0.0.1:%d/admin", p)
 	fmt.Println("Control page (this computer only):", admin)
@@ -184,7 +228,7 @@ func run() error {
 	}
 	app.mdns.Stop()
 	app.hotspot.Stop()
-	<-bridgeDone
+	links.Wait()
 	srv.Close()
 	ssrv.Close()
 	return nil

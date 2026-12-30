@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +52,7 @@ type wifiAbility struct {
 var (
 	errLocation    = errors.New("location")
 	errNoWifi      = errors.New("no_wifi")
+	errWifiOff     = errors.New("wifi_off")
 	errBadPassword = errors.New("bad_password")
 	errNotJoined   = errors.New("not_connected")
 	errUnsupported = errors.New("unsupported")
@@ -185,4 +187,25 @@ func waitFor(ctx context.Context, limit time.Duration, ok func() bool) bool {
 		time.Sleep(300 * time.Millisecond)
 	}
 	return false
+}
+
+// wifiErrs are the reasons that the control page has words for. The helper program sends them as text.
+var wifiErrs = []error{errLocation, errNoWifi, errWifiOff, errBadPassword, errNotJoined, errUnsupported, errDenied}
+
+func knownErr(err error) error {
+	if err != nil {
+		for _, k := range wifiErrs {
+			if errors.Is(err, k) || err.Error() == k.Error() {
+				return k
+			}
+		}
+	}
+	return err
+}
+
+func wifiErr(err error) string {
+	if k := knownErr(err); slices.Contains(wifiErrs, k) {
+		return k.Error()
+	}
+	return "wifi_failed"
 }

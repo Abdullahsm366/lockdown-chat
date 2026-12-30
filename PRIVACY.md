@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3.3) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -24,9 +24,11 @@ Sites you download the app from, such as GitHub, have their own policies.
 - Your messages, the names and public keys of people the app has learned about, and the people you blocked.
 - The servers you added: their name, address, join code and Wi-Fi network name.
 - The certificate fingerprints of other servers in the same neighborhood, to check them when you move around, and your answer about each computer that asked to connect over Bluetooth.
+- Voice messages, and the photos, videos and files that you send or download, in the app's private storage.
+- The last Wi-Fi network you chose to share from the app, with its password.
 - Encrypted or public messages that your phone carries for others for a limited time.
 
-Private keys are stored encrypted. The app does not add its own encryption to messages and names on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically.
+Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically.
 
 ## Your name and the radar
 
@@ -49,17 +51,35 @@ However, whoever carries the message can see the identity of the sender and the 
 
 A name does not prove who someone is. Compare the "safety number" face to face to be sure. Anyone who gets into your unlocked phone, or the recipient's, can read the messages stored on it.
 
+## Calls and voice messages
+
+- Voice and video calls are encrypted between the two phones and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes.
+- The app does not record calls and the server does not store them. The other person may record with other means.
+- If a call is not answered, a missed-call notice may stay in the chat. It is kept and copied like any private message.
+- A voice message is recorded only while you record it in the app, and is kept in the chat. In a private chat it is encrypted. In the neighborhood room everyone can hear it.
+
+## Photos, videos and files
+
+- When you choose "photo" or "video", the app makes it smaller and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent.
+- When you choose "file", it is sent exactly as it is, with its name and any hidden data in it.
+- Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file.
+- In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message.
+- Received files stay in the app's private storage. They go to your phone's gallery or folders only if you press Save, and to another app only if you open them with it.
+
 ## Sharing a Wi-Fi password
 
-On the chat page in a browser, you can send a Wi-Fi name and password in a private chat. This happens only when you fill in the form and press Share, and the page does not offer it in the neighborhood room.
+You can send a Wi-Fi name and password in a private chat, from the app or from the chat page in a browser. The app can also show them as a QR code, or read them from a picture of a code that you choose. Nothing is sent until you press the button for it, and neither offers it in the neighborhood room.
 
-- They are encrypted like any private message, and servers keep them in that encrypted form for the same period.
-- They stay readable in the chat history in both browsers. The recipient can pass them on, and you cannot take them back. To stop the password from working, change it in your router.
+- In a private chat they are encrypted like any private message, and servers keep them in that encrypted form for the same period.
+- They stay readable in the chat history on both sides. The recipient can pass them on, and you cannot take them back. To stop the password from working, change it in your router.
+- Anyone who scans or photographs the QR code gets the password.
+- When you send them or show the code, the app remembers that network to save you typing. It stays on your phone, even after you delete the chat, until you press "Forget this network", share another network or clear the app's data.
+- If you join a network that someone shared with you, the app hands its name and password to Android, which may save them.
 
 ## What a neighborhood server keeps, and for how long
 
 - Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages.
-- Files and videos: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.
+- Photos, videos and files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.
 - Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on.
 - Name, public key and last-seen time: about 30 days after the person was last seen on the network.
 - Whether this server let the person in: with their name, for the same 30 days.
@@ -75,6 +95,16 @@ Neighborhood servers copy their records to each other so that the network keeps 
 
 Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another.
 
+## What a server announces about itself
+
+A server announces itself from the start, so that phones and other servers can find it. It never announces a member's name or a message.
+
+- To everyone on its local network, every few seconds: the server's name, its local addresses, a fixed local name such as lockdown-a1b2c3.local, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share.
+- To everyone in Bluetooth range, only while the owner has Bluetooth turned on: the server's name and address, part of its identity number, and whether joining is open.
+- If the computer broadcasts its own Wi-Fi network, the program suggests the server's name as the network name. Everyone in range can see a network's name.
+
+People who have not joined can see all of this, so a server owner who does not want to be recognized should not use a family name or a house number as the server's name. The owner can hide the name or stop these announcements in the settings on the control page. After that, someone on the network who already knows the server's address can still open it and see its identity number and fingerprint, and its name unless it is hidden. Members and linked servers always see the name. The network name is changed separately.
+
 ## Nearby computers over Bluetooth
 
 A server owner can turn on Bluetooth on their computer. It is off until they do. While it is on:
@@ -85,6 +115,19 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 - The server owner sees the names of the phones connected to the computer over Bluetooth.
 - To stop Bluetooth in the app completely, turn off "Show my name to people nearby".
 
+## LoRa and two-way radio
+
+A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:
+
+- The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio.
+- Anyone in range with a suitable receiver can read the room messages, names and public keys, and can see who sends to whom and when. Range can extend well beyond the neighborhood. The content of private messages stays encrypted.
+- What is sent by radio can be recorded and kept by strangers, and the 7-day period does not apply to their copies.
+- A two-way radio also sends the owner's call sign with every packet, which may identify the owner.
+- What the server receives by radio is stored and copied like any other message.
+- The server stores the device's address and the call sign in its settings until the owner removes the radio.
+
+You cannot choose from the app or the chat page whether a message goes by radio. Ask the server owner if this matters to you.
+
 ## Your phone passes on other people's messages
 
 - This feature is on from the start. Your phone carries other people's messages for up to 7 days, up to about 2,000 messages or 16 MB.
@@ -92,16 +135,41 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 - Your phone automatically allows phones connected to it over Bluetooth to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
 - To stop carrying messages for others: Settings, then "Relay messages for others". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire.
 
+## Updates
+
+Neither the app nor the server contacts GitHub or the publisher to look for updates. What this section says about the app starts with version 0.3 of the Android app; earlier versions, and the iPhone app, are updated by installing the new file yourself. Someone downloads the update file and adds it to a server, and the neighborhood passes it on.
+
+- Linked servers copy update files to each other automatically. Each keeps a full copy of the latest version of the server and the app on its disk, about 50 to 60 MB, even if its owner does not install it.
+- The app asks its server for the latest version when it connects and then every hour. The question does not contain your version or your identity.
+- If your phone has a newer version of the app than the server, it gives the server the app file automatically. The server can then tell that your phone has that version. The file holds nothing personal.
+- Updates that are not signed with the publisher's key are refused. A server owner can still offer phones an app file that they put on the server themselves, and the server does not check that one.
+- Nothing is installed without consent. On a computer the owner presses a button. On a phone the update downloads only after you tap it, and Android then asks you.
+- "Send the app to a nearby phone" shares the app file only, without your data.
+
 ## Android permissions
 
 - Nearby devices and local network: to find phones and servers and connect to them.
 - Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search on older versions. The app does not read, store or send your location.
-- Camera: to read the server's code. The image is processed on the phone and is not saved.
-- Notifications: to alert you. The text of a private message may appear in the notification; you control this in your phone's settings.
+- Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app.
+- Microphone: during a call, and while you record a voice message. Not at any other time.
+- Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it.
+
+## The iPhone app
+
+What this policy says about the app applies to the iPhone app too, except as follows.
+
+- This version has no calls, voice messages, photos, files or Wi-Fi password sharing. If someone sends you one of these, the app says that it cannot open it.
+- Your private keys are kept in the iPhone's Keychain for that phone only. They do not move to another phone with a backup.
+- Your messages are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them.
+- Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, only to read a server's code, and its picture is not saved; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message may appear in them.
+- The app does not ask for your location or the microphone, and does not use mobile data to reach a server.
+- iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi.
+- Deleting the app deletes your messages. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity.
 
 ## The chat page in a browser
 
-- The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer.
+- The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you.
+- The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser.
 - The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
 - "Move my account" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
@@ -121,9 +189,9 @@ This part concerns the server owner. These actions happen only when the owner as
 
 ## Deletion, and what cannot be deleted
 
-- You can delete any private chat from your phone. This version has no button that deletes only the room's messages.
+- You can delete any private chat from your phone, along with its files in the app. Copies you saved to your phone stay. This version has no button that deletes only the room's messages.
 - Deleting from your phone does not delete the message from the recipient's phone or from servers, and does not stop a message that has not arrived yet. A message cannot be taken back once sent.
-- Uninstalling the app or clearing its data deletes your identity and messages from your phone. They cannot be recovered.
+- Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered.
 - Blocking works on your phone only. A block by a server owner works on that server only, not on the rest of the neighborhood.
 - The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. What is on a server is deleted when its period ends; for anything else, ask the server owner.
 

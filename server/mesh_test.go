@@ -51,6 +51,7 @@ func startNode(t testing.TB, dir, addr, key string, peers ...string) *tnode {
 	}
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	hub := newHub(st)
+	hub.radios = newRadios(hub)
 	mesh := newMesh(st, hub, fp)
 	ctx, cancel := context.WithCancel(context.Background())
 	b0, err := newBridge(hub)
@@ -313,10 +314,19 @@ func TestAccess(t *testing.T) {
 	if n.st.Settings().JoinCode == old {
 		t.Fatal("the join code did not change")
 	}
-	for range 65 { // one address can hide many phones, so the limit is 60 mistakes a minute
-		newPhone(t, "Z").login(n, func(_, m map[string]any) { m["sig"] = "" })
+	member := newPhone(t, "M")
+	n.st.UpdateSettings(func(s *Settings) { s.Join = "open" })
+	if m := member.login(n, nil); m["t"] != "ready" {
+		t.Fatal(m)
+	}
+	n.st.UpdateSettings(func(s *Settings) { s.Join = "code" })
+	for range 65 { // one address can hide many phones, so the limit is 60 wrong codes a minute
+		newPhone(t, "Z").login(n, nil)
 	}
 	want(newPhone(t, "Z").login(n, nil), "rate_limited")
+	if m := member.login(n, nil); m["t"] != "ready" {
+		t.Fatal(m)
+	}
 }
 
 func TestAdminIsLocalOnly(t *testing.T) {

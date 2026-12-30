@@ -55,7 +55,7 @@ func fixedVectors(t testing.TB) map[string]any {
 		"room": map[string]any{"plaintext": room, "envelope": hex.EncodeToString(roomRaw)},
 		"card": card,
 		"auth": map[string]any{"serverId": sid, "nonce": nonce, "joinCode": code,
-			"sig": enc(ed25519.Sign(aSign, authPayload(sid, nonce))), "joinProof": joinProof(nonce, code, enc(aPub))},
+			"sig": enc(ed25519.Sign(aSign, authPayload(sid, nonce))), "fp": hex.EncodeToString(fill(7)), "sigTLS": enc(ed25519.Sign(aSign, authPayloadTLS(sid, nonce, hex.EncodeToString(fill(7))))), "joinProof": joinProof(nonce, code, enc(aPub))},
 		"proxy":        map[string]any{"courier": hex.EncodeToString(bPub), "until": int64(1798659600000), "sig": enc(ed25519.Sign(aSign, proxyPayload(hex.EncodeToString(bPub), 1798659600000)))},
 		"ackFor":       map[string]any{"key": ackKey, "sig": enc(ed25519.Sign(aSign, ackPayload(ackKey)))},
 		"safetyNumber": safetyNumber(aPub, bPub),

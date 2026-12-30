@@ -38,7 +38,7 @@ Your phone passes on other people's messages automatically, which uses some batt
 - The program is distributed outside app stores. Its official source: https://github.com/Abdullahsm366/lockdown-chat.
 - A home server may offer a copy of the app for download without internet. The server owner put it there, so download it only from someone you trust, and compare it with the official version if you can.
 - Modified copies, and copies from any other source, are not the publisher's responsibility.
-- The program does not update itself. Checking for new versions and installing them is up to you.
+- An update may reach your server or phone from the neighborhood's servers, but it is never installed without your consent. Installing it, and checking for new versions, is up to you.
 
 ## The code is open source
 
@@ -49,7 +49,7 @@ If you distribute a modified copy, you are responsible for it. Do not present it
 ## Do not rely on it in an emergency
 
 - A message may not arrive, may be delayed, or may expire before it arrives. This depends on distance, on the devices and on who is around you.
-- The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first.
+- The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers.
 - The program is in its early versions, and no independent expert has reviewed its encryption yet.
 
 ## Warranty and liability

@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.3.3 and Android app 0.1.0 · 30 December 2026
+By Abdullah sm · Server 0.5.0 and Android app 0.1.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -34,14 +34,17 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. Tried on Linux with Chromium. Not yet tried on a real Windows PC or Mac, a real phone, or Safari |
+| Server, and chat from a phone's browser | Works. On a real Windows PC, versions 0.3.2, 0.4.0, 0.4.1 and 0.4.2 ran, two users exchanged messages from its browser in 0.3.2 and 0.4.0, and a real phone connected to 0.3.2 through the router. Version 0.5.0 was tried on Linux with Chromium. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux, not with a real router or phone |
+| Updating the server without internet | Works. Tried on Linux between two servers, not on a real Windows PC or Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
 | Voice messages | The browser page plays them if one arrives. They cannot be recorded yet, neither in the browser nor in Android app 0.1.0 |
-| Finding and joining Wi-Fi networks from the control page | Built. Tried in simulation only |
+| Finding and joining Wi-Fi networks from the control page | The search found a network on a real Windows PC. Joining was tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
-| Android app | Version 0.1.0 is ready. Tried on an Android 15 emulator with the real server: connecting, and messages both ways. Not tried on a real phone, and Bluetooth has not been tried on real hardware |
+| LoRa and two-way radio | Built for short messages only, and needs an extra device. Tried in simulations, not on real devices |
+| Android app | Version 0.1.0 is ready. Tried on an Android 15 emulator with the real server: connecting, and messages both ways. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
 | iPhone app | Does not exist yet. iPhones use the browser page |
 | Voice and video calls | Do not work yet |
 
@@ -79,7 +82,7 @@ The system warns you at the first start because the files are not signed with a 
 
 1. Right-click the file, choose **Extract All**, then open the program.
 2. If SmartScreen appears, choose **More info**, then **Run anyway**.
-3. When the firewall asks, allow the program on **private** networks.
+3. When the firewall asks, allow the program on **private** networks. It may ask again after each update that you open from a new folder. If phones cannot connect after an update, look for this window first.
 4. The control page opens in the browser. The program itself has no window. This is normal.
 
 If Smart App Control blocks the program, there is no button to pass it. [Microsoft says](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003) that a single program cannot be exempted. You can only turn the feature off in the Windows Security app. That lowers the computer's protection, so use another computer if you prefer to keep it on.
@@ -132,9 +135,12 @@ At the first start the page shows three steps: connect the computer to the route
 |---|---|
 | The square code (QR) | Opens the chat on a phone |
 | The written address | For people who cannot scan. They type it in the phone's browser exactly as shown, with `http://` |
+| The fixed address, such as `http://lockdown-3fa2c1.local` | Stays the same when the numbers in the computer's address change. Some older phones cannot open it. See the note below the table |
 | **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
 | **This computer is on more than one network. Which one are the phones on?** | This question appears above the code when the computer is on more than one network. Choose the one the phones use. The code changes with it |
 | **Let the code connect phones to your Wi-Fi** | Open it, enter the router's Wi-Fi name and password, and press **Save Wi-Fi**. Two codes then appear: the first joins the network, the second opens the chat. Anyone who scans the code can read the password, so use a network set aside for the neighbourhood and not your private one |
+
+**Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account as shown in section 6. The square code opens the numeric address.
 
 **Who can join?**
 
@@ -160,7 +166,7 @@ This lists the members of the neighbourhood. A green dot means connected to this
 
 <img src="images/panel-wifi-found.png" alt="The connections section after a search for networks" width="420">
 
-The first list shows the cable and Wi-Fi cards and their addresses. The server works on all of them at once, so you do not choose between them.
+The first list shows every way to connect: cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio. Beside each one is its state, such as **Working**, **Off** or **Needs a device**. They all work at the same time, and what arrives by one goes on by the others, so you do not choose between them.
 
 What is available depends on the system:
 
@@ -170,6 +176,7 @@ What is available depends on the system:
 | Connect to a network | Yes | Yes, with NetworkManager | By typing its name |
 | **Broadcast a network without a router** | If the card supports Wi-Fi Direct | If the card supports it | No |
 | **Bluetooth** | If it has Bluetooth LE | If it has BlueZ | No |
+| **LoRa** and **Two-way radio** | Yes, with an extra device | Yes, with an extra device | Yes, with an extra device |
 
 **Wi-Fi**
 
@@ -183,7 +190,7 @@ Take care: joining another network takes the computer off its present one, toget
 
 <img src="images/panel-broadcast.png" alt="The connections section while a network is being broadcast" width="420">
 
-This turns the computer itself into a Wi-Fi point. Open the option, enter a network name and a password of 8 to 63 English letters or digits, then press **Start broadcasting**. The code under **Invite phones** then changes to the new network by itself.
+This turns the computer itself into a Wi-Fi point. Open the option, enter a network name and a password of 8 to 63 English letters or digits, then press **Start broadcasting**. The program suggests a name that contains the server's name, and everyone in range sees it, so change it if you do not want that. The code under **Invite phones** then changes to the new network by itself.
 
 The range is short because it depends on the computer's own card. Use it as a stopgap when the router fails, not to cover a neighbourhood. Press **Stop broadcasting** to end it.
 
@@ -196,6 +203,35 @@ Press **Turn Bluetooth on** to let the computer exchange messages with nearby ph
 - It serves 4 phones at a time, then moves on to others.
 - It does not help people who use the browser page, and that includes all iPhone users.
 - If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. You are not asked: phones can join without your permission. Choose a join code if you do not want that.
+
+**LoRa and two-way radio**
+
+<img src="images/panel-radio.png" alt="The option to add a LoRa or two-way radio" width="420">
+
+These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Use them to connect two houses that Wi-Fi cannot link. Each end needs a device attached to its server computer. People write from their phones as usual.
+
+> **Not tried on real devices.** LoRa was tried with a program that imitates the device, and two-way radio between two servers without any transmitters. Test it yourself before you rely on it.
+
+What you need:
+
+- **LoRa:** a device with the Meshtastic firmware. Choose your region in it once with the Meshtastic app, or it does not transmit.
+- **Two-way radio:** a radio with a KISS modem, such as the free Dire Wolf program and a sound cable.
+
+Steps:
+
+1. Open **Add a LoRa or two-way radio** and choose the type.
+2. Under **Where is it plugged in?**, choose the USB port, or **On the network, by address** and then enter the device's address and port.
+3. For a two-way radio, enter **Your radio call sign**. It is sent with every packet.
+4. Press **Start this radio**. Nothing is sent by radio before that. Its state appears in the list, with a **Remove** button.
+
+What to expect:
+
+- A private message goes by radio when the person is not connected to any linked computer. If nothing was ever heard from them by radio, it waits 10 minutes first.
+- Short messages of the public room go too, but most of them stay off the radio when the room is busy.
+- A distant person's name appears in the list only after something is heard from them. Start with a short message in the public room from each end.
+- Files and sound stay on Wi-Fi and cable. The notice about a file in a private chat can arrive by radio before the file can be opened.
+- Anyone in range can read and record names and public room messages. Private messages stay encrypted, but others can see who sends to whom.
+- On Linux, your user must be in the group `dialout` to use a USB device. Some systems call it `uucp`.
 
 ### Other computers in the neighbourhood
 
@@ -219,10 +255,31 @@ Give the key to server owners only. Someone who has it cannot read private messa
 |---|---|
 | **Server name** | What neighbours see, such as "Corner house" |
 | **Hide the name from nearby devices that have not joined** | They see "Lockdown Chat" instead |
+| **Broadcast this server's name and address, so that nearby phones find it by themselves** | On at first. Announces the name and address to everyone on the network, and over Bluetooth if that is on and your computer can do it. If you turn it off, phones join by the code or by typing the address, and linked servers may need your address typed in |
+| **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. Android app 0.1.0 does not show it, so scan the code |
+| **Updates** | The state of your version, and adding an update file. Explained below |
 | **Start with the computer and keep it awake** | Starts the server when someone signs in, and holds off idle sleep. Off at first |
 | The Android app file | Shows where to put the app's file so that phones can download it without internet (section 7) |
 
 The section ends with the version, how long messages are kept, and the size of stored files.
+
+Do not use your family name or house number as the server's name if you do not want people who have not joined to recognise you. The name is broadcast to those nearby.
+
+### Updates
+
+<img src="images/panel-updates.png" alt="The updates section after a newer version arrived. The number 0.5.1 is an example from a test run" width="420">
+
+An update travels from server to server without internet, so it is enough that one house adds it. The program does not look for updates on the internet.
+
+1. Where there is internet, download the update file from the project's Releases page. Its name starts with `lockdown-update-`. If it is not there, no update has been published yet.
+2. On the control page, press **Add an update file** and choose the file as it is, without extracting it.
+3. The file reaches the linked servers by itself, and each owner sees a button such as **Update to version 0.5.1**.
+4. Each owner presses the button on their own computer. The server restarts, and phones reconnect by themselves. Messages stay saved.
+
+- Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
+- If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so.
+- This button is new in 0.5.0. If you have an older version, download 0.5.0 yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
+- An update file can also carry the Android app, which people then download from the server's page. Android app 0.1.0 does not update itself. Install the new file by hand.
 
 ### Warnings at the top of the page
 
@@ -242,10 +299,11 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 | Network cable | Computer to router or repeater | Messages and files | Plug it in. No setup |
 | Broadcast from the computer | Emergencies without a router | Messages and files | **Start broadcasting** on the control page |
 | Bluetooth on the computer | Nearby Android phones | Messages | **Turn Bluetooth on** on the control page |
+| LoRa or two-way radio on the computer | Two distant houses that Wi-Fi cannot link | Short messages only, slowly | **Add a LoRa or two-way radio** on the control page, with a device at each end |
 | Bluetooth between phones | The Android app without any server | Messages | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
-The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS, satellites or LoRa today. The app may list some of them under "In your phone, not used yet".
+The software does not use Wi-Fi Direct between phones, Wi-Fi Aware, NFC, UWB, SMS or satellites today. LoRa and two-way radio work from the computer only, not from the phone app. The app may list some of them under "In your phone, not used yet".
 
 ## 6. Chat from a phone's browser (iPhone and Android)
 
@@ -317,12 +375,13 @@ Anyone can enter any name. To be sure, tap **Verify** on both devices while you 
 
 - No notifications. Open the page to see what is new.
 - No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth.
-- The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it. The app is safer.
+- The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it, and then take your keys, read your private messages and write as you. **Use it only on a network you trust.**
+- The browser ties your account to the computer's address, such as 192.168.1.10. If another computer has the same address, even on another network, it could read what the browser stored for that address.
 - The page keeps the last 1500 messages.
 
 ## 7. The Android app
 
-> **Tried on an emulator, not on a real phone.** This section describes version 0.1.0. Connecting to the server and exchanging messages worked on an Android 15 emulator. Bluetooth and relaying between phones have not been tried on real hardware, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **Tried on an emulator, with no confirmed test on a real phone.** This section describes version 0.1.0. Connecting to the server and exchanging messages worked on an Android 15 emulator. Bluetooth and relaying between phones have not been tried on real hardware, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
 It needs Android 8 or later. It adds four things to the browser page: notifications, Bluetooth, the radar, and relaying neighbours' messages. It cannot send pictures or files. If someone sends you a file from the browser, you see "Sent something this version cannot open" while the sender sees "Received". Ask them for text, or open the file in a browser.
 
@@ -550,10 +609,16 @@ Try these in order:
 | "This browser cannot play it" or "This sound cannot be played" | Update the phone and the browser. If it is a file, save it and open it with another app |
 | "The chat was opened in another page" | The account is open in a second page. Close it and reload |
 | My chats are gone in the browser | Open exactly the address you used before. If the computer's address changed, giving the old one back returns your account and messages. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
+| "This is not a Lockdown Chat update file, or it is damaged" | Choose the `lockdown-update-` file as downloaded, without extracting it, or download it again |
+| "This update was changed or is not from the makers of Lockdown Chat" | Do not use the file. Download it from the Releases page itself |
+| The address ending in `.local` does not open | Use the numeric address, or scan the code |
 | Neighbours' servers do not appear | Check that the key is the same, then enter the address under **A computer does not appear?** |
 | "different network key" beside an address | One of the two computers has another key |
 | "Windows hides nearby networks" | Press the button shown and allow location for desktop apps |
+| "Wi-Fi is turned off on this computer" | Turn it on in the system settings, then search again |
 | "This computer's Wi-Fi card cannot broadcast" | Use a router, or the hotspot in Windows Settings |
+| LoRa: "The radio has no region set" | Choose your region once in the Meshtastic app |
+| LoRa or two-way radio: "The radio does not answer" | Check that it is plugged in and that no other program uses it, such as the Meshtastic app. On Linux, check the group `dialout` (section 4) |
 | Bluetooth does not work | Turn on the computer's Bluetooth in the system. The server tries again by itself, and the rest of it works |
 | "File storage is full, or you reached your daily limit" | Wait, or send text. The limits are in section 14 |
 | App: "This server’s certificate changed" | It may be an impostor. Ask the owner, then scan the code again |
@@ -568,8 +633,10 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 | Owners of neighbourhood servers | Who wrote to whom, when, and roughly how much. Not the text of private messages |
 | Everyone on the network | Your name, and the messages and files of the public room |
 | Whoever relays your message | The sender, the receiver and the time. Not the text |
+| Anyone in range of a LoRa or two-way radio | Names, public room messages, and who sends to whom. Not the text of private messages |
 | The author of this project | Nothing. There is no central server and no tracking |
 
+- A server announces its name and address to people who have not joined too. It never announces a member's name or a message.
 - A message cannot be taken back once it is sent.
 - Think before you write in the public room where you are, or that your house is empty.
 - Lock your phone. Anyone who opens it can read your messages.
@@ -590,6 +657,8 @@ The project's privacy policy and terms of use have the details. Each person is r
 | People connected to one server at once | 1000 (the program's limit; a router usually handles far fewer) |
 | Members of a neighbourhood | 5000 |
 | Public room messages | 10 a minute per person |
+| Messages waiting for someone who is offline | 5000, at most 500 of them from one sender |
+| Files from newcomers | 500 MB a day, shared by everyone who joined less than a day ago from the same address |
 
 These options are for people who start the program from the command line:
 
@@ -600,10 +669,10 @@ These options are for people who start the program from the command line:
 | `-port 7480` | The port for browsers |
 | `-tls-port 7443` | The port for the app and other servers |
 | `-port80=false` | Do not use port 80 (the short address without a number) |
-| `-discovery=false` | Do not announce this server or look for others |
+| `-discovery=false` | Do not announce this server or look for others. Also turns off the fixed address |
 | `-no-browser` | Do not open the control page at the start |
 
-If you set up the firewall by hand, allow TCP 80, 7480 and 7443, and UDP 5353 for automatic discovery, inside the local network.
+If you set up the firewall by hand, allow TCP 80, 7480 and 7443, and UDP 5353 and 47655 for automatic discovery and the fixed address, inside the local network.
 
 The data folder:
 

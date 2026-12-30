@@ -80,6 +80,9 @@ func wifiScan(ctx context.Context) (wifiList, error) {
 	if len(l.Devs) == 0 {
 		return l, errNoWifi
 	}
+	if nmOff(ctx) {
+		return l, errWifiOff
+	}
 	known := map[string]bool{}
 	if s, err = nmcli(ctx, "-t", "-f", "NAME,TYPE", "connection"); err == nil {
 		for _, f := range nmRows(s, 2) {
@@ -110,6 +113,11 @@ func wifiScan(ctx context.Context) (wifiList, error) {
 	return l, nil
 }
 
+func nmOff(ctx context.Context) bool {
+	s, err := nmcli(ctx, "radio", "wifi")
+	return err == nil && strings.TrimSpace(s) == "disabled"
+}
+
 func wifiConnect(ctx context.Context, j wifiJoin) error {
 	args := []string{"-w", "30", "device", "wifi", "connect", j.SSID}
 	if j.Known && j.Pass == "" {
@@ -128,6 +136,9 @@ func wifiConnect(ctx context.Context, j wifiJoin) error {
 	_, err := nmcli(ctx, args...)
 	if err == nil {
 		return nil
+	}
+	if nmOff(ctx) {
+		return errWifiOff
 	}
 	m := strings.ToLower(err.Error())
 	switch {

@@ -82,8 +82,8 @@ func TestLiveAcrossServers(t *testing.T) {
 	a.wait("B leaves", func(m map[string]any) bool { return m["t"] == "area" && listed(m, "off", b.id()) })
 }
 
-// slowLink forwards one TCP link at a limited speed, like a weak Wi-Fi hop.
-func slowLink(t *testing.T, target string, bytesPerSec int) string {
+// slowPath forwards one TCP link at a limited speed, like a weak Wi-Fi hop.
+func slowPath(t *testing.T, target string, bytesPerSec int) string {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func slowLink(t *testing.T, target string, bytesPerSec int) string {
 func TestCrowdedLink(t *testing.T) {
 	n1 := startNode(t, t.TempDir(), "", testKey)
 	defer n1.cancel()
-	n2 := startNode(t, t.TempDir(), "", testKey, slowLink(t, n1.addr, 125000))
+	n2 := startNode(t, t.TempDir(), "", testKey, slowPath(t, n1.addr, 125000))
 	defer n2.cancel()
 	a, b := newPhone(t, "A"), newPhone(t, "B")
 	a.login(n1, nil)
