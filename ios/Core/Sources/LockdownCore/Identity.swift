@@ -57,7 +57,7 @@ public final class Identity {
         let due = age >= 7 * Engine.day || age < -Engine.day
         if due {
             let old = boxKeys[0]
-            boxKeys = [BoxKey(seed: Crypto.random(32), created: now, retired: 0), BoxKey(seed: old.seed, created: old.created, retired: now)] + boxKeys.dropFirst()
+            boxKeys = [BoxKey(seed: Crypto.random(32), created: now, retired: 0), BoxKey(seed: old.seed, created: old.created, retired: max(now, old.created))] + boxKeys.dropFirst()
         }
         // The one before the current stays in any case, because the clock may have been set back or ahead
         boxKeys = boxKeys.enumerated().filter { $0.offset < 2 || now - $0.element.retired < 30 * Engine.day }.map(\.element)

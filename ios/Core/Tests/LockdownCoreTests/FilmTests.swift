@@ -19,6 +19,7 @@ final class FilmTests: XCTestCase {
         }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 480])
         let feed = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+        input.transform = CGAffineTransform(rotationAngle: .pi / 2)
         w.add(input)
         XCTAssertTrue(w.startWriting()); w.startSession(atSourceTime: .zero)
         for i in 0..<30 {
@@ -39,6 +40,10 @@ final class FilmTests: XCTestCase {
         for t in ["24.7136", "2021", "MakerName", "ModelName", "SoftName"] { XCTAssertFalse(after.contains(t), t); XCTAssertFalse(raw.contains(t), "\(t) in the file") }
         let long = try await AVURLAsset(url: to).load(.duration).seconds
         XCTAssertEqual(long, 1, accuracy: 0.2)
+        // It still stands the right way up
+        let t = try await AVURLAsset(url: to).loadTracks(withMediaType: .video), (size, turn) = try await t[0].load(.naturalSize, .preferredTransform)
+        let seen = CGRect(origin: .zero, size: size).applying(turn)
+        XCTAssertGreaterThan(seen.height, seen.width)
     }
 
     private func notesIn(_ u: URL) async throws -> String {
