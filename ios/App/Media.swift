@@ -132,11 +132,9 @@ enum Media {
 
     /// Makes a video smaller. Where it was filmed is left out.
     static func shrink(_ p: Picked, to: URL, progress: @escaping (Double) -> Void) async -> Bool {
-        guard let preset = p.preset, let e = AVAssetExportSession(asset: AVURLAsset(url: p.url), presetName: preset) else { return false }
-        e.metadataItemFilter = .forSharing(); e.shouldOptimizeForNetworkUse = true
-        let watch = Task { for await s in e.states(updateInterval: 0.5) { if case .exporting(let at) = s { progress(at.fractionCompleted) } } }
-        defer { watch.cancel(); try? FileManager.default.removeItem(at: p.url) }
-        do { try await e.export(to: to, as: .mp4); return true } catch { try? FileManager.default.removeItem(at: to); return false }
+        defer { try? FileManager.default.removeItem(at: p.url) }
+        guard let preset = p.preset else { return false }
+        return await Film.shrink(p.url, to: to, preset: preset, progress: progress)
     }
 
     /// The file under its real name, for other apps.
