@@ -14,8 +14,9 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LANGUAGES", "\"${languages.joinToString(",")}\"")
     }
     // The release key lives outside the code. Without it the release build is unsigned, see README.
@@ -35,6 +36,8 @@ android {
     packaging { resources { excludes += listOf("META-INF/versions/**", "META-INF/*.md", "org/bouncycastle/pqc/**") } }
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
+// Notes for compilers only, nothing that runs
+configurations.configureEach { listOf("org.checkerframework", "com.google.j2objc", "com.google.code.findbugs").forEach { exclude(it) } }
 dependencies {
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
@@ -48,8 +51,14 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
+    implementation("androidx.media3:media3-transformer:1.11.2")
+    implementation("androidx.media3:media3-effect:1.11.2")
+    implementation("androidx.media3:media3-common:1.11.2")
+    implementation("androidx.media3:media3-muxer:1.11.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

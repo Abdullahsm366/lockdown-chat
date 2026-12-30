@@ -46,11 +46,11 @@ class GapTest {
         (46..60).forEach { i -> val p = P("p$i", 18443, 0, "127.0.0.${2 + i % 3}"); p.connect(); until(5000) { p.ready }; on { p.client!!.close() } }
         probe("62 members", 60)
     }
-    @Test fun fileGetsReceiptButIsNotShown() {
+    @Test fun unknownKindGetsReceiptAndIsNamed() {
         server(18444) ?: return
         val a = P("a", 18444); val b = P("b", 18444); a.connect(); b.connect()
         until(8000) { on { a.store.card(b.me.id) != null && b.store.card(a.me.id) != null } }
-        val plain = JSONObject().put("k", "file").put("name", "x.jpg").put("mime", "image/jpeg").put("size", 5).put("blob", "0".repeat(32)).put("key", ByteArray(32).b64()).toString().toByteArray()
+        val plain = JSONObject().put("k", "hologram").put("name", "x.jpg").put("mime", "image/jpeg").put("size", 5).put("blob", "0".repeat(32)).put("key", ByteArray(32).b64()).toString().toByteArray()
         val env = Envelope.private(a.me, b.card, plain, System.currentTimeMillis(), Engine.TTL)
         val key = env.dedupeKey
         on { a.store.addMessage(ChatMessage(key, b.me.id, a.me.id, true, "file", env.createdMs, Status.SAVED, "")); val c = Carried(env, 7, true, env.createdMs + 86400000); a.store.putCarried(c); a.client!!.offer(c) }

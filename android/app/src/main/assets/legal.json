@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.2), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -71,11 +71,19 @@
      },
      {
       "type": "li",
+      "text": "Voice messages, and the photos, videos and files that you send or download, in the app's private storage."
+     },
+     {
+      "type": "li",
+      "text": "The last Wi-Fi network you chose to share from the app, with its password."
+     },
+     {
+      "type": "li",
       "text": "Encrypted or public messages that your phone carries for others for a limited time."
      },
      {
       "type": "p",
-      "text": "Private keys are stored encrypted. The app does not add its own encryption to messages and names on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically."
+      "text": "Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically."
      }
     ]
    },
@@ -135,15 +143,94 @@
     ]
    },
    {
+    "heading": "Calls and voice messages",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "Voice and video calls are encrypted between the two phones and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes."
+     },
+     {
+      "type": "li",
+      "text": "The app does not record calls and the server does not store them. The other person may record with other means."
+     },
+     {
+      "type": "li",
+      "text": "If a call is not answered, a missed-call notice may stay in the chat. It is kept and copied like any private message."
+     },
+     {
+      "type": "li",
+      "text": "A voice message is recorded only while you record it in the app, and is kept in the chat. In a private chat it is encrypted. In the neighborhood room everyone can hear it."
+     }
+    ]
+   },
+   {
+    "heading": "Photos, videos and files",
+    "blocks": [
+     {
+      "type": "li",
+      "text": "When you choose \"photo\" or \"video\", the app makes it smaller and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent."
+     },
+     {
+      "type": "li",
+      "text": "When you choose \"file\", it is sent exactly as it is, with its name and any hidden data in it."
+     },
+     {
+      "type": "li",
+      "text": "Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file."
+     },
+     {
+      "type": "li",
+      "text": "In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
+     },
+     {
+      "type": "li",
+      "text": "Received files stay in the app's private storage. They go to your phone's gallery or folders only if you press Save, and to another app only if you open them with it."
+     }
+    ]
+   },
+   {
+    "heading": "Sharing a Wi-Fi password",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "You can send a Wi-Fi name and password in a private chat, from the app or from the chat page in a browser. The app can also show them as a QR code, or read them from a picture of a code that you choose. Nothing is sent until you press the button for it, and neither offers it in the neighborhood room."
+     },
+     {
+      "type": "li",
+      "text": "In a private chat they are encrypted like any private message, and servers keep them in that encrypted form for the same period."
+     },
+     {
+      "type": "li",
+      "text": "They stay readable in the chat history on both sides. The recipient can pass them on, and you cannot take them back. To stop the password from working, change it in your router."
+     },
+     {
+      "type": "li",
+      "text": "Anyone who scans or photographs the QR code gets the password."
+     },
+     {
+      "type": "li",
+      "text": "When you send them or show the code, the app remembers that network to save you typing. It stays on your phone, even after you delete the chat, until you press \"Forget this network\", share another network or clear the app's data."
+     },
+     {
+      "type": "li",
+      "text": "If you join a network that someone shared with you, the app hands its name and password to Android, which may save them."
+     }
+    ]
+   },
+   {
     "heading": "What a neighborhood server keeps, and for how long",
     "blocks": [
      {
       "type": "li",
-      "text": "Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable."
+      "text": "Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages."
      },
      {
       "type": "li",
-      "text": "Files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there."
+      "text": "Photos, videos and files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there."
+     },
+     {
+      "type": "li",
+      "text": "Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on."
      },
      {
       "type": "li",
@@ -172,11 +259,36 @@
     "blocks": [
      {
       "type": "p",
-      "text": "Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, private or public, may therefore be on every computer in the neighborhood network, along with members' cards. Files are copied only to servers they are requested from or pass through."
+      "text": "Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, text or voice, private or public, may therefore be on every computer in the neighborhood network, along with members' cards. Files and videos are copied only to servers they are requested from or pass through."
      },
      {
       "type": "p",
       "text": "Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another."
+     }
+    ]
+   },
+   {
+    "heading": "What a server announces about itself",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server announces itself from the start, so that phones and other servers can find it. It never announces a member's name or a message."
+     },
+     {
+      "type": "li",
+      "text": "To everyone on its local network, every few seconds: the server's name, its local addresses, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share."
+     },
+     {
+      "type": "li",
+      "text": "To everyone in Bluetooth range, only while the owner has Bluetooth turned on: the server's name and address."
+     },
+     {
+      "type": "li",
+      "text": "If the computer broadcasts its own Wi-Fi network, the program suggests the server's name as the network name. Everyone in range can see a network's name."
+     },
+     {
+      "type": "p",
+      "text": "People who have not joined can see all of this, so a server owner who does not want to be recognized should not use a family name or a house number as the server's name. The owner can hide the name or stop these announcements in the settings on the control page. The network name is changed separately."
      }
     ]
    },
@@ -206,6 +318,43 @@
      {
       "type": "li",
       "text": "To stop Bluetooth in the app completely, turn off \"Show my name to people nearby\"."
+     }
+    ]
+   },
+   {
+    "heading": "LoRa and two-way radio",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:"
+     },
+     {
+      "type": "li",
+      "text": "The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
+     },
+     {
+      "type": "li",
+      "text": "Anyone in range with a suitable receiver can read the room messages, names and public keys, and can see who sends to whom and when. Range can extend well beyond the neighborhood. The content of private messages stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "What is sent by radio can be recorded and kept by strangers, and the 7-day period does not apply to their copies."
+     },
+     {
+      "type": "li",
+      "text": "A two-way radio also sends the owner's call sign with every packet, which may identify the owner."
+     },
+     {
+      "type": "li",
+      "text": "What the server receives by radio is stored and copied like any other message."
+     },
+     {
+      "type": "li",
+      "text": "The server stores the device's address and the call sign in its settings until the owner removes the radio."
+     },
+     {
+      "type": "p",
+      "text": "You cannot choose from the app or the chat page whether a message goes by radio. Ask the server owner if this matters to you."
      }
     ]
    },
@@ -243,11 +392,15 @@
      },
      {
       "type": "li",
-      "text": "Camera: to read the server's code. The image is processed on the phone and is not saved."
+      "text": "Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app."
      },
      {
       "type": "li",
-      "text": "Notifications: to alert you. The text of a private message may appear in the notification; you control this in your phone's settings."
+      "text": "Microphone: during a call, and while you record a voice message. Not at any other time."
+     },
+     {
+      "type": "li",
+      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it."
      }
     ]
    },
@@ -256,11 +409,15 @@
     "blocks": [
      {
       "type": "li",
-      "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer."
+      "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you."
      },
      {
       "type": "li",
-      "text": "The page keeps your keys and your last 1,500 messages in the browser's storage without additional encryption. Do not use it on someone else's device."
+      "text": "The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser."
+     },
+     {
+      "type": "li",
+      "text": "The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device."
      },
      {
       "type": "li",
@@ -314,7 +471,7 @@
     "blocks": [
      {
       "type": "li",
-      "text": "You can delete any private chat from your phone. This version has no button that deletes only the room's messages."
+      "text": "You can delete any private chat from your phone, along with its files in the app. Copies you saved to your phone stay. This version has no button that deletes only the room's messages."
      },
      {
       "type": "li",
@@ -322,7 +479,7 @@
      },
      {
       "type": "li",
-      "text": "Uninstalling the app or clearing its data deletes your identity and messages from your phone. They cannot be recovered."
+      "text": "Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered."
      },
      {
       "type": "li",
@@ -496,7 +653,7 @@
      },
      {
       "type": "li",
-      "text": "The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first."
+      "text": "The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers."
      },
      {
       "type": "li",

@@ -97,6 +97,9 @@ class Calls(private val me: Identity, private val store: Store, private val now:
     /** The user may choose less than what is possible, never more. */
     fun cap(l: Level) { call?.let { it.cap = l; it.skipping = true; report(it); publish() } }
 
+    /** The screen that shows the picture was opened, so ask for one that decodes by itself. */
+    fun refreshPicture() { call?.takeIf { it.level == Level.VIDEO }?.let { it.joiner.restart(); report(it) } }
+
     // ---- From the microphone and camera ----
 
     fun sendAudio(opus: ByteArray) {
@@ -173,7 +176,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
             }
             "ringing" -> if (mineTo(c, id, from) && c!!.phase == CallPhase.DIALING) { c.phase = CallPhase.RINGING; publish() }
             "accept" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE && key != null) {
-                c.opener = FrameOpener(key); c.both = minOf(host.best() ?: Level.VOICE, theirBest); activate(c)
+                c.opener = FrameOpener(key); c.both = minOf(host.best() ?: Level.VOICE, theirBest, if (c.video) Level.VIDEO else Level.VOICE); activate(c)
             }
             "reject" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) finish(c, CallEnd.REJECTED)
             "busy" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) finish(c, CallEnd.BUSY)
@@ -229,7 +232,8 @@ class Calls(private val me: Identity, private val store: Store, private val now:
                 // Our accept may have been lost
                 if (!c.outgoing && !c.heard) signal(c.peer, "accept", c.id, c.myKey, wireBest())
                 val r = measured(c)
-                c.picker.update(r.loss, r.lateMs, silent, now())
+                // Opening the microphone and speaker takes a while on slow phones, so sound is late at first
+                c.picker.update(r.loss, if (now() - c.started < SETTLE_MS) 0 else r.lateMs, silent, now())
                 if (c.level != Level.CHAT || now() - c.lastReportOut >= 2000) report(c)
                 if (now() - c.askedPath >= 5000) { c.askedPath = now(); host.askPath(c.peer.id) }
                 if (c.route != null && now() - c.gotPath > 8000) c.route = null
@@ -281,6 +285,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         const val RING_MS = 45_000L
         const val OFFER_AGE = 60_000L
         const val LOST_MS = 60_000L
+        const val SETTLE_MS = 5000L
         const val MAX_BACKLOG = 32 * 1024L
         val RATES = listOf(150, 300, 600)
         const val START_KBPS = 300

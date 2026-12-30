@@ -31,8 +31,10 @@ class VectorsTest {
 
     @Test fun auth() {
         val a = v.getJSONObject("auth")
+        assertEquals(a.getString("sigTLS"), alice.authSignature(a.getString("serverId"), a.getString("nonce"), a.getString("fp")))
         assertEquals(a.getString("sig"), alice.authSignature(a.getString("serverId"), a.getString("nonce")))
         assertEquals(a.getString("joinProof"), alice.joinProof("abcd-efgh-jkmn", a.getString("nonce")))
+        assertEquals("", alice.joinProof(" - ", a.getString("nonce")))
     }
 
     @Test fun safety() {

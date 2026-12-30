@@ -4,7 +4,9 @@ import android.content.Intent
 import android.net.wifi.WifiNetworkSuggestion
 import android.os.Build
 import android.provider.Settings
+import chat.lockdown.core.Level
 import chat.lockdown.core.ServerInfo
+import chat.lockdown.core.WifiShare
 
 /** What the UI can ask for. Separate from the implementation so tests can show screens without a device. */
 interface Actions {
@@ -27,6 +29,27 @@ interface Actions {
     fun joinWifi(s: ServerInfo) {}
     fun settings(action: String) {}
     fun answerInvite(id: String, join: Boolean) {}
+    fun sendWifi(chat: String, w: WifiShare) {}
+    /** Remembers the network on this phone, so it is typed only once. */
+    fun keepWifi(w: WifiShare) {}
+    fun forgetWifi() {}
+    fun joinShared(w: WifiShare) {}
+    fun sendFile(chat: String, p: Picked) {}
+    fun fetchFile(key: String) {}
+    fun stopFile(key: String) {}
+    fun camera(then: () -> Unit) {}
+    /** Starts recording a voice message, or asks for the microphone first. */
+    fun recordVoice(chat: String) {}
+    fun endVoice(send: Boolean) {}
+    fun playVoice(key: String) {}
+    fun voiceSpeed() {}
+    fun call(id: String, video: Boolean) {}
+    fun accept(voiceOnly: Boolean) {}
+    fun hangUp() {}
+    fun callLevel(l: Level) {}
+    fun closeEnded() {}
+    fun mute(on: Boolean) {}
+    fun speaker(on: Boolean) {}
 }
 
 class NodeActions(private val node: Node, private val a: MainActivity) : Actions {
@@ -47,12 +70,31 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun connect(s: ServerInfo) = node.connect(s)
     override fun forget(id: String) = node.forget(id)
     override fun answerInvite(id: String, join: Boolean) = node.answerInvite(id, join)
+    override fun sendWifi(chat: String, w: WifiShare) = node.sendWifi(chat, w)
+    override fun sendFile(chat: String, p: Picked) = node.sendFile(chat, p)
+    override fun fetchFile(key: String) = node.fetchFile(key)
+    override fun stopFile(key: String) = node.stopFile(key)
+    override fun camera(then: () -> Unit) = a.withCamera(then)
+    override fun keepWifi(w: WifiShare) = node.keepWifi(w)
+    override fun forgetWifi() = node.forgetWifi()
+    override fun joinShared(w: WifiShare) = join(w.ssid, w.pass.takeIf { w.sec != WifiShare.OPEN }, w.sec == WifiShare.SAE)
+    override fun recordVoice(chat: String) = a.withCallPermissions(false, silent = true) { node.recordVoice(chat) }
+    override fun endVoice(send: Boolean) = node.endVoice(send)
+    override fun playVoice(key: String) = node.playVoice(key)
+    override fun voiceSpeed() = node.voiceSpeed()
+    override fun call(id: String, video: Boolean) = a.withCallPermissions(video) { v -> node.call(id, v) }
+    override fun accept(voiceOnly: Boolean) = a.withCallPermissions(!voiceOnly) { v -> node.acceptCall(!v) }
+    override fun hangUp() = node.hangUp()
+    override fun callLevel(l: Level) = if (l == Level.VIDEO) a.withCallPermissions(true) { v -> node.callLevel(if (v) l else Level.VOICE) } else node.callLevel(l)
+    override fun closeEnded() = node.closeEnded()
+    override fun mute(on: Boolean) = node.mute(on)
+    override fun speaker(on: Boolean) = node.speaker(on)
     override fun settings(action: String) { try { a.startActivity(Intent(action).apply { if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) data = android.net.Uri.fromParts("package", a.packageName, null) }) } catch (_: android.content.ActivityNotFoundException) {} }
     /** Android 11 and later saves the network with the user's consent. Before that we open Wi-Fi settings. */
-    override fun joinWifi(s: ServerInfo) {
-        val pass = s.wifiPass
+    override fun joinWifi(s: ServerInfo) = join(s.wifiSsid!!, s.wifiPass, false)
+    private fun join(ssid: String, pass: String?, sae: Boolean) {
         if (Build.VERSION.SDK_INT < 30 || (pass != null && pass.length !in 8..63)) return settings(Settings.ACTION_WIFI_SETTINGS)
-        val net = WifiNetworkSuggestion.Builder().setSsid(s.wifiSsid!!).apply { pass?.let(::setWpa2Passphrase) }.build()
+        val net = WifiNetworkSuggestion.Builder().setSsid(ssid).apply { pass?.let { if (sae) setWpa3Passphrase(it) else setWpa2Passphrase(it) } }.build()
         try { a.startActivity(Intent(Settings.ACTION_WIFI_ADD_NETWORKS).putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, arrayListOf(net))) }
         catch (_: android.content.ActivityNotFoundException) { settings(Settings.ACTION_WIFI_SETTINGS) }
     }

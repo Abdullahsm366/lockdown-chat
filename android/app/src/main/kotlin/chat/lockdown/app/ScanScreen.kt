@@ -22,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import chat.lockdown.core.ServerInfo
+import chat.lockdown.core.WifiShare
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -43,7 +44,7 @@ private fun ImageProxy.qr(): String? = use {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(onClose: () -> Unit, onServer: (ServerInfo) -> Unit) {
+fun ScanScreen(onClose: () -> Unit, onWifi: (WifiShare) -> Unit, onServer: (ServerInfo) -> Unit) {
     val c = LocalContext.current; val owner = LocalLifecycleOwner.current
     var allowed by remember { mutableStateOf(c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var wrong by remember { mutableStateOf(false) }
@@ -67,7 +68,7 @@ fun ScanScreen(onClose: () -> Unit, onServer: (ServerInfo) -> Unit) {
                         val p = future.get().also { provider = it }
                         val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
                         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                        analysis.setAnalyzer(worker) { img -> img.qr()?.let { t -> val s = ServerInfo.fromQr(t); main.execute { if (s == null) wrong = true else if (!done) { done = true; onServer(s) } } } }
+                        analysis.setAnalyzer(worker) { img -> img.qr()?.let { t -> val s = ServerInfo.fromQr(t); main.execute { val w = WifiShare.fromQr(t); if (s == null && w == null) wrong = true else if (!done) { done = true; if (s != null) onServer(s) else { onWifi(w!!); onClose() } } } } }
                         p.unbindAll()
                         try { p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis) } catch (_: IllegalArgumentException) { allowed = false }
                     }, main)

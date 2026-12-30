@@ -99,4 +99,15 @@ class RealServerTest {
         assertTrue(on { courier.store.msgs.values.none { it.chatId != ROOM_CHAT } }, "the courier cannot read private messages")
         assertTrue(courier.notices.isEmpty(), "${courier.notices}")
     }
+
+    /** LOCKDOWN_OLD_SERVER is a version before 0.4.3, which cannot tie the sign-in to its certificate. */
+    @Test fun anOldServerNeedsAKnownCertificate() {
+        val old = System.getenv("LOCKDOWN_OLD_SERVER") ?: return println("skipped: no old server")
+        proc = ProcessBuilder(old, "-no-browser", "-data", dir.path, "-tls-port", "$port", "-port", "17480", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
+        for (i in 0..100) try { java.net.Socket("127.0.0.1", port).close(); break } catch (_: java.io.IOException) { Thread.sleep(100) }
+        val a = P("Sara"); a.connect(); await("refused") { a.closed == "old_server" }
+        val fp = Regex("fp=([0-9a-f]{64})").find(File(dir, "log.txt").readText())!!.groupValues[1]
+        a.connect(ServerInfo("127.0.0.1", port, fp = fp)); await("still refused") { a.closed == "old_server" }
+        a.connect(ServerInfo("127.0.0.1", port, fp = fp, trusted = true)); await("joins") { a.ready }
+    }
 }

@@ -36,6 +36,7 @@ class PeerSession(
     private val sentCards = HashSet<String>()
     private var budget = 0
     private var windowStart = 0L
+    private var newCards = 0
     private var gotHello = false
     private var theirNonce = ByteArray(0)
     var peer: Card? = null; private set
@@ -76,7 +77,7 @@ class PeerSession(
                 if (hosting) introduce()
                 peer = card
                 // A computer's card is not someone to write to
-                if (!isServer) engine.learnCard(card)
+                if (!isServer) engine.learnCard(card, true)
                 sentCards += card.sig
                 engine.attach(this)
                 renewGrant()
@@ -96,7 +97,7 @@ class PeerSession(
             }
             CARDS -> if (peer != null) try {
                 val a = JSONArray(String(p))
-                for (i in 0 until minOf(a.length(), 50)) a.optJSONObject(i)?.let(::cardFrom)?.let(engine::learnCard)
+                for (i in 0 until minOf(a.length(), 50)) a.optJSONObject(i)?.let(::cardFrom)?.let { if (store.card(it.id) != null || newCards++ < MAX_NEW_CARDS) engine.learnCard(it, true) }
             } catch (_: JSONException) {}
             GRANT -> peer?.let { c -> try {
                 val o = JSONObject(String(p)); val until = o.getLong("until")
@@ -139,6 +140,8 @@ class PeerSession(
         const val WANT: Byte = 4; const val CARDS: Byte = 5; const val ENV: Byte = 6
         const val GRANT: Byte = 7; const val ACKS: Byte = 8
         const val GRANT_MS = 55 * 60_000L
+        /** Unknown people one connection may introduce. */
+        const val MAX_NEW_CARDS = 300
         const val MAX_IDS = 1000
         const val BYTES_PER_MINUTE = 8 * 1024 * 1024
         fun challenge(nonce: ByteArray) = "LDC1-peerlink\n${Bytes.hex(nonce)}".toByteArray()

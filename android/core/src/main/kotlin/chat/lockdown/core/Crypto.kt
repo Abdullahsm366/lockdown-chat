@@ -61,6 +61,20 @@ object Crypto {
     fun sealFile(key: ByteArray, plain: ByteArray): ByteArray = aead(true, key, plain)!!
     fun openFile(key: ByteArray, sealed: ByteArray): ByteArray? = if (sealed.size < TAG) null else aead(false, key, sealed)
 
+    /** The same for files on disk, without holding them in memory. */
+    fun sealFile(key: ByteArray, from: java.io.File, to: java.io.File) { check(aead(true, key, from, to)) }
+    /** @return false if the file was changed. [to] then holds nothing that may be used. */
+    fun openFile(key: ByteArray, from: java.io.File, to: java.io.File) = from.length() >= TAG && aead(false, key, from, to)
+
+    private fun aead(encrypt: Boolean, key: ByteArray, from: java.io.File, to: java.io.File): Boolean {
+        val c = ChaCha20Poly1305().apply { init(encrypt, AEADParameters(KeyParameter(key), 128, ByteArray(12))) }
+        val b = ByteArray(64 * 1024); val out = ByteArray(b.size + 128)
+        return from.inputStream().use { i -> to.outputStream().use { o ->
+            while (true) { val n = i.read(b); if (n < 0) break; o.write(out, 0, c.processBytes(b, 0, n, out, 0)) }
+            try { o.write(out, 0, c.doFinal(out, 0)); true } catch (_: InvalidCipherTextException) { false }
+        } }
+    }
+
     private fun aead(encrypt: Boolean, key: ByteArray, input: ByteArray): ByteArray? = try {
         val c = ChaCha20Poly1305()
         c.init(encrypt, AEADParameters(KeyParameter(key), 128, ByteArray(12), NONE))

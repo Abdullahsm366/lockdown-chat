@@ -42,6 +42,15 @@ data class NodeState(
     val relay: Boolean = true, val keepDays: Int = 7,
     /** A neighbourhood computer reached us over Bluetooth and the user has not decided about it yet. */
     val invite: Card? = null,
+    /** Whether this phone can make calls at all. */
+    val canCall: Boolean = false, val canRecord: Boolean = false,
+    val call: CallView? = null,
+    /** An unanswered call, kept on screen until the user chooses what to do next. */
+    val ended: CallView? = null,
+    /** When the call was answered, on the phone's own steady clock. */ val callSince: Long = 0,
+    /** A voice message being recorded. [recordingSince] is 0 until sound is really captured. */
+    val recording: String? = null, val recordingSince: Long = 0,
+    val muted: Boolean = false, val speaker: Boolean = false,
 )
 
 /** Connects the engine to the transports. All its logic runs on one thread. */
@@ -58,6 +67,16 @@ class Node(private val ctx: Context) {
     private lateinit var ble: BleMesh
     private val lan = Lan(ctx, handler) { networkChanged -> if (networkChanged) { dropServer(); attempts = 0 }; reconnectSoon(300); publish() }
     private val wifi = WifiScanner(ctx, handler) { publish() }
+
+    private lateinit var calls: Calls
+    private val gear by lazy { CallGear(ctx, ::post) { calls } }
+    val video get() = gear.view
+    private var ended: CallView? = null
+    val player = VoicePlayer(ctx)
+    @Volatile private var canRecord = false
+    private var recorder: VoiceRecorder? = null
+    private var recording: String? = null
+    private var recordingSince = 0L
 
     private var client: ServerClient? = null
     private var phase = ServerPhase.NONE
@@ -79,22 +98,54 @@ class Node(private val ctx: Context) {
 
     /** Difference from the server's clock when it is large. Messages from a phone with a wrong clock would otherwise be refused or lost. */
     @Volatile private var clockGap = 0L
-    private fun now() = System.currentTimeMillis() + clockGap
+    /** Dates messages only. Keys, cleaning and cards follow the phone's own clock, which no server can move. */
+    private fun now() = clock() + clockGap
+    private fun clock() = System.currentTimeMillis()
+    private fun setGap(server: Long) {
+        val gap = server - clock()
+        // A phone whose battery died may wake up years behind. Otherwise a server may correct by two days at most
+        if (server !in BORN..BORN + 20 * 365 * Engine.DAY || clock() > BORN && kotlin.math.abs(gap) > 2 * Engine.DAY) return
+        if (kotlin.math.abs(gap - clockGap) > 120_000) clockGap = gap
+    }
 
-    private fun tr(id: Int, vararg a: Any) = Lang.wrap(ctx).getString(id, *a)
+    private var words: Pair<String?, Context>? = null
+    private fun tr(id: Int, vararg a: Any): String {
+        val l = Lang.current(ctx)
+        return (words?.takeIf { it.first == l } ?: (l to Lang.wrap(ctx)).also { words = it }).second.getString(id, *a)
+    }
     private fun post(block: () -> Unit) { handler.post(block) }
     private fun later(ms: Long, block: () -> Unit) { handler.postDelayed(block, ms) }
 
     private fun boot() {
-        db.cleanup(now())
+        if (clock() > BORN) db.cleanup(clock())
         me = Keys.loadOrCreate(db)
-        engine = Engine(me, db, ::now) { m -> touch(); if (m.chatId != ROOM_CHAT && !(foreground && openChat == m.chatId)) Notices.message(ctx, m, db.card(m.senderId)?.name) }
+        // Videos that were being made smaller when the app was closed
+        db.outgoing().forEach { m -> if (FileNote.fromText(m.text)?.let { fileOf(it).length() == it.size } != true) db.deleteMessage(m.key) }
+        java.io.File(ctx.cacheDir, "new").listFiles()?.forEach { it.delete() }
+        files.sweep(db.files().map { it.blob }.toSet())
+        engine = Engine(me, db, ::now) { m -> touch(); FileNote.fromText(m.text)?.let { if (m.chatId != ROOM_CHAT && it.isPicture && it.size <= AUTO) files.fetch(it) }; if (m.chatId != ROOM_CHAT && !(foreground && openChat == m.chatId)) Notices.message(ctx, m, db.card(m.senderId)?.name) }
         engine.relay = db["relay"] != "0"
         ble = BleMesh(ctx, handler, object : BleMesh.Host {
             override fun session(send: (ByteArray, (Boolean) -> Unit) -> Unit, ready: (Card) -> Unit, close: () -> Unit, hosting: Boolean) =
                 PeerSession(engine, db, { card }, ::now, BLE, { f, d -> send(f) { ok -> d(ok); if (ok && f[0] == PeerSession.ENV) touch() } }, { ready(it); touch() }, close, hosting, ::mayJoin)
             override fun myId() = me.id
             override fun changed() = publish()
+        })
+        calls = Calls(me, db, ::now, ::later, object : Calls.Host {
+            override fun live(to: String, priority: Int, data: ByteArray) = phase == ServerPhase.ONLINE && client?.live(to, priority, data) == true
+            override fun askPath(to: String) { client?.askPath(to) }
+            override fun videoBacklog() = client?.videoBacklog ?: 0
+            override fun best() = gear.best
+            override fun changed(v: CallView?) { if (v != null) { player.stop(); recorder?.stop(false) }; gear.follow(v); if (v == null || v.phase == CallPhase.ACTIVE) files.next(); Notices.call(ctx, v, v?.let { db.card(it.peerId)?.name }); publish() }
+            override fun audio(opus: ByteArray, seq: Long) = gear.play(opus, seq)
+            override fun picture(h264: ByteArray) = gear.view.picture(h264)
+            override fun wantWholePicture() = gear.whole()
+            override fun finished(v: CallView) {
+                val unanswered = v.startedMs == 0L
+                if (v.outgoing && unanswered && v.end in setOf(CallEnd.NO_ANSWER, CallEnd.OFFLINE, CallEnd.HUNG_UP)) engine.sendMissed(v.peerId, v.id)
+                ended = v.takeIf { it.outgoing && unanswered && it.end != CallEnd.HUNG_UP && it.end != CallEnd.REJECTED }
+                touch()
+            }
         })
         db["name"]?.let { card = me.card(it, db["nameTs"]!!.toLong()); db.putCard(card) }
         ContextCompat.registerReceiver(ctx, object : BroadcastReceiver() {
@@ -104,20 +155,23 @@ class Node(private val ctx: Context) {
         publish()
         rotateKeys()
         housekeeping()
+        kotlin.concurrent.thread { gear.look(); canRecord = VoiceEncoder.available; post(::publish) }
     }
 
-    private fun housekeeping() { later(3_600_000) { db.cleanup(now()); rotateKeys(); housekeeping() } }
+    private fun housekeeping() { later(3_600_000) { if (clock() > BORN) db.cleanup(clock()); rotateKeys(); housekeeping() } }
 
     private fun rotateKeys() {
+        // With the clock years behind, keys would look long expired once it is right again
+        if (clock() < BORN) return
         val before = me.boxKeys.size
-        val fresh = me.rotate(now())
+        val fresh = me.rotate(clock())
         if (!fresh && me.boxKeys.size == before) return
         Keys.save(db, me)
         if (fresh) db["name"]?.let { publishCard(it) }
     }
 
     private fun publishCard(name: String) {
-        val ts = maxOf(now(), (db["nameTs"]?.toLong() ?: 0) + 1)
+        val ts = maxOf(clock(), (db["nameTs"]?.toLong()?.takeIf { it < Card.MAX_TS } ?: 0) + 1)
         card = me.card(name, ts)
         db.atomically { db["name"] = name; db["nameTs"] = ts.toString(); db.putCard(card) }
         // Open connections still carry the old card
@@ -157,10 +211,18 @@ class Node(private val ctx: Context) {
     }
 
     fun send(chat: String, text: String) = post { if (::card.isInitialized && text.isNotBlank()) { engine.sendText(chat, text.trim().take(Engine.MAX_TEXT)); touch() } }
-    fun resend(key: String) = post { db.message(key)?.takeIf { it.mine }?.let { m -> if (engine.sendText(m.chatId, m.text) != null) { db.deleteMessage(key); touch() } } }
+    fun resend(key: String) = post { db.message(key)?.takeIf { it.mine }?.let { m ->
+        val ms = Engine.voiceMs(m.text)
+        val again = if (ms != null) db.media(key)?.let { engine.sendVoice(m.chatId, ms, it) } else if (m.text == Engine.MISSED) null else if (m.text.startsWith(Engine.FILE)) FileNote.fromText(m.text)?.takeIf { fileOf(it).length() == it.size }?.let { n ->
+            val name = Bytes.hex(Crypto.randomBytes(16)); fileOf(n).renameTo(java.io.File(dir, name))
+            // Its copy on the server is gone by now, so it goes up again under a new key
+            m.also { db.addMessage(it.copy(key = OUT + name, text = n.copy(blob = name, key = Crypto.randomBytes(32).b64()).toText(), timeMs = now(), status = Status.SAVED, via = "")); files.next() }
+        } else if (m.text.startsWith(Engine.WIFI)) WifiShare.fromText(m.text)?.let { engine.sendWifi(m.chatId, it) } else engine.sendText(m.chatId, m.text)
+        if (again != null) { db.deleteMessage(key); touch() }
+    } }
     fun markRead(chat: String) = post { if (db.unread(chat) > 0) { db.markRead(chat); Notices.cancel(ctx, chat); touch() } }
     fun setBlocked(id: String, on: Boolean) = post { db.setBlocked(id, on); touch() }
-    fun deleteChat(id: String) = post { db.deleteChat(id); touch() }
+    fun deleteChat(id: String) = post { db.files(id).forEach { packing.remove(it.blob)?.invoke(); files.delete(it.blob) }; db.deleteChat(id); touch() }
 
     fun connect(s: ServerInfo) = post {
         s.serverId?.let(halted::remove)
@@ -168,6 +230,105 @@ class Node(private val ctx: Context) {
         dial(s)
     }
     fun forget(id: String) = post { db.dropServer(id); if (current?.serverId == id) { dropServer(); reconnectSoon(500) }; publish() }
+
+    fun sendWifi(chat: String, w: WifiShare) = post { engine.sendWifi(chat, w); touch() }
+    fun keepWifi(w: WifiShare) = post { db["wifi"] = Engine.WIFI + w.toJson() }
+    fun forgetWifi() = post { db["wifi"] = "" }
+
+    // ---- Files ----
+
+    private val dir = java.io.File(ctx.filesDir, "files")
+    private val packing = HashMap<String, () -> Unit>()
+    @Volatile var maxFile = 25L * 1024 * 1024 - 16; private set
+    private val files: Transfers = Transfers(dir, object : Transfers.Notes { override fun get(k: String) = db[k]; override fun set(k: String, v: String) { db[k] = v } }, ::now, ::post, ::later, worker("files-up"), worker("files-down"), object : Transfers.Host {
+        override fun server() = client.takeIf { phase == ServerPhase.ONLINE }
+        override fun busy() = calls.view != null
+        override fun waiting() = db.outgoing().mapNotNull { FileNote.fromText(it.text) }.filter { it.blob !in packing && java.io.File(dir, it.blob).length() == it.size }
+        override fun uploaded(local: String, note: FileNote) { db.message(OUT + local)?.let { m -> db.atomically { if (engine.sendFile(m.chatId, note) != null) db.deleteMessage(m.key) }; touch() } }
+        override fun changed() { _transfers.value = files.snapshot() }
+    })
+    private fun worker(name: String) = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, name) }
+    private val _transfers = MutableStateFlow(emptyMap<String, Transfers.Progress>())
+    /** By the file's name in the message. */
+    val transfers: StateFlow<Map<String, Transfers.Progress>> = _transfers
+    fun fileOf(n: FileNote) = java.io.File(dir, n.blob)
+
+    fun sendFile(chat: String, p: Picked) = post {
+        val name = Bytes.hex(Crypto.randomBytes(16)); val to = java.io.File(dir, name)
+        val note = FileNote(p.name, p.mime, p.file.length(), name, Crypto.randomBytes(32).b64(), p.ms, p.w, p.h, p.thumb?.let(Media::thumb).orEmpty())
+        db.addMessage(ChatMessage(OUT + name, chat, me.id, true, note.toText(), now(), Status.SAVED, ""))
+        if (p.isVideo) {
+            files.show(name, Transfers.Progress(Transfers.State.PACKING, 0, 100))
+            packing[name] = Media.shrink(ctx, p, to, maxFile, Media.fits(p, maxFile), { files.show(name, Transfers.Progress(Transfers.State.PACKING, it.toLong(), 100)) }) { ok -> post {
+                p.file.delete(); packing -= name
+                if (db.message(OUT + name) == null) to.delete()
+                else if (ok && to.length() in 1..maxFile) { db.setText(OUT + name, note.copy(size = to.length()).toText()); files.show(name, null); touch(); files.next() }
+                else { to.delete(); files.show(name, Transfers.Progress(Transfers.State.FAILED)) }
+            } }
+        } else { p.file.renameTo(to); files.next() }
+        touch()
+    }
+    /** Fetches a file that came, or tries one that failed again. */
+    fun fetchFile(key: String) = post {
+        val n = FileNote.fromText(db.message(key)?.text ?: return@post) ?: return@post
+        if (dir.usableSpace < n.size * 2 + 20_000_000) { problem = R.string.e_space; publish() } else files.fetch(n)
+    }
+    /** Stops a download, or takes back a file that is not on a server yet. */
+    fun stopFile(key: String) = post {
+        val n = FileNote.fromText(db.message(key)?.text ?: return@post) ?: return@post
+        if (!key.startsWith(OUT)) return@post files.stop(n.blob)
+        packing.remove(n.blob)?.invoke(); files.delete(n.blob); db.deleteMessage(key); touch()
+    }
+
+    // ---- Voice messages ----
+
+    fun recordVoice(chat: String) = post {
+        if (recorder != null || calls.view != null || !canRecord) return@post
+        player.stop()
+        recording = chat; recordingSince = 0
+        recorder = VoiceRecorder({ post { recordingSince = android.os.SystemClock.elapsedRealtime(); buzz(); publish() } }, { clip, ms -> post {
+            recorder = null; recording = null; recordingSince = 0
+            // Shorter than half a second is a slip of the finger
+            if (clip != null && ms >= 500) engine.sendVoice(chat, ms, clip)
+            if (ms < 0) problem = R.string.e_mic
+            touch()
+        } }).also { it.start() }
+        publish()
+    }
+    fun endVoice(send: Boolean) = post { recorder?.stop(send) }
+
+    /** Plays it, then the ones after it that were not heard. Tapping the one that plays stops it. */
+    fun playVoice(key: String) = post {
+        if (player.now.value?.key == key || calls.view != null) return@post player.stop()
+        val m = db.message(key) ?: return@post; val clip = db.media(key) ?: return@post
+        db.markHeard(key); touch()
+        player.play(key, clip) {
+            if (m.mine) null else db.unheard(m.chatId).firstOrNull()?.let { k -> db.media(k)?.let { db.markHeard(k); post { touch() }; k to it } }
+        }
+    }
+    fun voiceSpeed() { player.speed.value = when (player.speed.value) { 1f -> 1.25f; 1.25f -> 1.5f; else -> 1f } }
+
+    private fun buzz() {
+        val v = ctx.getSystemService(android.os.Vibrator::class.java) ?: return
+        v.vibrate(android.os.VibrationEffect.createOneShot(40, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    // ---- Calls ----
+
+    fun call(id: String, video: Boolean) = post {
+        ended = null
+        if (phase == ServerPhase.ONLINE) calls.dial(id, video) else ended = CallView(id, true, CallPhase.ENDED, video, end = CallEnd.OFFLINE)
+        publish()
+    }
+    fun acceptCall(voiceOnly: Boolean) = post { calls.accept(voiceOnly) }
+    fun hangUp() = post { calls.hangUp() }
+    fun callLevel(l: Level) = post { calls.cap(l) }
+    fun closeEnded() = post { ended = null; publish() }
+    fun mute(on: Boolean) = post { gear.muted = on; publish() }
+    fun speaker(on: Boolean) = post { gear.speaker = on; publish() }
+    /** Pictures from the camera, on the camera's own thread. */
+    fun cameraPicture(planes: List<Plane>, w: Int, h: Int, timeUs: Long) = gear.camera(planes, w, h, timeUs)
+    fun cameraClosed() = gear.cameraClosed()
 
     // ---- Server ----
 
@@ -185,7 +346,7 @@ class Node(private val ctx: Context) {
         if (phase == ServerPhase.SEARCHING) {
             val here = saved.mapNotNull { s -> lan.found[s.serverId]?.let { s.copy(host = it.host, tlsPort = it.tlsPort) } }
             // Servers of the same neighbourhood seen here, whose fingerprint they signed and a server we trust passed on
-            val hood = lan.found.values.filter { f -> saved.none { it.serverId == f.serverId } && f.serverId !in halted && f.fp != null && db["hood:${f.serverId}"] == f.fp }
+            val hood = lan.found.values.filter { f -> saved.none { it.serverId == f.serverId } && f.serverId !in halted && f.fp != null && db["hood:${f.serverId}"] == f.fp }.map { it.copy(trusted = true) }
             val list = here + hood + saved.filter { s -> here.none { it.serverId == s.serverId } }
             dial(list[nextServer++ % list.size])
         }
@@ -194,23 +355,27 @@ class Node(private val ctx: Context) {
 
     private fun dial(s: ServerInfo) {
         val net = lan.network
-        if (net == null) { phase = ServerPhase.NO_WIFI; problem = null; if (s.serverId != null && s.fp != null) save(s); return publish() }
+        if (net == null) { phase = ServerPhase.NO_WIFI; problem = null; if (s.serverId != null && s.fp != null && s.trusted) save(s); return publish() }
         current = s; phase = ServerPhase.CONNECTING
         client = ServerClient(engine, db, db, s, { card }, ::now, ::post, ::later, object : ServerClient.Listener {
             override fun onReady(serverId: String, name: String, fp: String, keepDays: Int) {
                 db["keepDays"] = "$keepDays"
-                val full = s.copy(serverId = serverId, name = name, fp = fp)
+                val full = s.copy(serverId = serverId, name = name, fp = fp, trusted = true)
                 save(full); current = full
                 phase = ServerPhase.ONLINE; problem = null; attempts = 0; nextServer = 0
+                maxFile = (client?.maxBlob ?: 0) - 16; files.next()
                 touch()
             }
             override fun onPresence(online: Set<String>) { this@Node.online = online; touch() }
-            override fun onServerTime(ms: Long) { val gap = ms - System.currentTimeMillis(); clockGap = if (kotlin.math.abs(gap) > 120_000) gap else 0 }
+            override fun onServerTime(ms: Long) = setGap(ms)
             override fun onArea(servers: List<AreaServer>, known: Int) {
                 area = servers; areaKnown = known
                 servers.forEach { a -> a.fp?.let { db["hood:${a.id}"] = it } }
                 publish()
             }
+            override fun onLive(from: String, data: ByteArray) = calls.onLive(from, data)
+            override fun onNotOnline(to: String?) = calls.onNotOnline(to)
+            override fun onPath(to: String, links: List<PathLink>) = calls.onPath(to, links)
             override fun onNotice(code: String) { problem = explain(code) ?: problem; publish() }
             override fun onClosed(code: String?, retry: Boolean) {
                 client = null; online = emptySet(); area = emptyList(); areaKnown = 0
@@ -240,6 +405,7 @@ class Node(private val ctx: Context) {
         "bad_time" -> R.string.e_time
         "unknown_recipient" -> R.string.e_unknown
         "queue_full" -> R.string.e_queue
+        "old_server" -> R.string.e_old
         "bad_version" -> R.string.e_ver
         "bad_server", "bad_request", "bad_card", "bad_signature", "server_error" -> R.string.e_other
         else -> null
@@ -271,8 +437,12 @@ class Node(private val ctx: Context) {
 
     private fun touch() { _state.update { it.copy(revision = it.revision + 1) }; publish() }
 
-    private fun publish() {
-        if (!::ble.isInitialized) return
+    private var publishing = false
+    /** Many small changes close together are shown once. */
+    private fun publish() { if (!publishing) { publishing = true; later(30) { publishing = false; show() } } }
+
+    private fun show() {
+        if (!::calls.isInitialized) return
         val peers = ble.peers()
         _state.update {
             it.copy(
@@ -282,6 +452,7 @@ class Node(private val ctx: Context) {
                 area = area, areaKnown = areaKnown, online = online, nearby = peers.map(Card::id).toSet(),
                 bluetoothOn = adapter()?.isEnabled == true, bluetoothAllowed = bleAllowed(), bluetoothProblem = ble.advertiseProblem,
                 wifiListAllowed = granted(Manifest.permission.ACCESS_FINE_LOCATION), locationOn = WifiScanner.locationOn(ctx),
+                canCall = gear.best != null, canRecord = canRecord, recording = recording, recordingSince = recordingSince, call = calls.view, ended = ended, callSince = gear.since, muted = gear.muted, speaker = gear.speaker,
                 invite = invite, relay = engine.relay, keepDays = db["keepDays"]?.toInt() ?: 7,
                 blips = if (radar) blips(peers) else emptyList(),
             )
@@ -303,5 +474,5 @@ class Node(private val ctx: Context) {
         }
     }
 
-    companion object { const val BLE = "ble"; fun of(c: Context) = (c.applicationContext as App).node }
+    companion object { const val BLE = "ble"; private const val OUT = "out:"; /** 1 December 2026. No phone running this app has an earlier date. */ private const val BORN = 1_796_083_200_000L; private const val AUTO = 1L shl 20; fun of(c: Context) = (c.applicationContext as App).node }
 }
