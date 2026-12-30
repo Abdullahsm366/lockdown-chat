@@ -103,8 +103,8 @@ function receive(m) {
       m.off.forEach((x) => area.delete(x)); m.on.forEach((x) => area.add(x));
       drawPeople(); drawHead();
       break;
-    case "env": if (incoming(m.env)) tell({ t: "ack", seq: m.seq }); break;
-    case "room": if (incoming(m.env)) { rooms[hello.serverId] = m.seq; save("rooms", rooms); } break;
+    case "env": { const s = ws, ok = () => s.readyState === 1 && s.send(JSON.stringify({ t: "ack", seq: m.seq })); if (incoming(m.env, ok)) ok(); break; }
+    case "room": { const id = hello.serverId, ok = () => { rooms[id] = Math.max(rooms[id] || 0, m.seq); save("rooms", rooms); }; if (incoming(m.env, ok)) ok(); break; }
     case "stored": {
       const x = msgs.find((q) => q.id === m.id && q.mine);
       if (x && x.st === "wait") { x.st = "stored"; delete x.env; keep(); drawTalk(); }
@@ -141,9 +141,62 @@ function flush() {
   for (const x of msgs) if (x.mine && x.st === "wait" && x.env) tell({ t: "send", env: x.env });
 }
 
+// ---- voice messages ----
+// They are too large for localStorage, so their sound is kept in a small database of its own.
+const VOICE_MAX = 65536;
+let clipDB;
+function clips(mode, run) {
+  clipDB ||= new Promise((ok, no) => {
+    const r = indexedDB.open("ldc", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("clips");
+    r.onsuccess = () => ok(r.result); r.onerror = () => { clipDB = null; no(r.error); };
+  });
+  return clipDB.then((db) => new Promise((ok, no) => {
+    const tx = db.transaction("clips", mode), r = run(tx.objectStore("clips"));
+    tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => no(tx.error);
+  }));
+}
+const clipKey = (x) => x.from + x.id;
+function dropOldClips() {
+  clips("readwrite", (s) => {
+    const r = s.getAllKeys();
+    r.onsuccess = () => { const used = new Set(msgs.filter((x) => x.voice).map(clipKey)); r.result.forEach((k) => used.has(k) || saving.has(k) || s.delete(k)); };
+    return r;
+  }).catch(() => {});
+}
+const length = (ms) => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+
+const saving = new Map(); // message key -> the server positions to confirm once it is saved
+function incomingVoice(x, data, confirm) {
+  const k = clipKey(x);
+  if (saving.has(k)) { saving.get(k).push(confirm); return; }
+  saving.set(k, [confirm]);
+  clips("readwrite", (s) => s.put(data, k)).then(() => add(x), () => { warn(t("Browser storage is full, so the new message was not saved.")); return false; })
+    .then((ok) => { const l = saving.get(k); saving.delete(k); if (ok) l.forEach((f) => f()); });
+}
+
+async function playVoice(x, button) {
+  button.disabled = true;
+  try {
+    const data = await clips("readonly", (s) => s.get(clipKey(x))), f = data && Ogg.file(data);
+    if (!f) throw new Error("no sound");
+    showMedia(x, "audio", f.bytes, "audio/ogg");
+  } catch { button.disabled = false; button.textContent = t("This sound cannot be played"); }
+}
+
+function showMedia(x, kind, bytes, type) {
+  const url = URL.createObjectURL(new Blob([bytes], { type })), node = el(kind);
+  node.controls = true; node.playsInline = true; node.src = url;
+  node.onerror = () => { node.replaceWith(el("span", "soft", t("This browser cannot play it. Save it and open it with another app."))); };
+  opened.set(x.id, { url, node });
+  drawTalk();
+  node.play().catch(() => {});
+}
+
 // ---- messages ----
 // incoming returns true once the message is safely saved, or is not worth keeping.
-function incoming(b64) {
+// Voice is saved a moment later, and then calls confirm itself.
+function incoming(b64, confirm) {
   const e = LDC.parse(LDC.unb64(b64));
   const self = myId();
   if (!e || (e.type !== LDC.ROOM && e.to !== self)) return true;
@@ -161,13 +214,23 @@ function incoming(b64) {
   const x = { id: e.id, from: e.from, to: room ? "room" : self, at: Math.min(e.created, clock()) };
   if (!p) x.broken = true;
   else if (p.k === "text" && typeof p.text === "string") x.text = p.text;
-  else if (p.k === "file" && typeof p.blob === "string") x.file = { name: String(p.name).slice(0, 200), mime: String(p.mime), size: Number(p.size) || 0, blob: p.blob, key: String(p.key) };
-  else x.unknown = true;
+  else if (p.k === "file" && typeof p.blob === "string") x.file = { name: String(p.name).slice(0, 200), mime: String(p.mime), size: Number(p.size) || 0, blob: p.blob, key: String(p.key), ...(p.ms > 0 && { ms: Number(p.ms) }), ...(typeof p.thumb === "string" && p.thumb.length <= 8192 && { thumb: p.thumb }) };
+  else if (p.k === "voice" && typeof p.data === "string") {
+    let data; try { data = LDC.unb64(p.data); } catch { data = new Uint8Array(); }
+    const f = data.length <= VOICE_MAX && Ogg.file(data);
+    if (f) { x.voice = f.ms; incomingVoice(x, data, confirm); return false; }
+    x.broken = true;
+  } else x.unknown = true;
+  return add(x);
+}
+
+function add(x) {
+  const room = x.to === "room";
   msgs.push(x);
   if (!keep()) { msgs.pop(); warn(t("Browser storage is full, so the new message was not saved.")); return false; }
-  if (!room && p) sendReceipt(e.from, e.id);
-  const chat = room ? "room" : e.from;
-  if (!muted.includes(e.from) && (chat !== current || document.hidden)) unread[chat] = (unread[chat] || 0) + 1;
+  if (!room && (!x.broken || x.voice)) sendReceipt(x.from, x.id);
+  const chat = room ? "room" : x.from;
+  if (!muted.includes(x.from) && (chat !== current || document.hidden)) unread[chat] = (unread[chat] || 0) + 1;
   drawPeople(); drawTalk();
   return true;
 }
@@ -206,8 +269,7 @@ async function sendFile(f) {
     const req = LDC.hex(LDC.randomBytes(8));
     const ticket = await new Promise((ok) => { waitingTickets.set(req, ok); tell({ t: "blob.new", req, size: data.length }); });
     if (ticket.error) return warn(explain(ticket.error));
-    const r = await fetch("/v1/blob/" + ticket.id, { method: "PUT", body: data });
-    if (!r.ok) throw new Error(r.status);
+    await putFile(ticket.id, data);
     const file = { name: f.name, mime: f.type, size: f.size, blob: ticket.id, key: LDC.b64(key) };
     const back = current;
     current = chat;
@@ -218,6 +280,25 @@ async function sendFile(f) {
   } catch { warn(t("The upload did not finish. Try again.")); }
 }
 
+// putFile goes on from where the link broke instead of sending the whole file again.
+async function putFile(id, data) {
+  const url = "/v1/blob/" + id;
+  for (let from = 0, tries = 0; ; tries++) {
+    try {
+      const r = await fetch(url + (from ? "?from=" + from : ""), { method: "PUT", body: from ? data.subarray(from) : data });
+      if (r.ok) return;
+    } catch { /* the link broke */ }
+    if (tries === 8) throw new Error("upload");
+    await new Promise((ok) => setTimeout(ok, Math.min(500 * 2 ** tries, 15000)));
+    const r = await fetch(url + "/have").catch(() => null); // null: still away, the next try asks again
+    if (!r) continue;
+    if (!r.ok) throw new Error("upload");
+    const s = await r.json();
+    if (s.done) return;
+    from = s.have;
+  }
+}
+
 const opened = new Map();
 async function getFile(x, button) {
   button.disabled = true; button.textContent = t("Downloading…");
@@ -225,10 +306,18 @@ async function getFile(x, button) {
     const r = await fetch("/v1/blob/" + x.file.blob);
     if (!r.ok) throw new Error(r.status);
     const data = LDC.openFile(LDC.unb64(x.file.key), new Uint8Array(await r.arrayBuffer()));
+    const media = /^(audio|video)\/(mp4|webm|ogg|mpeg|aac|wav|quicktime|3gpp)$/.exec(x.file.mime);
+    if (media) return showMedia(x, media[1], data, x.file.mime);
     const image = /^image\/(png|jpeg|gif|webp)$/.test(x.file.mime);
     opened.set(x.id, { url: URL.createObjectURL(new Blob([data], { type: image ? x.file.mime : "application/octet-stream" })), image });
     drawTalk();
   } catch { button.disabled = false; button.textContent = t("File not available now. Try again"); }
+}
+
+function thumb(x) {
+  const k = "thumb " + x.id;
+  if (!opened.has(k)) { let b; try { b = LDC.unb64(x.file.thumb); } catch { b = new Uint8Array(); } opened.set(k, URL.createObjectURL(new Blob([b], { type: "image/jpeg" }))); }
+  return opened.get(k);
 }
 
 // ---- screen ----
@@ -287,8 +376,15 @@ function drawTalk() {
     if (x.text !== undefined) d.append(el("span", "", x.text));
     if (x.broken) d.append(el("span", "bad", t("This message could not be opened. Ask for it again.")));
     if (x.unknown) d.append(el("span", "soft", t("This page does not support this kind of message.")));
+    if (x.voice) {
+      const f = opened.get(x.id);
+      if (f) d.append(f.node);
+      else { const b = el("button", "", t("Play voice message ({0})", length(x.voice))); b.onclick = () => playVoice(x, b); d.append(b); }
+    }
     if (x.file) {
       const f = opened.get(x.id);
+      if (f?.node) d.append(f.node);
+      else if (!f && x.file.thumb) { const i = el("img"); i.src = thumb(x); i.alt = ""; d.append(i); }
       if (f?.image) { const i = el("img"); i.src = f.url; i.alt = x.file.name; d.append(i); }
       if (f) { const a = el("a", "", t("Save {0}", x.file.name)); a.href = f.url; a.download = x.file.name; d.append(a); }
       else {
@@ -363,5 +459,6 @@ $("mute").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { delete unread[current]; if (me) drawPeople(); } });
 
 if (me) $("name").value = me.name;
+dropOldClips();
 if (me && load("joined", false)) $("go").click();
 fetch("/app.apk", { method: "HEAD" }).then((r) => { $("apk").hidden = !r.ok; }).catch(() => {});

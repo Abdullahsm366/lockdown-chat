@@ -10,7 +10,7 @@
 <nav><a href="terms.html">Terms of Use</a></nav>
 <main>
 <h1>Privacy Policy</h1>
-<p>This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.</p>
+<p>This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3.2) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.</p>
 <h2>In short</h2>
 <ul>
 <li>The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking.</li>
@@ -49,8 +49,9 @@
 <p>A name does not prove who someone is. Compare the &quot;safety number&quot; face to face to be sure. Anyone who gets into your unlocked phone, or the recipient&#x27;s, can read the messages stored on it.</p>
 <h2>What a neighborhood server keeps, and for how long</h2>
 <ul>
-<li>Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable.</li>
-<li>Files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.</li>
+<li>Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages.</li>
+<li>Files and videos: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.</li>
+<li>Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on.</li>
 <li>Name, public key and last-seen time: about 30 days after the person was last seen on the network.</li>
 <li>Whether this server let the person in: with their name, for the same 30 days.</li>
 <li>Blocked people: until the server owner removes the block.</li>
@@ -58,7 +59,7 @@
 <p>The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten.</p>
 <p>The server owner sees members&#x27; names, who is connected and when they were last seen. The program uses your device&#x27;s network address temporarily, to connect and to prevent flooding, and does not store it in its database.</p>
 <h2>Copies between neighborhood servers</h2>
-<p>Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, private or public, may therefore be on every computer in the neighborhood network, along with members&#x27; cards. Files are copied only to servers they are requested from or pass through.</p>
+<p>Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, text or voice, private or public, may therefore be on every computer in the neighborhood network, along with members&#x27; cards. Files and videos are copied only to servers they are requested from or pass through.</p>
 <p>Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another.</p>
 <h2>Nearby computers over Bluetooth</h2>
 <p>A server owner can turn on Bluetooth on their computer. It is off until they do. While it is on:</p>
@@ -86,7 +87,7 @@
 <h2>The chat page in a browser</h2>
 <ul>
 <li>The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer.</li>
-<li>The page keeps your keys and your last 1,500 messages in the browser&#x27;s storage without additional encryption. Do not use it on someone else&#x27;s device.</li>
+<li>The page keeps your keys and your last 1,500 messages, including voice messages you received, in the browser&#x27;s storage without additional encryption. Do not use it on someone else&#x27;s device.</li>
 <li>&quot;Move my account&quot; shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device&#x27;s clipboard if you copy it.</li>
 <li>Clearing the site&#x27;s data in the browser deletes your identity and messages there.</li>
 </ul>

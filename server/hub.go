@@ -27,6 +27,12 @@ const (
 	newPerHour   = 600.0 // new people from one IP: a repeater or access point can hide a whole street behind it
 )
 
+const (
+	sizeBurst     = 4 << 20 // about 50 full voice messages
+	sizePerSec    = 100     // about 8 MB a day
+	smallEnvelope = 8 << 10
+)
+
 var blobRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 type clientMsg struct {
@@ -134,14 +140,19 @@ type Hub struct {
 	fails  map[string]*bucket // wrong codes and signatures, per IP
 	news   map[string]*bucket // new identities, per IP
 	rooms  map[string]*bucket // public room messages, per sender
+	sizes  map[string]*bucket // bytes of new envelopes, per sender
 	clock  map[string]bool    // recent senders: does their clock run more than a day ahead of ours?
 }
 
 func newHub(st *Store) *Hub {
-	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, clock: map[string]bool{}}
+	return &Hub{st: st, conns: map[string]*conn{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, clock: map[string]bool{}}
 }
 
 func (h *Hub) take(m map[string]*bucket, key string, max, perSec float64) bool {
+	return h.takeN(m, key, 1, max, perSec)
+}
+
+func (h *Hub) takeN(m map[string]*bucket, key string, n, max, perSec float64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	b := m[key]
@@ -149,11 +160,11 @@ func (h *Hub) take(m map[string]*bucket, key string, max, perSec float64) bool {
 		if len(m) > 10000 {
 			clear(m)
 		}
-		n := newBucket(max, perSec)
-		b = &n
+		fresh := newBucket(max, perSec)
+		b = &fresh
 		m[key] = b
 	}
-	return b.take()
+	return b.takeN(n)
 }
 
 func (h *Hub) locked(ip string) bool {
@@ -650,6 +661,15 @@ func (h *Hub) accept(raw []byte, env *Envelope, rate func() bool) (Effects, stri
 	case h.st.Blocked(from):
 		return Effects{}, "blocked_sender"
 	case !rate(), env.Type == envRoom && !h.take(h.rooms, from, 10, 10.0/60):
+		return Effects{}, "slow_down"
+	}
+	known := h.st.Known(env)
+	if !known && len(raw) > smallEnvelope && h.st.logFull() {
+		return Effects{}, "storage_full"
+	}
+	// Every server of the neighbourhood keeps a copy for days, so size matters more than count.
+	// A repeat costs nothing: it is not stored again, and a carrier must not use up the sender's share.
+	if !known && !h.takeN(h.sizes, from, float64(len(raw)), sizeBurst, sizePerSec) {
 		return Effects{}, "slow_down"
 	}
 	fx, err := h.st.Submit(raw, env)

@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 7. Server 0.3.0 implements it. Draft 7 adds the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 8. Server 0.3.2 implements it, apart from calls and push-to-talk, which live in the apps. Draft 8 adds voice messages, optional fields for video and pictures, resumed uploads, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -67,17 +67,30 @@ One envelope per HPKE context, so the sequence number is always zero. Resend the
 
 - `{"k":"text","text":"..."}`
 - `{"k":"file","name":"...","mime":"...","size":original size,"blob":32 hex characters,"key":b64 of 32 bytes}`
+  - Optional, for pictures, sound and video: `"ms"` length, `"w"` and `"h"` size in pixels, `"thumb"` a small JPEG in b64, at most 8192 characters.
+- `{"k":"voice","id":32 hex characters,"ms":length,"data":b64}`: a voice message of at most 30 seconds.
+  - `data` is a row of mono Opus packets (48 kHz), each after its length in 2 bytes. At most 65536 bytes before Base64: 30 seconds at 16 kbit/s in 20 ms packets is about 63000.
+  - `id` is new for each recording. If it was already heard live (push-to-talk, section 4), do not play it again by itself.
+  - Do not send it to the public room for now: every phone and every server would have to take it. Show it if one arrives.
+  - The browser page plays these messages and cannot record them, because browsers block the microphone on plain `http`.
 - `{"k":"receipt","ids":[message id in hex,...]}`, only inside type 2.
 
 The recipient's app sends a receipt after it has stored a type 1 message. Types 2 and 3 get none. The recipient encrypts and signs the receipt, so a server cannot forge "received".
 
-**Files:** a new random key for each file, then `ChaCha20-Poly1305(key, zero nonce, empty aad, whole file)`. The result is what gets uploaded, at most 25 MiB.
+**Files:** a new random key for each file, then `ChaCha20-Poly1305(key, zero nonce, empty aad, whole file)`. The result is what gets uploaded, at most 25 MiB. Because one tag covers the whole file, it opens only when all of it has arrived. Compress video on the phone before uploading.
+
+- After `blob.ticket`: `PUT /v1/blob/{id}`, answered with 204. The ticket is valid for 2 hours.
+- If the link breaks, ask the same server `GET /v1/blob/{id}/have`: `{"have":n,"size":m,"done":true|false}`. Then send the rest with `PUT /v1/blob/{id}?from=n`. Without `from` the upload starts over. 416 means the server does not have the bytes before `from`: ask again. 404 means the server is older than 0.3.2 or has dropped the ticket: take a new ticket.
+- `GET /v1/blob/{id}` takes `Range`. A server that does not have the file fetches all of it from a neighbour first, so the first answer can take up to 5 minutes.
+- A file stays on the server where it was uploaded and on those that fetched it. It is not copied everywhere like messages: if that server is off, answer "not available now" and let the person try later.
+- One person may upload 200 MiB a day. A server holds 2 GiB of files and keeps them for `keepDays`.
 
 ## 3. Phone to server
 
 ### Discovery and pairing
 
 - mDNS: type `_lockdownchat._tcp`, on the TLS port. TXT records: `v=1`, `id` server id, `http` browser port, `fp` certificate fingerprint.
+- Reserved for direct links between phones, and not used by the server: UDP 47653, TCP 47654 and the mDNS type `_lockdownpeer._tcp`.
 - The QR code is a link that a browser can open and the app can read:
   `http://IP:PORT/#id=..&tls=7443&fp=..&c=..&w=..&p=..`
   - The part after `#` is query-encoded. `c` is the join code and may be missing. `w` and `p` are the Wi-Fi name and password, both optional.
@@ -153,11 +166,13 @@ When the owner turns Bluetooth on, the server speaks the phones' own link protoc
 ### Error codes
 
 - These close the connection: `bad_request` `bad_version` `bad_card` `bad_signature` `bad_code` `join_closed` `blocked` `rate_limited` `server_full` `server_error`, and `replaced` (the identity was opened elsewhere; do not reconnect automatically).
-- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `slow_down` (retry after a few seconds) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`. When at least three people, and more than half, are ahead, the server takes its own clock to be wrong and accepts) `blocked_sender`.
+- These do not: `bad_envelope` `unknown_recipient` `not_online` `queue_full` `storage_full` `slow_down` (retry after a few seconds, then less and less often) `expired` `bad_time` (the phone's clock is more than a day ahead; compare with `now`. When at least three people, and more than half, are ahead, the server takes its own clock to be wrong and accepts) `blocked_sender`.
 
 ### Limits
 
 - 60 envelopes a minute per connection, with a first burst of 120. The public room takes 10 a minute from one sender.
+- 4 MiB of new envelopes per **sender** at once, then 100 bytes a second. That is about 50 full voice messages in a row, then about 100 a day. Past it the answer is `slow_down`, whoever brings the envelope. Double the wait after each `slow_down`, up to 5 minutes. A repeat of a stored envelope costs nothing.
+- When a server holds more than 4 GiB of messages, it answers `storage_full` to envelopes over 8 KiB. Text still goes through.
 - A server keeps an envelope for the shorter of its lifetime and `keepDays`, counted from its arrival and not from the sender's clock.
 - An identity works on every open server of the neighbourhood without joining again. A server with a code or closed joining lets in only the people it admitted itself. The same envelope can arrive from two servers, so ignore repeats.
 
@@ -214,6 +229,23 @@ A `seq` never repeats for one kind within a call. The receiver refuses repeats. 
 
 - Audio: mono Opus, 40 to 60 ms in each `live` frame.
 - Video: H.264 baseline. A picture over 15 KiB is split: `payload = picture number(4) || part number(1) || number of parts(1) || bytes`. If a part is lost, drop the picture and ask for a whole one with `{"key":true}` in the report.
+
+### Push-to-talk between two people
+
+This part is a proposed design. No real app has tried it yet. Servers need no change for it.
+
+Hold the button, speak, and the other person hears it at once. There is no ringing and no answer to press.
+
+1. On press, send a signal (kind 0, `p:0`): `{"k":"ptt","op":"start","id":32 hex characters,"key":b64 of 32 bytes}`. Both are new for each press. `live` can lose a frame, so send it again after 200 ms and 600 ms, sealed again with a new envelope id.
+2. Audio goes as kind 1 (`p:1`), encrypted as in a call with that key, and `seq` starts from 0.
+3. On release, send `{"k":"ptt","op":"end","id"}`. The receiver also ends it after 3 seconds without audio. One press lasts at most 30 seconds.
+4. The sender records the same sound while speaking. After release it sends the recording as an ordinary `voice` message **with the same `id`**. If the live part was lost, or the person was away (`not_online`), nothing is missed.
+5. The receiver's app plays live sound only if its owner allowed this for that person. Off by default. Otherwise it ignores the live part, and the voice message arrives as usual.
+6. If the live part was heard to the end without gaps, mark the voice message as heard. Otherwise leave it as new.
+
+- Refuse a `start` older than 10 seconds, verify its signature, and check that its sender is `from`. Audio that arrives before its key is dropped.
+- One voice at a time in each direction. During a call, ignore `ptt`.
+- If both speak at once, both are heard. Two people do not need a turn system. A group would, and this version does not cover groups.
 
 ### The three levels
 

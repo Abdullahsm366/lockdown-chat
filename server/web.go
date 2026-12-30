@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
 )
@@ -44,6 +46,8 @@ type App struct {
 	bridge    *Bridge
 	hotspot   *Hotspot
 	stop      func()
+	upMu      sync.Mutex
+	uploads   map[string]*blobPut // file id -> the PUT in progress
 }
 
 func (a *App) base(ip string) string {
@@ -103,7 +107,7 @@ func headers(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -135,7 +139,7 @@ func (a *App) public() *http.ServeMux {
 		return func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, sub, name) }
 	}
 	mux.HandleFunc("GET /{$}", page("client.html"))
-	for _, f := range []string{"client.js", "crypto.js", "i18n.js", "style.css"} {
+	for _, f := range []string{"client.js", "crypto.js", "ogg.js", "i18n.js", "style.css"} {
 		mux.HandleFunc("GET /"+f, page(f))
 	}
 	// The legal pages, with those of another language in a folder of their own when the build has them.
@@ -176,6 +180,7 @@ func (a *App) public() *http.ServeMux {
 	})
 	mux.HandleFunc("PUT /v1/blob/{id}", a.putBlob)
 	mux.HandleFunc("GET /v1/blob/{id}", a.getBlob)
+	mux.HandleFunc("GET /v1/blob/{id}/have", a.blobHave)
 	return mux
 }
 
@@ -196,35 +201,93 @@ func (a *App) appRoutes() http.Handler {
 	return mux
 }
 
+const partExt = ".part"
+
+// blobPut is one PUT in progress. A phone that lost its link comes back before the old request
+// has noticed, so the new request stops the old one instead of waiting for it to time out.
+type blobPut struct {
+	stop func()
+	done chan struct{}
+}
+
+func (a *App) beginUpload(id string, stop func()) func() {
+	mine := &blobPut{stop, make(chan struct{})}
+	for {
+		a.upMu.Lock()
+		old := a.uploads[id]
+		if old == nil {
+			if a.uploads == nil {
+				a.uploads = map[string]*blobPut{}
+			}
+			a.uploads[id] = mine
+			a.upMu.Unlock()
+			return func() {
+				a.upMu.Lock()
+				delete(a.uploads, id)
+				a.upMu.Unlock()
+				close(mine.done)
+			}
+		}
+		old.stop() // under the lock, so it cannot touch a request that has already ended
+		a.upMu.Unlock()
+		<-old.done
+	}
+}
+
+// putBlob keeps what arrived when the link breaks. ?from=n continues at byte n; without it the upload starts over.
 func (a *App) putBlob(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	m, ok := a.st.Blob(id)
-	if !blobRe.MatchString(id) || !ok {
+	if _, ok := a.st.Blob(id); !blobRe.MatchString(id) || !ok {
 		http.NotFound(w, r)
 		return
 	}
-	if m.Done || now()-m.At > blobTicketTT.Milliseconds() {
+	rc := http.NewResponseController(w)
+	defer a.beginUpload(id, func() { rc.SetReadDeadline(time.Now()) })()
+	m, ok := a.st.Blob(id) // read again: an earlier request may have finished it
+	if !ok || m.Done || now()-m.At > blobTicketTT.Milliseconds() {
 		http.Error(w, "ticket used or expired", http.StatusConflict)
 		return
 	}
-	tmp, err := os.CreateTemp(a.st.blobDir, "up-*")
+	part := a.st.blobPath(id) + partExt
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		http.Error(w, "storage", http.StatusInternalServerError)
 		return
 	}
-	defer os.Remove(tmp.Name())
-	n, err := io.Copy(tmp, http.MaxBytesReader(w, r.Body, m.Size))
+	defer f.Close()
+	have, err := f.Seek(0, io.SeekEnd)
+	from := int64(0)
+	if q := r.URL.Query().Get("from"); err == nil && q != "" {
+		if from, err = strconv.ParseInt(q, 10, 64); err != nil || from < 0 || from > have {
+			http.Error(w, "nothing stored up to that byte", http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
+	}
 	if err == nil {
-		err = tmp.Sync()
+		err = f.Truncate(from)
 	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
+	if err == nil {
+		_, err = f.Seek(from, io.SeekStart)
 	}
-	if err != nil || n != m.Size {
+	if err != nil {
+		http.Error(w, "storage", http.StatusInternalServerError)
+		return
+	}
+	n, err := io.Copy(f, http.MaxBytesReader(w, r.Body, m.Size-from))
+	if big := new(http.MaxBytesError); errors.As(err, &big) {
+		f.Truncate(0)
+	}
+	if err != nil || from+n != m.Size {
 		http.Error(w, "size mismatch or interrupted", http.StatusBadRequest)
 		return
 	}
-	if err = os.Rename(tmp.Name(), a.st.blobPath(id)); err == nil {
+	if err = f.Sync(); err == nil {
+		err = f.Close() // Windows does not rename an open file
+	}
+	if err == nil {
+		err = os.Rename(part, a.st.blobPath(id))
+	}
+	if err == nil {
 		var fx Effects
 		fx, err = a.st.FinishBlob(id, m, true)
 		a.hub.Notify(fx)
@@ -235,6 +298,26 @@ func (a *App) putBlob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// blobHave tells an uploader where to continue. Only this server's own uploads are known here.
+func (a *App) blobHave(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	m, ok := a.st.Blob(id)
+	if !blobRe.MatchString(id) || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	have := m.Size
+	if !m.Done {
+		have = 0
+		if fi, err := os.Stat(a.st.blobPath(id) + partExt); err == nil {
+			have = fi.Size()
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(obj{"have": have, "size": m.Size, "done": m.Done})
 }
 
 // getBlob needs no login: the 128-bit random id travels only inside encrypted messages, and the content is encrypted.

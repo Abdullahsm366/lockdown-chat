@@ -26,8 +26,8 @@ const (
 	maxRoom      = 2000
 	maxBlobSize  = 25 << 20
 	maxBlobTotal = 2 << 30
-	maxBlobDaily = 200 << 20 // per member
-	blobTicketTT = 10 * time.Minute
+	maxBlobDaily = 200 << 20     // per member
+	blobTicketTT = 2 * time.Hour // long enough to resume an upload over a weak link
 	memberKeep   = 30 * 24 * time.Hour
 	reannounce   = 3 * 24 * time.Hour
 	codeAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
@@ -138,6 +138,7 @@ func (s Settings) PublicName() string {
 type Store struct {
 	db      *bolt.DB
 	blobDir string
+	maxLog  int64 // past this, only small envelopes are accepted
 	keep    time.Duration
 	id      string
 	key     ed25519.PrivateKey
@@ -192,7 +193,7 @@ func cleanCode(s string) string {
 }
 
 func openStore(dir string, keep time.Duration) (*Store, error) {
-	s := &Store{blobDir: filepath.Join(dir, "blobs"), keep: keep}
+	s := &Store{blobDir: filepath.Join(dir, "blobs"), keep: keep, maxLog: 4 << 30}
 	if err := os.MkdirAll(s.blobDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -547,6 +548,18 @@ func (s *Store) Members(after uint64) (out []Member) {
 }
 
 // Submit accepts an envelope from a phone. A repeated envelope is accepted but not stored twice.
+// logFull tells whether voice and other large messages must wait, so that text always has room.
+func (s *Store) logFull() bool {
+	fi, err := os.Stat(s.db.Path())
+	return err == nil && fi.Size()-int64(s.db.Stats().FreePageN)*int64(s.db.Info().PageSize) > s.maxLog
+}
+
+// Known tells whether this envelope is already stored here.
+func (s *Store) Known(env *Envelope) (seen bool) {
+	s.db.View(func(tx *bolt.Tx) error { _, seen = get[msgState](tx.Bucket(bMsg), envKeyOf(env)); return nil })
+	return
+}
+
 func (s *Store) Submit(raw []byte, env *Envelope) (fx Effects, err error) {
 	err = s.db.Update(func(tx *bolt.Tx) error {
 		k := envKeyOf(env)
@@ -797,6 +810,7 @@ func (s *Store) Sweep(t time.Time) error {
 	if err == nil {
 		for _, f := range files {
 			os.Remove(s.blobPath(f))
+			os.Remove(s.blobPath(f) + partExt)
 		}
 	}
 	return err

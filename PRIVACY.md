@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.1), the local server program (version 0.3.2) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -51,8 +51,9 @@ A name does not prove who someone is. Compare the "safety number" face to face t
 
 ## What a neighborhood server keeps, and for how long
 
-- Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable.
-- Files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.
+- Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages.
+- Files and videos: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.
+- Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on.
 - Name, public key and last-seen time: about 30 days after the person was last seen on the network.
 - Whether this server let the person in: with their name, for the same 30 days.
 - Blocked people: until the server owner removes the block.
@@ -63,7 +64,7 @@ The server owner sees members' names, who is connected and when they were last s
 
 ## Copies between neighborhood servers
 
-Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, private or public, may therefore be on every computer in the neighborhood network, along with members' cards. Files are copied only to servers they are requested from or pass through.
+Neighborhood servers copy their records to each other so that the network keeps working if one of them goes off. A single message, text or voice, private or public, may therefore be on every computer in the neighborhood network, along with members' cards. Files and videos are copied only to servers they are requested from or pass through.
 
 Each server counts the period from when its own copy arrived, so a copy may remain on one server after it was deleted from another.
 
@@ -94,7 +95,7 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 ## The chat page in a browser
 
 - The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and may be able to change the page itself. The app is safer.
-- The page keeps your keys and your last 1,500 messages in the browser's storage without additional encryption. Do not use it on someone else's device.
+- The page keeps your keys and your last 1,500 messages, including voice messages you received, in the browser's storage without additional encryption. Do not use it on someone else's device.
 - "Move my account" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
 

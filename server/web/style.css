@@ -98,6 +98,8 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .msg.mine { align-self: flex-end; background: var(--bubble-mine); border-color: transparent; }
 .msg small { display: block; font-size: .8rem; }
 .msg img { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; }
+.msg video { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; }
+.msg audio { display: block; width: 260px; max-width: 100%; }
 .msg button { margin: 6px 0; }
 .write { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--divider); background: var(--surface); align-items: flex-end; }
 .write textarea { resize: none; max-height: 140px; }

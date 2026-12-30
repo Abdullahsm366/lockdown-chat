@@ -1,8 +1,10 @@
-<!-- server 0.3.1 -->
+<!-- server 0.3.2 -->
 New in this version:
 
 - The server can offer the Android app to phones without internet: put `app.apk` next to the program or in the data folder.
-- Updated privacy policy: the Android app asks before it joins a computer over Bluetooth.
+- The browser page plays voice messages, sound and video that others send. It cannot record. An interrupted file upload continues from where it stopped.
+- Each sender has a size limit, so large messages cannot fill the servers of a neighbourhood.
+- Updated privacy policy.
 
 **This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It has not been tried on real Windows or macOS computers, with real phones, or with real Wi-Fi, Bluetooth or hotspot hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 

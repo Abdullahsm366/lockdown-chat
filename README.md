@@ -23,7 +23,7 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.3.1 and Android app 0.1.0.
+Server 0.3.2 and Android app 0.1.0.
 
 | Tested | How |
 |---|---|
