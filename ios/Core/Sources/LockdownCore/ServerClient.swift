@@ -48,6 +48,9 @@ public final class ServerClient: Link {
     private var tokens = ServerClient.burst
     private var backoff: [String: Double] = [:]
     private var hadGrants = false
+    /// The largest encrypted file this server takes.
+    public private(set) var maxBlob: Int64 = 25 << 20
+    private var tickets: [String: (String?, String?) -> Void] = [:], asked = 0
 
     public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, events: Events) {
         self.engine = engine; self.info = info; self.queue = queue; myCard = card; self.events = events
@@ -59,22 +62,10 @@ public final class ServerClient: Link {
         var u = URLComponents()
         u.scheme = "wss"; u.host = info.host.contains(":") ? "[\(info.host)]" : info.host; u.port = info.port; u.path = "/v1/ws"
         guard let url = u.url else { return finish("unreachable") }
-        let tls = NWProtocolTLS.Options(), expected = info.fp
-        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { [weak self] _, trust, done in
-            // The block runs on the engine's queue. The fingerprint is the server's identity, not its name or issuer.
-            let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
-            guard let self, let first = chain?.first else { return done(false) }
-            let got = Bytes.hex(Crypto.sha256(SecCertificateCopyData(first) as Data))
-            if let expected, expected != got { self.fatalCode = "fingerprint_changed"; return done(false) }
-            self.seenFp = got
-            done(true)
-        }, queue)
-        let tcp = NWProtocolTCP.Options()
-        tcp.connectionTimeout = 8; tcp.noDelay = true
-        let p = NWParameters(tls: tls, tcp: tcp)
-        // The server is on the local network. Without this, a Wi-Fi without internet could be passed over for mobile data.
-        p.prohibitedInterfaceTypes = [.cellular]
-        p.preferNoProxies = true
+        let expected = info.fp
+        let p = NWParameters.pinned(expected, queue) { [weak self] got in
+            if let expected, expected != got { self?.fatalCode = "fingerprint_changed" } else { self?.seenFp = got }
+        }
         let ws = NWProtocolWebSocket.Options()
         ws.autoReplyPing = true; ws.maximumMessageSize = Self.maxFrame
         p.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
@@ -112,6 +103,9 @@ public final class ServerClient: Link {
         guard !closed else { return }
         closed = true
         engine.detach(self)
+        let asked = tickets.values
+        tickets = [:]
+        asked.forEach { $0(nil, nil) }
         link?.stateUpdateHandler = nil
         link?.cancel(); link = nil
         let code = fatalCode ?? reason
@@ -147,6 +141,7 @@ public final class ServerClient: Link {
             guard !serverId.isEmpty, !ready else { return finish("bad_server") }
             let n = String(o.str("name").prefix(60))
             if !n.isEmpty { serverName = n }
+            if let most = o.int("maxBlob"), most > 0 { maxBlob = most }
             started(Int(o.int("keepDays") ?? 7))
         case _ where !ready: break
         case "members":
@@ -184,6 +179,9 @@ public final class ServerClient: Link {
             uploaded(key)
             engine.handedOver(key, label)
             events.changed()
+        case "blob.ticket":
+            let id = o.str("id"), good = Bytes.isHex(id, 32)
+            tickets.removeValue(forKey: o.str("req"))?(good ? id : nil, good ? nil : o.str("error"))
         case "live":
             // Calls are not in this version. Video still has to be confirmed, or the server stops sending it.
             if o.int("p") == 2, let d = o.str("data").unb64 { videoIn += Int64(d.count); tx(["t": "got", "n": videoIn]) }
@@ -234,6 +232,20 @@ public final class ServerClient: Link {
         grantsChanged()
         refill()
         pump()
+    }
+
+    // MARK: Files
+
+    var id: String { serverId }
+    /// Where files go, with the certificate seen on this connection.
+    var place: BlobCall.Place? { ready && !closed ? seenFp.map { .init(host: info.host, port: info.port, fp: $0) } : nil }
+    /// Asks for room for a file. `done` gets its name on the server, or an error, or neither if no answer came.
+    func ticket(_ size: Int64, _ done: @escaping (_ id: String?, _ error: String?) -> Void) {
+        guard ready, !closed else { return done(nil, nil) }
+        let req = "f\(asked)"
+        asked += 1; tickets[req] = done
+        tx(["t": "blob.new", "req": req, "size": size])
+        later(15) { $0.tickets.removeValue(forKey: req)?(nil, nil) }
     }
 
     // MARK: Sending
@@ -297,5 +309,26 @@ public final class ServerClient: Link {
         }
         events.notice(code)
         events.changed()
+    }
+}
+
+extension NWParameters {
+    /// TLS to a server of the neighbourhood. Its certificate's fingerprint is its identity, not a name or an issuer.
+    static func pinned(_ expected: String?, _ queue: DispatchQueue, seen: @escaping (String) -> Void) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, done in
+            let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
+            guard let first = chain?.first else { return done(false) }
+            let got = Bytes.hex(Crypto.sha256(SecCertificateCopyData(first) as Data))
+            seen(got)
+            done(expected == nil || expected == got)
+        }, queue)
+        let tcp = NWProtocolTCP.Options()
+        tcp.connectionTimeout = 8; tcp.noDelay = true
+        let p = NWParameters(tls: tls, tcp: tcp)
+        // The server is on the local network. Without this, a Wi-Fi without internet could be passed over for mobile data.
+        p.prohibitedInterfaceTypes = [.cellular]
+        p.preferNoProxies = true
+        return p
     }
 }

@@ -55,6 +55,36 @@ final class VectorsTests: XCTestCase {
         XCTAssertEqual(Crypto.openFile(key, sealed), plain)
     }
 
+    func testFileNames() {
+        XCTAssertEqual(FileNote.cleanName("../../etc/passwd"), "passwd"); XCTAssertEqual(FileNote.cleanName("C:\\a\\b.txt"), "b.txt")
+        XCTAssertEqual(FileNote.cleanName("photo\u{202e}gpj.exe"), "photogpj.exe"); XCTAssertEqual(FileNote.cleanName(" .. "), "file")
+        XCTAssertEqual(FileNote.cleanName(String(repeating: "a", count: 300) + ".pdf").count, 100)
+        let n = FileNote(name: "a.jpg", mime: "image/jpeg", size: 5, ms: 0, w: 3, h: 4, thumb: "AAAA")
+        XCTAssertEqual(FileNote.from(text: n.text), n)
+        var bad = n.json; bad["size"] = -1; XCTAssertNil(FileNote.from(bad))
+        bad = n.json; bad["blob"] = "../x"; XCTAssertNil(FileNote.from(bad))
+        bad = n.json; bad["mime"] = "text/html; x"; bad["w"] = Int64.max; XCTAssertEqual(FileNote.from(bad)?.mime, "application/octet-stream"); XCTAssertEqual(FileNote.from(bad)?.w, 20_000)
+    }
+
+    func testVoice() throws {
+        let clip = VoiceClip.pack([Data([1, 2, 3]), Data(repeating: 7, count: 300)])
+        XCTAssertEqual(VoiceClip.unpack(clip)?.map(\.count), [3, 300])
+        XCTAssertNil(VoiceClip.unpack(clip.dropLast())); XCTAssertNil(VoiceClip.unpack(clip + [0])); XCTAssertNil(VoiceClip.unpack(Data())); XCTAssertNil(VoiceClip.unpack(Data([0, 0])))
+        // Two seconds of a 440 Hz tone through the system's Opus and back
+        let e = try XCTUnwrap(OpusEncoder())
+        let tone = (0..<96_000).map { Int16(12_000 * sin(Double($0) * 2 * .pi * 440 / 48_000)) }
+        let packets = stride(from: 0, to: tone.count, by: 960).flatMap { e.encode(Array(tone[$0..<$0 + 960])) }
+        XCTAssertGreaterThan(packets.count, 95); XCTAssertLessThanOrEqual(packets.count, 100)
+        XCTAssertLessThan(packets.reduce(0) { $0 + $1.count }, 6000, "about 16 kbit/s")
+        XCTAssertTrue(packets.allSatisfy { $0[0] & 3 == 0 }, "one frame in each packet")
+        let wav = try XCTUnwrap(VoiceClip.wav(VoiceClip.pack(packets)))
+        let pcm = wav.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+        XCTAssertGreaterThan(pcm.count, 90_000)
+        let middle = pcm[24_000..<72_000], crossings = zip(middle, middle.dropFirst()).filter { ($0 < 0) != ($1 < 0) }.count
+        XCTAssertEqual(Double(crossings) / 2, 440, accuracy: 15, "the same tone")
+        XCTAssertNil(VoiceClip.wav(Data([9])))
+    }
+
     func testOpensWhatTheServerSealed() throws {
         for (name, type) in [("private", 1), ("receipt", 2), ("room", 3)] {
             let x = o(name)

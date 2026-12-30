@@ -84,6 +84,57 @@ final class RealServerTests: XCTestCase {
         try wait("loss is noticed") { a.ready == nil }
     }
 
+    func testFilesAndVoice() throws {
+        let a = P("Sara", queue), b = P("Badr", queue)
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        var waiting: [FileNote] = []
+        func make(_ p: P, _ name: String) throws -> Transfers {
+            try Transfers(root.appending(path: name), p.store, queue: queue, now: { Int64(Date().timeIntervalSince1970 * 1000) }, host: .init(
+                server: { p.ready == nil ? nil : p.client }, waiting: { p === a ? waiting : [] },
+                uploaded: { local, n in waiting.removeAll { $0.blob == local }; p.engine.sendFile(b.me.id, n) }, changed: {}))
+        }
+        let up = try make(a, "a"), down = try make(b, "b")
+        a.connect(); b.connect()
+        try wait("cards") { a.store.card(b.me.id) != nil && b.store.card(a.me.id) != nil }
+
+        let body = Crypto.random(3_000_000), note = FileNote(name: "plan.pdf", mime: "application/pdf", size: Int64(body.count))
+        try body.write(to: up.file(note.blob))
+        // The link breaks in the middle, both ways, and the rest follows by itself
+        var parts = 0, reached: Int64 = 0
+        queue.sync {
+            up.brake = { parts += 1; if parts == 20 { reached = up.all[note.blob]?.done ?? 0; up.dropped() } }
+            waiting = [note]; up.next()
+        }
+        try wait("the message about the file") { b.store.files(a.me.id).count == 1 }
+        queue.sync { XCTAssertGreaterThan(reached, 500_000); XCTAssertLessThan(parts, 60, "it continued and did not start over"); XCTAssertTrue(up.all.isEmpty) }
+        let got = queue.sync { b.store.files(a.me.id)[0] }
+        XCTAssertEqual(got.name, "plan.pdf"); XCTAssertNotEqual(got.blob, note.blob)
+        XCTAssertEqual(try Data(contentsOf: up.file(got.blob)), body, "mine is kept under the new name")
+        parts = 0
+        queue.sync { down.brake = { parts += 1; if parts == 20 { down.dropped() } }; down.fetch(got) }
+        try wait("the file") { Transfers.size(down.file(got.blob)) != nil && down.all.isEmpty }
+        XCTAssertEqual(try Data(contentsOf: down.file(got.blob)), body)
+
+        // A file nobody has, and one that is too large
+        queue.sync { down.fetch(note) }
+        try wait("not available") { down.all[note.blob]?.state == .gone }
+        let big = FileNote(name: "big", mime: "video/mp4", size: 26 << 20)
+        try Data(count: 26 << 20).write(to: up.file(big.blob))
+        queue.sync { waiting = [big]; up.next() }
+        try wait("too large") { up.all[big.blob]?.state == .tooBig }
+
+        let clip = VoiceClip.pack((0..<50).map { _ in Crypto.random(40) })
+        let v = queue.sync { a.engine.sendVoice(b.me.id, ms: 1000, clip)! }
+        try wait("voice message") { b.store.media(v.key) == clip && a.store.message(v.key)?.status == .delivered }
+        queue.sync {
+            XCTAssertEqual(b.store.unheard(a.me.id), [v.key]); XCTAssertEqual(b.store.message(v.key)?.voiceMs, 1000); XCTAssertTrue(a.store.unheard(b.me.id).isEmpty)
+            b.store.setHeard(v.key); XCTAssertTrue(b.store.unheard(a.me.id).isEmpty)
+            b.store.deleteChat(a.me.id); XCTAssertNil(b.store.media(v.key))
+            XCTAssertNil(a.engine.sendVoice(Engine.roomChat, ms: 1000, clip), "the room takes no recordings")
+        }
+        try? FileManager.default.removeItem(at: root)
+    }
+
     func testCourierServesAPersonOutsideWiFi() throws {
         let inside = P("inside", queue), courier = P("courier", queue), outside = P("outside", queue)
         inside.connect(); courier.connect()

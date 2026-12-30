@@ -58,6 +58,7 @@ public final class Store {
         CREATE INDEX IF NOT EXISTS seen_tag ON seen(tag);
         CREATE TABLE IF NOT EXISTS carried(k TEXT PRIMARY KEY, env BLOB, hops INTEGER, mine INTEGER, expires INTEGER, added INTEGER);
         CREATE TABLE IF NOT EXISTS messages(k TEXT PRIMARY KEY, chat TEXT, sender TEXT, mine INTEGER, kind TEXT, text TEXT, time INTEGER, status TEXT, via TEXT, unread INTEGER);
+        CREATE TABLE IF NOT EXISTS media(k TEXT PRIMARY KEY, data BLOB, heard INTEGER);
         CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat, time);
         CREATE TABLE IF NOT EXISTS cursors(server TEXT, kind TEXT, seq INTEGER, PRIMARY KEY(server, kind));
         CREATE TABLE IF NOT EXISTS servers(id TEXT PRIMARY KEY, name TEXT, host TEXT, port INTEGER, fp TEXT, code TEXT, ssid TEXT, used INTEGER);
@@ -190,7 +191,7 @@ public final class Store {
         Message(key: r.str(0), chat: r.str(1), sender: r.str(2), mine: r.int(3) == 1, kind: .init(rawValue: r.str(4)) ?? .unsupported, text: r.str(5),
                 time: r.int(6), status: Status(rawValue: r.str(7)) ?? .saved, via: r.str(8))
     }
-    func add(_ m: Message) { run("REPLACE INTO messages VALUES(?,?,?,?,?,?,?,?,?,?)", m.key, m.chat, m.sender, m.mine, m.kind.rawValue, m.text, m.time, m.status.rawValue, m.via, !m.mine) }
+    public func add(_ m: Message) { run("REPLACE INTO messages VALUES(?,?,?,?,?,?,?,?,?,?)", m.key, m.chat, m.sender, m.mine, m.kind.rawValue, m.text, m.time, m.status.rawValue, m.via, !m.mine) }
     public func message(_ key: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE k=?", key, map: message).first }
     func setStatus(_ key: String, _ s: Status, _ via: String) { run("UPDATE messages SET status=?, via=? WHERE k=?", s.rawValue, via, key) }
     /// The last 500, oldest first.
@@ -199,8 +200,22 @@ public final class Store {
     }
     public func lastMessage(_ chat: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE chat=? ORDER BY time DESC, rowid DESC LIMIT 1", chat, map: message).first }
     public func markRead(_ chat: String) { run("UPDATE messages SET unread=0 WHERE chat=? AND unread=1", chat) }
-    public func deleteMessage(_ key: String) { run("DELETE FROM messages WHERE k=?", key) }
-    public func deleteChat(_ chat: String) { run("DELETE FROM messages WHERE chat=?", chat) }
+    public func deleteMessage(_ key: String) { run("DELETE FROM media WHERE k=?", key); run("DELETE FROM messages WHERE k=?", key) }
+    public func deleteChat(_ chat: String) {
+        run("DELETE FROM media WHERE k IN (SELECT k FROM messages WHERE chat=?)", chat); run("DELETE FROM messages WHERE chat=?", chat)
+    }
+
+    // MARK: Voice and files
+
+    /// The sound of a voice message, kept beside the message.
+    func putMedia(_ key: String, _ d: Data, heard: Bool) { run("REPLACE INTO media VALUES(?,?,?)", key, d, heard) }
+    public func media(_ key: String) -> Data? { q("SELECT data FROM media WHERE k=?", key) { $0.blob(0) }.first }
+    public func setHeard(_ key: String) { run("UPDATE media SET heard=1 WHERE k=?", key) }
+    public func unheard(_ chat: String) -> Set<String> { Set(q("SELECT media.k FROM media JOIN messages ON messages.k=media.k WHERE chat=? AND heard=0", chat) { $0.str(0) }) }
+    /// A file that is not on a server yet is a message whose key begins with this.
+    public static let out = "out:"
+    public func outgoing() -> [Message] { q("SELECT \(Self.columns) FROM messages WHERE k LIKE 'out:%' AND status='saved' ORDER BY time, rowid", map: message) }
+    public func files(_ chat: String? = nil) -> [FileNote] { q("SELECT text FROM messages WHERE kind='file' AND (chat=?1 OR ?1 IS NULL)", chat) { FileNote.from(text: $0.str(0)) }.compactMap { $0 } }
     public func unread(_ chat: String) -> Int { Int(q("SELECT COUNT(*) FROM messages WHERE chat=? AND unread=1", chat) { $0.int(0) }.first ?? 0) }
     /// Private chats, newest first.
     public func chats() -> [ChatRow] {

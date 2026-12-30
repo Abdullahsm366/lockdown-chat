@@ -17,10 +17,13 @@ public struct Carried {
 
 public struct Message: Identifiable, Equatable {
     /// What a message is. The words for anything but text belong to the screens.
-    public enum Kind: String { case text, missed, unsupported }
+    /// For `voice` the text is its length in milliseconds, and for `file` a `FileNote`.
+    public enum Kind: String { case text, missed, unsupported, voice, file }
     public let key: String, chat: String, sender: String, mine: Bool, kind: Kind, text: String, time: Int64
     public let status: Status, via: String
     public var id: String { key }
+    public var file: FileNote? { kind == .file ? FileNote.from(text: text) : nil }
+    public var voiceMs: Int { kind == .voice ? Int(text) ?? 0 : 0 }
 }
 
 /// A transport connected now: a server, or a nearby phone over Bluetooth.
@@ -92,23 +95,39 @@ public final class Engine {
 
     /// The saved message, or nil if the recipient's card is unknown.
     @discardableResult
-    public func send(_ chat: String, _ text: String) -> Message? {
-        let plain = encode(["k": "text", "text": text]), t = now() + gap
+    public func send(_ chat: String, _ text: String) -> Message? { post(chat, .text, text, ["k": "text", "text": text]) }
+
+    /// Only to one person. Nil if the clip does not fit.
+    @discardableResult
+    public func sendVoice(_ chat: String, ms: Int, _ clip: Data) -> Message? {
+        guard chat != Self.roomChat, clip.count <= VoiceClip.maxBytes, (1...VoiceClip.maxMs + 1000).contains(ms) else { return nil }
+        return post(chat, .voice, String(ms), ["k": "voice", "id": Bytes.hex(Crypto.random(16)), "ms": ms, "data": clip.b64], media: clip)
+    }
+
+    /// The file must be on a server already.
+    @discardableResult
+    public func sendFile(_ chat: String, _ n: FileNote) -> Message? { post(chat, .file, n.text, n.json) }
+
+    private func post(_ chat: String, _ kind: Message.Kind, _ text: String, _ content: JSON, media: Data? = nil) -> Message? {
+        let plain = encode(content), t = now() + gap
         let env: Envelope?
         if chat == Self.roomChat { env = try? .make(Envelope.room, from: me, to: nil, plain, now: t, ttl: Self.ttl) }
         else { env = store.card(chat).flatMap { try? .make(Envelope.privateType, from: me, to: $0, plain, now: t, ttl: Self.ttl) } }
         guard let env else { return nil }
-        let m = Message(key: env.key, chat: chat, sender: me.id, mine: true, kind: .text, text: text, time: t, status: .saved, via: "")
-        launch(env, m)
+        let m = Message(key: env.key, chat: chat, sender: me.id, mine: true, kind: kind, text: text, time: t, status: .saved, via: "")
+        store.atomically {
+            if let media { store.putMedia(env.key, media, heard: true) }
+            store.add(m)
+        }
+        launch(env)
         return m
     }
 
-    private func launch(_ env: Envelope, _ m: Message?) {
+    private func launch(_ env: Envelope) {
         let c = Carried(env: env, hops: Self.maxHops, mine: true, expires: expiry(env))
         store.atomically {
             store.markSeen(env.key, c.expires + Self.seenExtra)
             store.putCarried(c)
-            if let m { store.add(m) }
         }
         links.forEach { $0.offer(c) }
     }
@@ -153,6 +172,13 @@ public final class Engine {
                 case "text":
                     let text = String(content.str("text").prefix(Self.maxText))
                     if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { show(.text, text) }
+                case "voice":
+                    if let clip = content.str("data").unb64, clip.count <= VoiceClip.maxBytes, VoiceClip.unpack(clip) != nil {
+                        show(.voice, String(min(max(content.int("ms") ?? 0, 0), Int64(VoiceClip.maxMs + 1000))))
+                        store.putMedia(key, clip, heard: false)
+                    } else { show(.unsupported, "") }
+                case "file":
+                    if let n = FileNote.from(content) { show(.file, n.text) } else { show(.unsupported, "") }
                 case "missed" where forMe: show(.missed, "")
                 case "call", "ptt": break
                 // A Wi-Fi password in the public room is dropped without showing it
@@ -192,7 +218,7 @@ public final class Engine {
     private func acknowledge(_ env: Envelope) {
         guard let card = store.card(env.senderId),
               let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": [env.idHex]]), now: now() + gap, ttl: Self.ttl) else { return }
-        launch(r, nil)
+        launch(r)
     }
 
     private func applyReceipt(_ env: Envelope, _ content: JSON, _ via: String) {
