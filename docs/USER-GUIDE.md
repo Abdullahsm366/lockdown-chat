@@ -85,7 +85,7 @@ If Smart App Control blocks the program, there is no button to pass it. [Microso
 
 **Make the network private.** In Windows 11: Settings, Network & internet, Wi-Fi, Manage known networks, your network, then **Private** under Network profile type ([Microsoft's steps](https://support.microsoft.com/en-us/kb/4043043)).
 
-**Stop the computer from sleeping.** In Windows 11: Settings, System, Power & battery, Screen, sleep, & hibernate timeouts. When the computer sleeps, the server stops.
+**Stop the computer from sleeping.** In Windows 11: Settings, System, Power & battery, Screen, sleep, & hibernate timeouts. When the computer sleeps, the server stops. The option below holds off idle sleep for you, but closing a laptop's lid can still put it to sleep.
 
 ### Mac
 
@@ -108,7 +108,7 @@ On a machine without a screen, add `-no-browser`. The joining code then appears 
 
 - **Closing the page does not stop the server** on Windows. To stop it, press **Stop server** at the top of the control page. Messages stay saved.
 - **To open the page again**, start the program again. Two copies will not run together.
-- **To start with Windows:** press Windows and R, type `shell:startup`, and put a shortcut to the program in that folder. The program has no option of its own for this.
+- **To start automatically:** turn on **Start with the computer and keep it awake** in the page's Settings. It is off at first. After a power cut the server starts when someone signs in to the computer, not before. We tried this option on Linux only.
 - **The control page opens on the server computer only.** No phone can open it.
 
 ## 4. The control page: every option
@@ -121,7 +121,7 @@ The top of the page shows the server's name, how many people are connected now, 
 
 ### Getting started
 
-At the first start the page shows three steps: connect the computer to the router, scan the code with a phone, and leave the computer on. Each one is ticked as you finish it, and the box disappears once the first person joins.
+At the first start the page shows three steps: connect the computer to the router, scan the code with a phone, and leave the computer on. The third has a button, **Start with the computer and stay awake**. The box disappears once the first person joins.
 
 ### Invite phones
 
@@ -145,7 +145,7 @@ At the first start the page shows three steps: connect the computer to the route
 
 **Change the join code** cancels the old code and any printed posters. It does not remove any member.
 
-In a linked neighbourhood, a member of one server is known to all of them. The server owners therefore need to agree on one setting: a single open server is enough to let anyone into the network.
+The join code protects this computer only. Someone who joined through a neighbour's computer needs this computer's code too, while people you already let in stay. The **Public room** is shared by all linked computers, so one open computer lets its people read and write there. If you want a closed room, every computer has to use a code.
 
 ### People
 
@@ -194,7 +194,7 @@ Press **Turn Bluetooth on** to let the computer exchange messages with nearby ph
 - It carries messages, and not files or calls.
 - It serves 4 phones at a time, then moves on to others.
 - It does not help people who use the browser page, and that includes all iPhone users.
-- If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. The note on the page says phones join by themselves, because it was written before the app began to ask.
+- If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. You are not asked: phones can join without your permission. Choose a join code if you do not want that.
 
 ### Other computers in the neighbourhood
 
@@ -218,9 +218,18 @@ Give the key to server owners only. Someone who has it cannot read private messa
 |---|---|
 | **Server name** | What neighbours see, such as "Corner house" |
 | **Hide the name from nearby devices that have not joined** | They see "Lockdown Chat" instead |
+| **Start with the computer and keep it awake** | Starts the server when someone signs in, and holds off idle sleep. Off at first |
 | The Android app file | Shows where to put the app's file so that phones can download it without internet (section 7) |
 
 The section ends with the version, how long messages are kept, and the size of stored files.
+
+### Warnings at the top of the page
+
+| Warning | What to do |
+|---|---|
+| This computer's address changed | Print the poster again, and reserve the address in the router (section 10). Browser users look like new people unless they move their account (section 6) |
+| Some phones say it is a later day | Check this computer's date. If it is wrong, set it |
+| Another computer runs with a copy of this server's data | Stop the program there, delete its data folder, and start it again. The two cannot link, and messages can get lost |
 
 ## 5. Which technology to use
 
@@ -254,9 +263,25 @@ There is nothing to install. This is the only way for an iPhone today.
 
 Your account and messages are stored in the browser itself, not on the server. So:
 
-- **Always use the same address.** Another address, such as a neighbour's server, gives you a new account without your old messages.
-- **Do not use private browsing, and do not clear the site's data.** Either one loses the account, and it cannot be recovered.
+- **Always use the same address.** Another address, such as a neighbour's server, gives you a new account without your old messages. To stay the same person there, move your account as shown below.
+- **Do not use private browsing, and do not clear the site's data.** Either one loses the account and its messages.
 - **On an iPhone, open the page every few days.** Safari deletes [a site's data after seven days of browser use without any interaction with that site](https://webkit.org/?p=10218). We have not tested this on a real iPhone.
+
+### Moving your account to another address
+
+You need this if you moved to a neighbour's server, or if the computer's address changed.
+
+<img src="images/phone-move.png" alt="The first screen with the box for an account from another page" width="260">
+
+1. On the old page, open **Move my account** under the list of people, then tap **Show the text** and copy it.
+2. On the first screen of the new page, open **I already have an account on another page**.
+3. Paste the text and tap **Use this account**.
+
+People see the same person, with the same safety number. Old messages stay on the old page and do not move. Use the account on one page at a time.
+
+If the address has already changed and the old page no longer opens, you cannot get the text. If this worries you, copy it in advance and keep it somewhere safe.
+
+> **This text is a secret.** Anyone who has it can read your new messages and write as you. Send it to no one.
 
 ### Chatting
 
@@ -443,7 +468,7 @@ The best setup for each house that takes part is two separate devices: one on th
 | AP isolation or client isolation | Off | When on, phones cannot reach the computer |
 | Guest network | Do not use it | It usually isolates devices |
 | DHCP | One device only hands out addresses on a network | Two of them cause address conflicts |
-| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working, servers linked by address lose the link, and browser users lose their accounts |
+| Fixed address for the server computer | Reserve it in the DHCP settings | If the address changes, posters stop working, servers linked by address lose the link, and browser users look like new people unless they move their account |
 
 A computer with more than one network card can be a bridge itself: cable to the roof device, Wi-Fi to the phones in the house. The server passes messages between the two sides even if the networks are separate.
 
@@ -470,7 +495,7 @@ Worked example: a 500 Wh battery with devices that use 50 W lasts about eight an
 ### Before an outage
 
 - [ ] The server runs, and was tried with the internet unplugged.
-- [ ] The computer does not sleep, and the program opens when it starts.
+- [ ] **Start with the computer and keep it awake** is on, and was tried by restarting the computer.
 - [ ] The computer's address is reserved in the router.
 - [ ] The poster is printed, with the address and join code on it.
 - [ ] Neighbours have joined at least once, and their names appear.
@@ -485,7 +510,7 @@ Worked example: a 500 Wh battery with devices that use 50 W lasts about eight an
 3. If the router fails, use **Broadcast a network without a router**.
 4. If the battery is low, stop the server with its button before it runs out. Messages are saved on the disk.
 5. Prefer text to files.
-6. When the power returns, check that the computer is on and the server program is open. It does not start by itself unless you set it to (section 3).
+6. When the power returns, check that the computer is on and the server program is open. If you turned on automatic start, someone still has to sign in to the computer.
 
 Save the phone's battery by lowering the screen brightness. In the Android app you can turn off **Relay messages for others**, but that lowers the chance that neighbours' messages arrive.
 
@@ -513,7 +538,7 @@ Try these in order:
 | "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
 | "Your device clock is wrong" | Set the phone's date and time |
 | "The chat was opened in another page" | The account is open in a second page. Close it and reload |
-| My chats are gone in the browser | Open exactly the address you used before. If the browser's data was cleared, they cannot be recovered |
+| My chats are gone in the browser | Open exactly the address you used before. If the browser's data was cleared, the messages cannot be recovered. The account returns only if you had kept its text (section 6) |
 | Neighbours' servers do not appear | Check that the key is the same, then enter the address under **A computer does not appear?** |
 | "different network key" beside an address | One of the two computers has another key |
 | "Windows hides nearby networks" | Press the button shown and allow location for desktop apps |
