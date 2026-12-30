@@ -231,10 +231,10 @@ public final class Transfers {
         var at = from, shown: Int64 = -1
         return { [weak self] n in
             guard let self else { return false }
-            self.brake()
             at += Int64(n)
             let step = at * 50 / max(size, 1)
             if step != shown { shown = step; self.show(name, Progress(.moving, min(at, size), size)) }
+            self.brake()
             return !self.stopped.contains(name)
         }
     }
