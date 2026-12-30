@@ -63,6 +63,7 @@ public final class Store {
         CREATE TABLE IF NOT EXISTS cursors(server TEXT, kind TEXT, seq INTEGER, PRIMARY KEY(server, kind));
         CREATE TABLE IF NOT EXISTS servers(id TEXT PRIMARY KEY, name TEXT, host TEXT, port INTEGER, fp TEXT, code TEXT, ssid TEXT, used INTEGER);
         CREATE TABLE IF NOT EXISTS acks(k TEXT PRIMARY KEY, sig TEXT, until INTEGER);
+        CREATE TABLE IF NOT EXISTS owed(sender TEXT, id TEXT, PRIMARY KEY(sender, id));
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
         PRAGMA user_version=1;
         """
@@ -147,6 +148,16 @@ public final class Store {
             if q("SELECT 1 FROM messages WHERE chat=? OR sender=? LIMIT 1", old, old, map: { _ in 1 }).isEmpty { run("DELETE FROM cards WHERE id=?", old) }
             confirm(old)
         }
+    }
+    /// A receipt that waits for the sender's card.
+    func owe(_ sender: String, _ id: String) {
+        run("REPLACE INTO owed VALUES(?,?)", sender, id)
+        run("DELETE FROM owed WHERE rowid IN (SELECT rowid FROM owed ORDER BY rowid DESC LIMIT -1 OFFSET 2000)")
+    }
+    func takeOwed(_ sender: String) -> [String] {
+        let all = q("SELECT id FROM owed WHERE sender=? ORDER BY rowid", sender) { $0.str(0) }
+        if !all.isEmpty { run("DELETE FROM owed WHERE sender=?", sender) }
+        return all
     }
     /// Whether I ever wrote to this person.
     public func wroteTo(_ id: String) -> Bool { !q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { _ in 1 }.isEmpty }

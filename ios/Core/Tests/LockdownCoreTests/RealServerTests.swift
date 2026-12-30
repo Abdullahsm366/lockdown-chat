@@ -74,6 +74,12 @@ final class RealServerTests: XCTestCase {
         queue.sync { b.client!.close() }
         b.connect(ServerInfo(host: "127.0.0.1", port: Self.port, fp: String(repeating: "0", count: 64)))
         try wait("certificate refused") { b.closed == "fingerprint_changed" }
+        // The same server by its address alone, when another certificate was saved for it
+        let known = try XCTUnwrap(b.store.servers().first ?? queue.sync { a.ready })
+        queue.sync { var x = known; x.fp = String(repeating: "1", count: 64); b.store.putServer(x, 1) }
+        b.connect()
+        try wait("certificate compared with the saved one") { b.closed == "fingerprint_changed" }
+        queue.sync { b.store.dropServer(known.id!) }
         // What was uploaded before is not uploaded again
         queue.sync { a.client!.close() }
         a.connect(); try wait("reconnected") { a.ready != nil }

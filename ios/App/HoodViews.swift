@@ -42,7 +42,7 @@ struct HoodView: View {
                 let near = s.found.filter { $0.id != s.serverId || s.phase != .online }
                 if !near.isEmpty { Text(tr("on_network")).font(.heading).padding(.top, 12) }
                 ForEach(near, id: \.id) { f in
-                    row(f, tr("d_srv"), "connect") { var x = s.servers.first { $0.id == f.id } ?? f; x.host = f.host; x.port = f.port; m.node.connect(x) }
+                    row(f, tr("d_srv"), "connect") { var x = s.servers.first { $0.id == f.id } ?? ServerInfo(host: f.host, port: f.port, id: f.id, name: f.name); x.host = f.host; x.port = f.port; m.node.connect(x) }
                 }
                 if !s.servers.isEmpty { Text(tr("saved_servers")).font(.heading).padding(.top, 12) }
                 ForEach(s.servers, id: \.id) { v in row(v, "\u{2066}\(v.host)\u{2069}", "delete") { if let id = v.id { m.node.forget(id) } } }

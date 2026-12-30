@@ -49,6 +49,7 @@
 "e_fp" = "This server’s certificate changed, so we stopped connecting. It may be an impostor. Ask the owner, then scan the code again.";
 "e_full" = "The server is full right now.";
 "e_mic" = "The microphone did not open. Another app may be using it.";
+"e_old" = "This server is too old to join safely by address. Ask its owner to update it, or scan its QR code.";
 "e_other" = "The app and the server could not understand each other.";
 "e_queue" = "The recipient’s mailbox on the server is full. We will retry.";
 "e_rate" = "Sending too fast. Messages will go out gradually.";

@@ -120,6 +120,16 @@ final class VectorsTests: XCTestCase {
         XCTAssertNil(e.plaintext(me))
     }
 
+    func testTheLastKeySurvivesAClockThatWasWrong() throws {
+        for wrong in [-60, 400] as [Int64] {
+            let me = try Identity.generate(now: now)
+            let e = try Envelope.make(1, from: alice, to: me.card("a", 1), "late".data, now: now, ttl: ttl)
+            _ = me.rotate(now + wrong * Engine.day)
+            XCTAssertEqual(text(e.plaintext(me)), "late")
+            if wrong < 0 { _ = me.rotate(now + Engine.day); XCTAssertEqual(text(e.plaintext(me)), "late") }
+        }
+    }
+
     func testEveryFlippedByteIsRejected() {
         let good = Bytes.unhex(o("private").str("envelope"))!
         XCTAssertNotNil(Envelope.parse(good))

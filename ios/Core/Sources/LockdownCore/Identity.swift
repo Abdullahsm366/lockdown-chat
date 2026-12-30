@@ -59,7 +59,8 @@ public final class Identity {
             let old = boxKeys[0]
             boxKeys = [BoxKey(seed: Crypto.random(32), created: now, retired: 0), BoxKey(seed: old.seed, created: old.created, retired: now)] + boxKeys.dropFirst()
         }
-        boxKeys = boxKeys.enumerated().filter { $0.offset == 0 || now - $0.element.retired < 30 * Engine.day }.map(\.element)
+        // The one before the current stays in any case, because the clock may have been set back or ahead
+        boxKeys = boxKeys.enumerated().filter { $0.offset < 2 || now - $0.element.retired < 30 * Engine.day }.map(\.element)
         return due
     }
     public var keyCount: Int { boxKeys.count }

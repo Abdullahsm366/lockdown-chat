@@ -148,6 +148,7 @@ final class BlobCall {
             guard first.count > 1, first[0].hasPrefix("HTTP/1."), let n = Int(first[1]), n >= 200 else { drop(); return false }
             code = n
             for l in lines.dropFirst() where l.lowercased().hasPrefix("content-length:") { left = Int64(l.dropFirst(15).trimmingCharacters(in: .whitespaces)) ?? .max }
+            guard left >= 0 else { drop(); return false }
             if n == 204 { left = 0 }
             if (200...299).contains(n), let sink { out = sink(n); if out == nil { drop(); return false } }
             body = Data(head[gap.upperBound...])

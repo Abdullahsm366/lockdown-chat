@@ -75,6 +75,28 @@ final class MeshTests: XCTestCase {
             if b.engine.receive(e.bytes, hops: 1, via: "ble", from: session) == .new { kept += 1 }
         }
         XCTAssertLessThanOrEqual(kept, Engine.strangersPerMinute)
+        var shown = 0
+        for _ in 0..<200 {
+            let x = try Identity.generate(now: net.clock)
+            let e = try Envelope.make(Envelope.room, from: x, to: nil, encode(["k": "text", "text": "hello"]), now: net.clock, ttl: 1000)
+            if b.engine.receive(e.bytes, hops: 1, via: "ble", from: session) == .new { shown += 1 }
+        }
+        XCTAssertLessThanOrEqual(shown, Engine.newcomersPerMinute)
+        _ = a.engine.send(Engine.roomChat, "a neighbor"); net.run()
+    }
+
+    func testTheReceiptWaitsForTheCard() throws {
+        let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock)
+        for i in 0..<3 {
+            let e = try Envelope.make(Envelope.privateType, from: x, to: b.card, encode(["k": "text", "text": "\(i)"]), now: net.clock, ttl: 1000)
+            XCTAssertEqual(b.engine.receive(e.bytes, hops: 1, via: "server", from: nil), .new)
+        }
+        XCTAssertFalse(b.store.carried().contains { $0.env.type == Envelope.receipt })
+        b.engine.learn(try x.card("X", net.clock))
+        let r = b.store.carried().filter { $0.env.type == Envelope.receipt }
+        XCTAssertEqual(r.count, 1); XCTAssertEqual((decode(r[0].env.plaintext(x))?["ids"] as? [String])?.count, 3)
+        b.engine.learn(try x.card("Y", net.clock + 1))
+        XCTAssertEqual(b.store.carried().filter { $0.env.type == Envelope.receipt }.count, 1)
     }
 
     func testDirectMessageAndReceipt() {

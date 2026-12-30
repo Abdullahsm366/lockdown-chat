@@ -420,6 +420,7 @@ final class Node {
         case "rate_limited", "slow_down": "e_rate"
         case "replaced": "e_replaced"
         case "fingerprint_changed", "server_changed": "e_fp"
+        case "old_server": "e_old"
         case "bad_time": "e_time"
         case "unknown_recipient": "e_unknown"
         case "queue_full", "storage_full": "e_queue"

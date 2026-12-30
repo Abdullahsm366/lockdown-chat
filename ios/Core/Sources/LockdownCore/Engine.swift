@@ -54,6 +54,8 @@ public final class Engine {
     static let roomPerMinute = 200
     /// Private messages over radio from people I never wrote to, all together
     static let strangersPerMinute = 30
+    /// Room messages over radio from people no server has introduced, all together
+    static let newcomersPerMinute = 120
 
     public let me: Identity
     let store: Store
@@ -177,7 +179,10 @@ public final class Engine {
         if expires <= t || store.isBlocked(env.senderId) { return .rejected }
         // The server applies its own limit, and its sync after an absence comes in one burst
         let fromServer = from?.isServerLink == true
-        if isRoom && !fromServer && !allow(env.senderId, Self.roomPerMinute) { return .rejected }
+        if isRoom && !fromServer {
+            if !allow(env.senderId, Self.roomPerMinute) { return .rejected }
+            if store.card(env.senderId) == nil || store.isHeard(env.senderId), !allow("newcomers", Self.newcomersPerMinute) { return .rejected }
+        }
 
         let forMe = !isRoom && env.recipient == me.signPub
         if forMe && !fromServer && !store.wroteTo(env.senderId) && !allow("strangers", Self.strangersPerMinute) { return .rejected }
@@ -244,9 +249,12 @@ public final class Engine {
     }
 
     private func acknowledge(_ env: Envelope) {
-        guard let card = store.card(env.senderId),
-              let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": [env.idHex]]), now: now() + gap, ttl: Self.ttl) else { return }
-        launch(r)
+        // It waits until the sender's card comes
+        guard let card = store.card(env.senderId) else { return store.owe(env.senderId, env.idHex) }
+        receipt(card, [env.idHex])
+    }
+    private func receipt(_ card: Card, _ ids: [String]) {
+        if let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(["k": "receipt", "ids": ids]), now: now() + gap, ttl: Self.ttl) { launch(r) }
     }
 
     private func applyReceipt(_ env: Envelope, _ content: JSON, _ via: String) {
@@ -270,6 +278,10 @@ public final class Engine {
         let old = store.card(card.id)
         if old == nil || old!.ts < card.ts { store.putCard(card) }
         if !heard { store.confirm(card.id) } else if old == nil || store.isHeard(card.id) { store.hear(card.id) }
+        if old == nil {
+            let ids = store.takeOwed(card.id)
+            for i in stride(from: 0, to: ids.count, by: 100) { receipt(card, Array(ids[i..<min(i + 100, ids.count)])) }
+        }
     }
 
     func live() -> [Carried] { let t = now(); return store.carried().filter { $0.expires > t } }

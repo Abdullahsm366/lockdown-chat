@@ -34,7 +34,7 @@ public final class ServerClient: Link {
     private static let room = "room", members = "members", up = "up:"
     private static let burst = 60, maxFrame = 1 << 20
     private static let fatal: Set = ["bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced"]
-    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app"]
+    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "old_server", "closed_by_app"]
 
     public let label = ServerClient.via
     public let isServerLink = true
@@ -224,13 +224,18 @@ public final class ServerClient: Link {
         let id = o.str("serverId"), nonce = o.str("nonce")
         guard serverId.isEmpty, Bytes.isHex(id, 64), Bytes.isHex(nonce, 64) else { return finish("bad_server") }
         if let want = info.id, want != id { fatalCode = "server_changed"; return finish(nil) }
+        guard let fp = seenFp else { return finish("bad_server") }
+        // The id is only what the server says of itself. Nothing is signed for it or saved until its certificate fits what we know.
+        if info.fp == nil, let old = store.servers().first(where: { $0.id == id })?.fp, old != fp { fatalCode = "fingerprint_changed"; return finish(nil) }
+        let named = (o.int("auth") ?? 0) >= 2
+        if !named, info.fp == nil { fatalCode = "old_server"; return finish(nil) }
         if let t = o.int("now"), t > 0 { events.serverTime(t) }
         serverId = id
         serverName = String(o.str("name").prefix(60))
         var auth: JSON = ["t": "auth", "v": 1, "card": myCard().json, "sig": engine.me.authSignature(id, nonce),
             "joinProof": info.code.map { engine.me.joinProof($0, nonce) } ?? "",
             "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)]
-        if o.int("auth") == 2, let fp = seenFp { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
+        if named { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
         tx(auth)
     }
 

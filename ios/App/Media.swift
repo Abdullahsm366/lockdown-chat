@@ -95,7 +95,11 @@ enum Media {
         return CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
     static func load(_ u: URL, _ side: Int) async -> UIImage? {
-        await Task.detached { CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { read($0, side) } }.value
+        await Task.detached {
+            guard let s = CGImageSourceCreateWithURL(u as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+                  let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, (1...30_000).contains(w), (1...30_000).contains(h), w * h <= 64_000_000 else { return nil }
+            return read(s, side)
+        }.value
     }
     /// The small picture inside a message. It came from someone else, so one that would unpack into something huge is refused.
     static func small(_ b64: String) -> UIImage? {

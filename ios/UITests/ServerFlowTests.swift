@@ -195,5 +195,10 @@ final class ServerFlowTests: XCTestCase {
         tap(c, "composer"); c.typeText(t)
         tap(app.buttons["send"], "send")
     }
-    private func back() { tap(app.navigationBars.buttons.element(boundBy: 0), "back") }
+    private func back() {
+        tap(app.navigationBars.buttons.element(boundBy: 0), "back")
+        // A tip of the system's keyboard can cover the composer
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 3) { tip.tap() }
+    }
 }
