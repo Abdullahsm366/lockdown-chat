@@ -99,7 +99,7 @@ public struct Help: Identifiable, Equatable {
     /// Three plain decimal numbers. No exponent, no plus sign.
     static func spot(_ s: String) -> String? {
         let p = s.split(separator: ",", omittingEmptySubsequences: false)
-        guard p.count == 3, p.allSatisfy({ $0.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil }),
+        guard p.count == 3, p.allSatisfy({ $0.wholeMatch(of: #/-?[0-9]+(\.[0-9]+)?/#) != nil }),
               let a = Double(p[0]), let b = Double(p[1]), let m = Double(p[2]), abs(a) <= 90, abs(b) <= 180, (0...1_000_000).contains(m) else { return nil }
         return s
     }
