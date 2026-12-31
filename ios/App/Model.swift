@@ -56,7 +56,10 @@ enum Tab: Hashable { case radar, chats, hood, settings }
 final class AppModel {
     private(set) var state = NodeState()
     var tab = Tab.radar
-    var path: [Page] = []
+    var path: [Page] = [] {
+        // Otherwise the keyboard jumps up again on the way back, for example from a photo
+        didSet { if path.count > oldValue.count { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
+    }
     /// Stays true until the last welcome page is done.
     var welcoming = false
     /// The call goes on behind the other pages.
