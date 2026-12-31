@@ -149,6 +149,18 @@ final class MultiTests: XCTestCase {
         XCTAssertFalse(goes.engine.devices.isLinked)
     }
 
+    /// The private name of a message may be chosen, so it can be that of a line in the room.
+    func testNothingReplacesAMessage() throws {
+        let net = Net(2), a = net.phones[0], b = net.phones[1], id = Crypto.random(16), name = Bytes.hex(id)
+        let one = try Envelope.make(Envelope.privateType, from: a.me, to: b.card, encode(["k": "text", "text": "private", "as": ["acct": a.me.id, "n": 0, "m": name] as JSON]), now: net.clock, ttl: 1000)
+        b.engine.receive(one.bytes, hops: 1, via: "ble", from: nil)
+        XCTAssertEqual(b.texts(a.me.id), ["private"])
+        let two = try Envelope.make(Envelope.room, from: a.me, to: nil, encode(["k": "text", "text": "room"]), now: net.clock, ttl: 1000, id: id)
+        XCTAssertEqual(b.engine.receive(two.bytes, hops: 5, via: "ble", from: nil), .new)
+        XCTAssertEqual(b.texts(a.me.id), ["private"]); XCTAssertTrue(b.texts(Engine.roomChat).isEmpty)
+        XCTAssertNotNil(b.store.carried(two.key), "others still get it")
+    }
+
     func testAnOldListAndWhatWasMissed() throws {
         let net = Net(3), main = net.phones[0], comp = net.phones[1], friend = net.phones[2]
         [main, friend].forEach(began); connectAll(net)

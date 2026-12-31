@@ -318,7 +318,8 @@ public final class Engine {
         let body = isRoom ? env.plaintext(me) : nil, told = exact(body), request = told.flatMap { Help.read($0, env, size: body?.count ?? 0) }
         let content = forMe ? decode(env.plaintext(me)) : told, fromServer = from?.isServerLink == true
         // The person behind the device that sent it, and the name under which all copies of a message are one
-        var person = isRoom ? devices.author(env.senderId, told) : store.person(env.senderId), name = key
+        var person = isRoom ? devices.author(env.senderId, told) : store.person(env.senderId), name = key, full = false
+        let isOffer = env.type == Envelope.privateType && content?.str("k") == "offer", wanted = isOffer ? content.flatMap(offered) : nil
         if forMe {
             let own = content?.str("k") == "self", mine = devices.isMe(env.senderId)
             if own || mine {
@@ -329,12 +330,15 @@ public final class Engine {
                 if !fromServer, mine { receiveAck(.of(me, env), from: nil) }
                 return .new
             }
+            // Strangers have a limit, and it comes before anything of theirs is kept
+            full = !again && !fromServer && !store.wroteTo(person) && !store.isAccepted(person) && !strangers.take(from, now())
+            if full && (wanted == nil || !offerers.take(from, now())) { return .rejected }
             if env.type == Envelope.privateType, let content {
                 switch devices.speaker(env.senderId, content) {
                 case .nobody: store.markSeen(key, expires + Self.seenExtra); return .rejected
                 case .wait(let acct):
                     store.markSeen(key, expires + Self.seenExtra)
-                    if !store.isBlocked(acct) { devices.hold(env, acct) }
+                    if !store.isBlocked(acct), !devices.hold(env, acct) { store.countDropped() }
                     return .new
                 case .person(let p):
                     person = p
@@ -356,10 +360,6 @@ public final class Engine {
             }
         }
 
-        let full = forMe && !fromServer && !store.wroteTo(person) && !store.isAccepted(person) && !strangers.take(from, now())
-        let isOffer = env.type == Envelope.privateType && content?.str("k") == "offer"
-        let wanted = isOffer ? content.flatMap(offered) : nil
-        if full && (wanted == nil || !offerers.take(from, now())) { return .rejected }
         if isOffer, let content {
             store.markSeen(key, expires + Self.seenExtra)
             // It does not wait among the requests to write. The blocked and the refused get the same answer as always.
@@ -432,6 +432,8 @@ public final class Engine {
                 default: show(.unsupported, "")
                 }
             }
+            // Nothing replaces a message that is here already, whatever name it gives itself
+            if let s = shown, isKnown(s.key) { shown = nil }
             // Only something to show takes a place in the list
             if asks, shown != nil {
                 if store.makeRoom(forRequest: person, t) { first = store.lastMessage(chat) == nil } else { shown = nil }

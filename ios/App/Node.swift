@@ -125,7 +125,8 @@ final class Node {
         off = store["off"] == "1"; servers = store["way:server"] != "0"
         // Whoever comes from an older version is told once about a way that now runs by itself
         if store["asked"] != "1" { store["told:lan"] = "1" }
-        if store["asked"] == "1" { begin() }
+        // Told to erase itself, and stopped before it was done
+        if engine.devices.wasTold { queue.asyncAfter(deadline: .now() + 2) { if self.engine?.devices.wasTold == true { self.startOver() } } } else if store["asked"] == "1" { begin() }
         touch()
     }
     private var keeping = false
@@ -244,8 +245,10 @@ final class Node {
         gone.append([engine as Any, store as Any, mesh as Any, phones as Any, calls as Any, ptt as Any, files as Any])
         engine = nil
         UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
-        Keys.erase(); Keys.eraseDatabase()
-        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "Lockdown", directoryHint: .isDirectory))
+        // The keys go last: an app that was stopped in between finds no database at its next start, and then erases them too
+        let dir = URL.applicationSupportDirectory.appending(path: "Lockdown", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: dir)
+        if !FileManager.default.fileExists(atPath: dir.appending(path: "lockdown.db").path) { Keys.erase(); Keys.eraseDatabase() }
         output(NodeState())
         // What was on its way out of the queue finishes first
         queue.asyncAfter(deadline: .now() + 0.3) { self.boot() }

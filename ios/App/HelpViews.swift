@@ -32,7 +32,7 @@ private struct KindIcon: View {
 }
 
 extension NodeState {
-    var urgentHelp: [Help] { helps.filter { $0.owner != myId && $0.kind.isUrgent && !blocked.contains($0.owner) && [.open, .helped, .unconfirmed].contains($0.phase(nowMs())) } }
+    var urgentHelp: [Help] { helps.filter { h in !devices.contains { $0.id == h.owner } }.filter { $0.owner != myId && $0.kind.isUrgent && !blocked.contains($0.owner) && [.open, .helped, .unconfirmed].contains($0.phase(nowMs())) } }
     var myOpenHelp: [Help] { helps.filter { $0.owner == myId && !$0.isFinal } }
 
     /// What is true about a request, and nothing more. It never says that help arrived.

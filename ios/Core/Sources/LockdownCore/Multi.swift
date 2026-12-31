@@ -80,6 +80,7 @@ extension Store {
         q("REPLACE INTO lists VALUES(?,?,?)", l.acct, String(decoding: encode(l.json), as: UTF8.self), String(decoding: encode(cards.mapValues(\.json)), as: UTF8.self)) { _ in }
     }
     func dropList(_ acct: String) { q("DELETE FROM lists WHERE acct=?", acct) { _ in }; q("DELETE FROM deviceof WHERE acct=?", acct) { _ in } }
+    func oldLists(_ n: Int64) -> [String] { q("SELECT acct FROM lists ORDER BY rowid LIMIT ?", n) { $0.str(0) } }
     var listCount: Int64 { q("SELECT COUNT(*) FROM lists") { $0.int(0) }.first ?? 0 }
 
     /// An envelope that carries the same message to a further device.
@@ -164,7 +165,7 @@ public final class Devices {
     /// The sound of a voice message lies on the server under this name.
     public var voiceFile: (_ key: String, FileNote) -> Void = { _, _ in }
 
-    private static let old = 35 * Engine.day, renew = 30 * Engine.day, ahead: Int64 = 600_000, gapMost = 30 * Engine.day, most = 5000
+    private static let old = 35 * Engine.day, renew = 30 * Engine.day, ahead: Int64 = 600_000, gapMost = 30 * Engine.day, most: Int64 = 5000
     private static let mergesAll = 20, mergesOpen = 5, mergesMost = 2000
 
     /// Which list of mine a device has already, so that it does not travel with every message.
@@ -367,10 +368,12 @@ public final class Devices {
         asks[acct] = now()
         server.tell(["t": "devs.get", "id": acct])
     }
-    /// Keeps a message until the list of its account comes. Nothing of it is shown.
-    func hold(_ e: Envelope, _ acct: String) {
+    /// Keeps a message until the list of its account comes. Nothing of it is shown. False if there is no room.
+    func hold(_ e: Envelope, _ acct: String) -> Bool {
         let n = store.heldCount(e.senderId)
-        if n.all < 200, n.one < 20 { store.hold(e, acct, now()) }
+        guard n.all < 200, n.one < 20 else { return false }
+        store.hold(e, acct, now())
+        return true
     }
     private func release(_ acct: String) { for b in store.takeHeld(acct) { engine.receive(b, hops: 0, via: "", from: nil, again: true) } }
 
@@ -838,6 +841,8 @@ public final class Devices {
     /// From time to time: renews my list, joins what is due and says again what a server did not take.
     public func tidy() {
         store.cleanDevices(now())
+        // Before the lists of people I do not know leave no room for others
+        if store.listCount > Self.most * 4 / 5 { store.oldLists(Self.most / 2).filter { !store.isPersonal($0) && $0 != account }.forEach(store.dropList) }
         carryOut()
         if let l = own.list, !isLinked, now() - l.ts > Self.renew { _ = sign(l.devices) }
         if isUntold, now() - toldAt > 600_000 { publish() }

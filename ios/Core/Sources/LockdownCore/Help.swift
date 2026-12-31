@@ -424,7 +424,7 @@ extension Engine {
 
     /// Decides once for each request whether it rings: at its first urgent state, or when it first comes.
     func alarm(for h: Help, first: Bool) -> Alarm {
-        guard h.owner != me.id, !store.isBlocked(h.owner), [.open, .helped, .unconfirmed].contains(h.phase(now())) else { return .none }
+        guard !devices.isMe(h.owner), !store.isBlocked(h.owner), [.open, .helped, .unconfirmed].contains(h.phase(now())) else { return .none }
         if h.kind.isUrgent { if store.help(h.id)?.rung == true { return .none }; store.setHelp(h.id, "rung", 1) } else if !first { return .none }
         guard helpSounds.contains(h.kind) else { return h.kind == .general ? .none : .silent }
         if store.isAccepted(h.owner) || bell.ring(h.owner, isNew: store.isNewcomer(h.owner, now()), now()) { return .sound }

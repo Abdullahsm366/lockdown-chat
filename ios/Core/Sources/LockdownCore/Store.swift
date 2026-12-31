@@ -275,11 +275,12 @@ public final class Store {
         let all = q("SELECT chat FROM messages WHERE chat LIKE 'req:%' GROUP BY chat ORDER BY MIN(rowid)") { String($0.str(0).dropFirst(Self.request.count)) }
         let new = all.filter { isNew($0, now) }, full = all.count >= Self.requestPeople
         guard full || (isNew(id, now) && new.count >= Self.requestNew) else { return true }
-        self["dropped"] = String(dropped + 1)
+        countDropped()
         guard let oldest = new.first else { return false }
         deleteChat(Self.request + oldest)
         return true
     }
+    func countDropped() { self["dropped"] = String(dropped + 1) }
     /// Requests lost for want of room since the list was last empty.
     public var dropped: Int { self["dropped"].flatMap(Int.init) ?? 0 }
     /// The latest first, and inside each the oldest first.
