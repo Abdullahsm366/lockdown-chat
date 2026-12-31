@@ -1,8 +1,8 @@
 # Architecture and user journeys
 
-By Abdullah sm. Status on 31 December 2026: this describes the code of server 0.7.0 and of the Android app 0.3.0, a development version. Published server builds are on the Releases page. The Android app has no public download yet.
+By Abdullah sm. Status on 31 December 2026: this describes the code of server 0.7.0 and of the Android app 0.3.0. The new parts of Android app 0.4.0 are not covered yet. Official builds are on the Releases page.
 
-Lockdown Chat lets a neighbourhood keep talking when the internet is down. Every house can run a server, and no central server exists whose failure would stop the rest. It is not ready for everyday use. The apps have not been tried on real phones, no neighbourhood of real houses has been linked, and the known gaps are listed below.
+Lockdown Chat lets a neighbourhood keep talking when the internet is down. Every house can run a server, and no central server exists whose failure would stop the rest. It is not ready for everyday use. The apps have hardly been tried on real phones, no neighbourhood of real houses has been linked, and the known gaps are listed below.
 
 ## The system
 
@@ -11,7 +11,7 @@ Lockdown Chat lets a neighbourhood keep talking when the internet is down. Every
 | Part | Responsible for | Cannot do | Status |
 |---|---|---|---|
 | House server | Storing, delivering and copying messages, relaying call data, passing on updates | Read private messages | Tested in a simulation of 50 servers and 500 users. Several versions up to 0.7.0 ran on one real Windows computer |
-| Android app | Identity, encryption, chat, files, calls, relaying between Bluetooth and servers | Read the private messages it passes on for others | Tried on an Android 15 emulator, not on a real phone |
+| Android app | Identity, encryption, chat, files, calls, relaying between Bluetooth and servers | Read the private messages it passes on for others | Tried on an Android 15 emulator. An earlier version worked directly between two real phones |
 | Browser page | Chat and files for people without the app, including iPhone owners | Calls, recording, Bluetooth, running with the screen locked | Tried in Chromium, not in Safari |
 | Router and access points | The path between houses and to phones | Take part in encryption | One phone has connected through a real router. No range measurement |
 | LoRa and two-way radio, optional | Short messages when there is no other path | Files, voice and calls | Tried against simulated devices, without radios |
@@ -47,7 +47,7 @@ A call is not stored. Both people need the app and a connection to the servers a
 
 ### Still open
 
-- **Little field trial:** the apps have not run on a real phone. Real Bluetooth, real links between houses, LoRa and radio hardware, Macs and Safari have not been tried either. One phone has reached server 0.3.2 through a real router, without the internet being cut.
+- **Little field trial:** an earlier version of the Android app worked directly between two real phones; there is no other result from real phones. Real Bluetooth, real links between houses, LoRa and radio hardware, Macs and Safari have not been tried either. One phone has reached server 0.3.2 through a real router, without the internet being cut.
 - **Two apps together:** no test has joined the Android and iPhone apps yet.
 - **Private groups:** there is one public room and private chats between two people. There are no private groups.
 - **Lost phone:** the Android app cannot move or back up an identity.

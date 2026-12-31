@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.7.0 and Android app 0.3.0 · 31 December 2026
+By Abdullah sm · Server 0.7.0 and Android app 0.4.0 · 31 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -39,12 +39,12 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Updating the server without internet | Works. Tried on Linux between two servers, and once on a real Windows PC from 0.5.0 to 0.5.1. Not tried on a Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
-| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server. Not tried on a real phone. The browser cannot record |
+| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server. No result from a real phone yet. The browser cannot record |
 | Finding and joining Wi-Fi networks from the control page | The search found a network on a real Windows PC. Joining was tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, from the computer and from the Android app, and needs an extra device. Tried with imitated devices, not real ones |
-| Android app | In development. This guide describes version 0.3.0. There is no public download yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
+| Android app | In development. This guide describes version 0.4.0. There is no public download yet. Tried on an Android 15 emulator with the real server. An earlier version worked directly between two real phones. There is no result for 0.4.0 on a real phone yet |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
 | iPhone app | A test version, 0.2.0, in English only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
@@ -274,7 +274,7 @@ This page is new in version 0.7.0. What is on it stays on this computer and is n
 
 - Members are told before they connect, and see a lasting sign. Someone who does not agree cannot use this server.
 - What people say and write is never recorded, and the server cannot read it.
-- The list is never complete. Older apps, such as Android 0.3.0, connect without being told, so nothing is recorded about them. A person on another server shows as "someone else".
+- The list is never complete. Android app 0.4.0 and the browser page ask first. Older apps, such as Android 0.3.0, connect without being told, so nothing is recorded about them. A person on another server shows as "someone else".
 - A MAC address or a model does not prove which phone it was. Most phones show each network an invented MAC address.
 
 **Stored data.** Everything the server stores is encrypted on the disk.
@@ -327,7 +327,7 @@ An update travels from server to server without internet, so it is enough that o
 - Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
 - If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so. It also comes back if the new version keeps stopping before it has run for ten minutes.
 - The first published version with this button is 0.6.0, and the first update file comes with the version after it. If you have an older version, download the latest release yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
-- An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. People with Android app 0.3.0 get the update inside the app (section 7). With 0.2.0 or earlier, install the new file over it by hand.
+- An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. People with Android app 0.3.0 or later get the update inside the app (section 7). With 0.2.0 or earlier, install the new file over it by hand.
 
 ### Warnings at the top of the page
 
@@ -351,7 +351,7 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 | Bluetooth between phones | The app without any server | Text and voice clips. No files or calls | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
-Android app 0.3.0 adds ways that work without a computer. All of them are off until you turn them on, and section 7 explains them:
+The Android app adds ways that work without a computer. All of them are off until you turn them on, and section 7 explains them:
 
 | Way | Good for | Carries | Needs |
 |---|---|---|---|
@@ -461,7 +461,7 @@ Hidden mode hides you from other members, **not from the owner of the server**. 
 
 The **Block** button at the top of a chat blocks that person on your device. It is not the same as a block by the owner of a server, which closes that server to a person.
 
-Requests and hidden mode are in the browser page. Android app 0.3.0 and iPhone app 0.2.0 do not have them, and the page has not been tried together with an app that does.
+The Android app has requests and hidden mode too, from version 0.4.0 (section 7). iPhone app 0.2.0 does not.
 
 ### If the server keeps a record of calls
 
@@ -481,9 +481,11 @@ What you say and write is never recorded, and the server cannot read it.
 
 ## 7. The phone app
 
-> **Tried on an emulator, with no confirmed test on a real phone.** This section describes Android app 0.3.0, with a short part about the iPhone at the end. On an Android 15 emulator these worked: connecting to the server, sending a voice message and a picture, a voice call, and updating from 0.2.0 with the data kept. Bluetooth, relaying, the camera and sound quality have not been tried on real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **Version 0.4.0 was tried on an emulator, not yet on a real phone.** This section describes it, with a short part about the iPhone at the end. On an Android 15 emulator these worked: connecting to the server, sending a voice message and a picture, a voice call, and updating from 0.3.0 with the messages, pictures and recordings kept. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
 It needs Android 8 or later. It adds to the browser page: notifications, Bluetooth, the radar, relaying neighbours' messages, calls, push to talk, and ways to connect that need no computer.
+
+New in 0.4.0: message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone. It also has security fixes, so install it over any earlier version.
 
 ### Installing from outside the app stores
 
@@ -498,7 +500,7 @@ It needs Android 8 or later. It adds to the browser page: notifications, Bluetoo
 3. If the phone blocks it, tap Settings, allow installs from this source, and go back.
 4. Tap Install.
 
-If you have an earlier version, install the new one over it. Your messages and your server stay. This worked from 0.2.0 to 0.3.0 on the emulator.
+If you have an earlier version, install the new one over it. Your messages and your server stay. This worked from 0.3.0 to 0.4.0 on the emulator. The first start encrypts your old messages and files.
 
 **From phone to phone:** **Settings** has the button **Send the app to a phone nearby**. Choose Quick Share or Bluetooth. Both work without internet. This has not been tried between two real phones.
 
@@ -521,6 +523,8 @@ If you have an earlier version, install the new one over it. Your messages and y
 | Installing apps | Asked for at the first update from inside the app | You install the new version from the server's page |
 
 3. In the **Network** tab, tap **Join a neighborhood server** and scan the code.
+
+The first screen also tells you that every server keeps a security log for its owner (section 4).
 
 A permanent notification says that Lockdown Chat is running. It is what keeps the connection alive while the app is in the background.
 
@@ -548,6 +552,8 @@ It shows what your phone picks up now. Closer to the centre means a stronger sig
 
 <img src="images/app-chats.png" alt="The list of chats" width="230"> <img src="images/app-chat.png" alt="A private chat" width="230"> <img src="images/app-where.png" alt="Where is your message" width="230">
 
+The phone button at the top of the list opens the **Call log**. It holds your last 1000 calls, stays on your phone, and you can delete one call or all of them. Deleting a chat deletes its calls too.
+
 Tap the status under any message you sent to see how far it got:
 
 | Status | Meaning |
@@ -563,6 +569,35 @@ Tap the status under any message you sent to see how far it got:
 - The **Neighborhood room** in the app is the **Public room** of the browser page. It is public and not encrypted.
 
 <img src="images/app-room.png" alt="The neighbourhood room" width="230"> <img src="images/app-network.png" alt="The Network tab" width="230"> <img src="images/app-settings.png" alt="Settings" width="230">
+
+### Requests, blocking and hidden mode
+
+<img src="images/app-chats-request.png" alt="A request in the list of chats" width="230"> <img src="images/app-request.png" alt="What the request says" width="230"> <img src="images/app-hidden-mode.png" alt="Hidden mode" width="230">
+
+**Requests.** The first message from someone new waits under **Requests** at the top of **Chats**. Open it and choose **Accept**, **Refuse** or **Block**. No one is told what you choose.
+
+- Until you accept, links, pictures and files do not open, and calls from that person do not ring.
+- Up to 5 messages from each person are kept, for 30 days.
+- If the app says "You already know someone called …", this is a different person with the same name. Compare the safety number before you trust them.
+- When you write to someone new, "Received" appears only after they accept.
+
+**Who can write to me?** In **Settings**, choose **Everyone**, **New people after I accept** (the usual choice) or **No one new**. It covers messages and calls. People you accepted always reach you.
+
+**Blocked and refused**, in **Settings**, lists everyone you shut out, with a button to undo it.
+
+**Hidden mode**, in **Settings**, does the following:
+
+- Others do not find you on the radar or in the member list, and you look away to people who know you. People you write to or call see your name.
+- **The owner of the server still sees you**, and servers see who you write to.
+- Bluetooth and every direct way between phones stay off. You reach people through the server only.
+- Your phone does not pass on neighbours' messages, does not ring for calls (they appear as missed), and cannot write in the neighborhood room.
+- A server older than 0.7.0 does not know hidden mode. The app asks you before it connects to one, because everyone there would see you.
+
+### If the server keeps a record
+
+<img src="images/app-record.png" alt="The question before connecting" width="230"> <img src="images/app-signs.png" alt="The lasting sign above the tabs" width="230">
+
+If the owner records calls and devices (section 4), the app shows what is recorded before it connects. **Agree and connect** goes on, and **Do not connect** leaves. While you are connected, the sign **This server records calls** stays above the tabs. Tap it to read the text again.
 
 ### Push to talk
 
@@ -633,7 +668,7 @@ If you scan the server's code, you do not need to compare the number.
 
 ### Updating the app without internet
 
-<img src="images/app-update.png" alt="The update card. The number 0.4.0 is an example" width="230">
+<img src="images/app-update.png" alt="The update card. The number 0.5.0 is an example" width="230">
 
 When a newer version of the app reaches the server, a card saying "Version … is available" appears on the radar and in **Settings**.
 
@@ -650,6 +685,10 @@ When a newer version of the app reaches the server, a card saying "Version … i
 | Option | What it does |
 |---|---|
 | **Name** | Change it and tap **Save name** |
+| **Who can write to me?** | Everyone, new people after you accept, or no one new |
+| **Blocked and refused** | The people you shut out, with a button to undo it |
+| **Call log** | Your last 1000 calls, kept on this phone only |
+| **Hidden mode** | Explained above. While it is on, the next two options do not appear |
 | **Show my name to people nearby** | When off, the normal Bluetooth stops completely, both sending and receiving. It does not hide your name from the server, and does not turn off what you turned on in **Your phone’s technologies** |
 | **Relay messages for others** | Your phone carries neighbours' messages and cannot read the private ones. On by default. Uses more battery |
 | **Mute all voice** | Nothing plays by itself. Others are not told |
@@ -658,13 +697,15 @@ When a newer version of the app reaches the server, a card saying "Version … i
 | **Send the app to a phone nearby** | Gives the app's file to another phone without internet |
 | **Privacy policy** and **Terms of use** | You can read them in the app without internet |
 
+A line near the end of the page says whether what the app keeps is encrypted. If it says the update could not finish, free some space and restart the app.
+
 ### Your phone's technologies: connecting without a computer
 
 <img src="images/app-technologies.png" alt="Your phone&#x27;s technologies" width="230"> <img src="images/app-more-ways.png" alt="Other ways to connect" width="230"> <img src="images/app-hotspot.png" alt="Hotspot from your phone" width="230">
 
 Open it from the row under the radar or from **Settings**. The server's Wi-Fi and Bluetooth Low Energy are always on. Everything else is off until you turn it on, and it has to be on in both phones. After that you write in your chats as usual, and the app picks the route by itself.
 
-> **None of these has been tried on a real phone or a real radio.** Between two emulated phones these worked: the same network without a server, Wi-Fi Direct, the hotspot, and classic Bluetooth. LoRa and the radio modem worked with imitated devices. These have never run between two devices: Wi-Fi Aware, NFC, the long range mode of Bluetooth, LoRa over Bluetooth or USB, and sending by sound. Test what you need before you rely on it.
+> **No result from real phones is recorded for each of these ways, and none was tried with a real radio.** Between two emulated phones these worked: the same network without a server, Wi-Fi Direct, the hotspot, and classic Bluetooth. LoRa and the radio modem worked with imitated devices. These have never run between two devices: Wi-Fi Aware, NFC, the long range mode of Bluetooth, LoRa over Bluetooth or USB, and sending by sound. Test what you need before you rely on it.
 
 **These run by themselves once they are on:**
 
@@ -742,7 +783,9 @@ The call changes by itself with the quality of the path between you:
 
 You can choose a lower level yourself, for example to save battery. Under the levels you see the path of the call from house to house, with the time of each link in milliseconds (ms). A smaller number is better. At the bottom are mute, the speaker and, in a video call, switching the camera.
 
-> **Calls have not been tried between two real phones.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. Sound quality, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
+From Android 0.4.0, a call does not end when a phone changes to another Wi-Fi, or to another server of the neighbourhood. On the emulator the connection came back 7 to 17 seconds after the Wi-Fi did.
+
+> **Calls have no result between two real phones yet.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. Sound quality, the return of sound after a break, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
 
 ## 9. Link the computers of a neighbourhood
 
@@ -876,6 +919,9 @@ Try these in order:
 | "The microphone did not open" | Close the other app that is using it, and check the microphone permission |
 | I do not hear someone automatically | Turn on **Play voice automatically** behind the lock at the top of their chat, turn up the media volume, and take the phone off silent. Check **Mute all voice** in Settings |
 | App: "Careful: may be a copy" | Do not join. Compare the check number with the server's owner, or scan its code |
+| App: "Messages on this phone are not encrypted yet" | The phone is full. Free some space and restart the app |
+| App: "Your data cannot be opened" | The phone lost the key that protects the app's data. It cannot be recovered. You can only start again with a new identity |
+| I wrote to someone and "Received" does not appear | If you are new to them, they have not accepted your request yet. You are not told if they refuse |
 | App: "Android did not install it" | Your present version still works. Try again, or download the app from the server's page |
 | App: "The file was damaged or is not from the makers of this app, so it was deleted" | Download it again. If it happens again, tell the server's owner |
 | A way in **Your phone’s technologies** is "On" but the person does not appear | Turn on the same way in their phone too, come closer, and check that both of you gave the permission |
@@ -916,6 +962,7 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 - A message cannot be taken back once it is sent.
 - Think before you write in the public room where you are, or that your house is empty.
 - Everything the server stores is encrypted on its computer's disk, from version 0.7.0. This protects against a stolen disk on Windows. On a Mac and Linux the key is in the same folder, so turn on the system's own disk encryption too.
+- The Android app encrypts what it keeps on the phone from version 0.4.0. The browser page does not.
 - Lock your phone. Anyone who opens it can read your messages.
 - **The data folder holds the server's keys. Do not send it to anyone.** Section 4 shows how to move the server to another computer.
 

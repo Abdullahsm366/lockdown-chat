@@ -37,7 +37,7 @@ The code here is server 0.7.0 and Android app 0.4.0. Official builds are on the 
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
+**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, Android app 0.4.0 on a real phone, and Safari. An earlier version of the app worked directly between two real phones.
 
 ## How messages are protected
 
