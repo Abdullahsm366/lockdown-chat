@@ -48,7 +48,7 @@ final class ServerFlowTests: XCTestCase {
     /// A slow simulator sometimes gives no picture in time. That says nothing about the app, so only the picture is lost.
     override func record(_ issue: XCTIssue) {
         if issue.compactDescription.contains("Failed to get screenshot") { print("no picture: \(issue.compactDescription)"); return }
-        // One test makes it crash
+        // One test makes it crash, and that is told only at the end. A crash that nobody wanted breaks the steps that follow it.
         if issue.compactDescription.contains("crashed"), crashing { print("as it should: \(issue.compactDescription)"); return }
         super.record(issue)
     }
@@ -179,7 +179,7 @@ final class ServerFlowTests: XCTestCase {
         app.terminate(); app.launchArguments = ["-crash"]; app.launch()
         // The test hears of a crash late, and asking about the app before that is an error
         Thread.sleep(forTimeInterval: 20)
-        app.launchArguments = []; app.launch(); crashing = false
+        app.launchArguments = []; app.launch()
         XCTAssertTrue(app.buttons["problemSee"].waitForExistence(timeout: 30), "it asks after a crash"); shot("47-asked")
         app.buttons["problemSee"].tap()
         let text = app.staticTexts["reportText"]
