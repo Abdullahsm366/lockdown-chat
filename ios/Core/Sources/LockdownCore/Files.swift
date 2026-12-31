@@ -497,12 +497,13 @@ public final class Transfers {
             if -t.moved.timeIntervalSinceNow > 20 || self.direct?.reaches(t.owner) != true { self.leave(t, .waiting) } else { self.watch(t) }
         }
     }
-    private func leave(_ t: Take, _ s: State?) {
+    private func leave(_ t: Take, _ s: State?, busy: Bool = false) {
         guard takes[t.n.blob] === t else { return }
         takes[t.n.blob] = nil
         try? t.file.close()
         fetched(t.n, s.map { Progress($0, $0 == .waiting ? min(t.at, t.n.size) : 0, t.n.size) })
-        // This one is tried again after a pause, others from the same person now
+        // This one is tried again after a pause, and so are the others while that phone is busy
+        if busy { return }
         for n in wanted.values where n.owner == t.owner && n.blob != t.n.blob && all[n.blob]?.state == .waiting { fetch(n) }
     }
     /// A call begins. What was coming goes on after it.
@@ -518,7 +519,7 @@ public final class Transfers {
         if kind == PhoneLan.Kind.ask { return give(from, blob, b) }
         guard let t = takes.values.first(where: { $0.owner == from && $0.n.theirs == blob }) else { return }
         if kind == PhoneLan.Kind.none, b.last != 1 { pause = max(pause, 7.5) }
-        if kind == PhoneLan.Kind.none { return leave(t, b.last == 1 ? .gone : .waiting) }
+        if kind == PhoneLan.Kind.none { return leave(t, b.last == 1 ? .gone : .waiting, busy: b.last != 1) }
         let bytes = b.part(24, b.count)
         guard kind == PhoneLan.Kind.part, Bytes.read(b, 16, 8) == t.at, t.at + Int64(bytes.count) <= t.asked else { return }
         do { try t.file.write(contentsOf: bytes) } catch { return leave(t, .failed) }

@@ -430,6 +430,8 @@ public final class PhoneLan {
 
         func put(_ line: Int, _ kind: UInt8, _ content: Data = Data(), perishable: Bool = false) {
             guard up else { return }
+            // Whoever asks and never reads the answers
+            if line == 3, lines[3].count >= 512 { return drop() }
             lines[line].append(Out(kind: kind, content: content, since: PhoneLan.clock(), perishable: perishable))
             pump()
         }

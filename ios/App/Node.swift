@@ -104,7 +104,7 @@ final class Node {
         beside.live = { [unowned self] in self.lived($0, $1) }
         beside.file = { [unowned self] in self.files.onDirect($0, $1, $2) }
         beside.able = { [unowned self] id in if !self.store.isBlocked(id) { self.files.reached(self.store.files(id)) }; self.publish() }
-        beside.inCall = { [unowned self] in self.calls.view?.peer == $0 }
+        beside.inCall = { [unowned self] in self.calls.view?.device == $0 }
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
         phones = PhoneLan(queue, engine, label: Self.wifi, host: beside)
         way = LiveWay(phones, server: { [unowned self] in self.phase == .online ? self.client : nil }, online: { [unowned self] in self.online.contains($0) })
@@ -394,7 +394,7 @@ final class Node {
         let later = { [unowned self] (ms: Int, b: @escaping () -> Void) in self.queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }
         let live = { [unowned self] (to: String, p: Int, d: Data) in self.way.send(to, p, d) }
         calls = Calls(engine, now: steady, later: later, host: CallHost(
-            live: live, askPath: { [unowned self] in self.client?.askPath($0) }, videoBacklog: { [unowned self] in self.calls.view.map { self.way.videoBacklog($0.peer) } ?? 0 }, best: { CallGear.best },
+            live: live, askPath: { [unowned self] in self.client?.askPath($0) }, videoBacklog: { [unowned self] in self.calls.view.map { self.way.videoBacklog($0.device) } ?? 0 }, best: { CallGear.best },
             changed: { [unowned self] in self.callChanged($0) }, audio: { [unowned self] in self.gear.play($0, $1) }, picture: { [unowned self] in self.gear.show($0) },
             wantWholePicture: { [unowned self] in self.gear.whole() }, finished: { [unowned self] in self.callFinished($0) }))
         ptt = Ptt(engine, now: steady, later: later, host: PttHost(
@@ -621,7 +621,7 @@ final class Node {
         e.live = { [weak self] in self?.lived($0, $1) }
         e.notOnline = { [weak self] to in
             // Who can be reached directly is not away
-            guard let self, (to ?? self.calls.view?.peer ?? self.ptt.view.to).map({ self.phones.canLive($0) }) != true else { return }
+            guard let self, (to ?? self.calls.view?.device ?? self.ptt.view.to).map({ self.phones.canLive($0) }) != true else { return }
             self.ptt.onNotOnline(to); self.calls.onNotOnline(to)
         }
         e.path = { [weak self] to, links in self?.calls.onPath(to, links) }
@@ -727,7 +727,7 @@ final class Node {
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = off ? .off : phase; s.serversOff = !servers; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.beside = Set(router.map(\.id).filter { phones.canBlob($0) }); s.callDirect = calls.view.map { way.isDirect($0.peer) } ?? false; s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.beside = Set(router.map(\.id).filter { phones.canBlob($0) }); s.callDirect = calls.view.map { way.isDirect($0.device) } ?? false; s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
         s.bluetooth = mesh.phase; s.lockAsk = store["told:ask"]; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []

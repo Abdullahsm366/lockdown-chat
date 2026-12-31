@@ -201,7 +201,7 @@ public final class Engine {
 
     /// A signal of a call or of push-to-talk, for live traffic. Nil if this person's card is unknown.
     func signal(_ to: String, _ content: JSON) -> Data? {
-        guard let card = store.card(to), let e = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(content)), now: now() + exactGap, ttl: 60) else { return nil }
+        guard let card = devices.card(to), let e = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(content)), now: now() + exactGap, ttl: 60) else { return nil }
         return Data([Live.signal]) + e.bytes
     }
     /// Opens a signal, and says how long ago it was made. Nil unless `from` really made it and may reach me. Others get no answer of any kind.

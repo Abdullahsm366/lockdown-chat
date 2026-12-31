@@ -10,6 +10,8 @@ public struct CallView: Equatable {
     public var level = Level.chat, possible = Level.chat, cap = Level.video
     /// They talked, even if it is over now.
     public var answered = false
+    /// The device of that person which the call goes to.
+    public var device = ""
     public var route: [PathLink]?, videoKbps = 0, end: CallEnd?
     /// Once it is over: how long they talked, and how long ago it began.
     public var seconds = 0, ago: Int64 = 0
@@ -48,6 +50,9 @@ public final class Calls {
 
     private final class Call {
         let id: String, peer: String, outgoing: Bool, video: Bool, born: Int64
+        /// The devices of that person which ring, and the one that this call goes to: the first until another answers.
+        let rings: [String]
+        var device: String, away = Set<String>()
         let myKey = Crypto.random(32), sealer: FrameSealer
         var opener: FrameOpener?
         var phase: CallPhase, started: Int64 = 0
@@ -58,7 +63,8 @@ public final class Calls {
         var pictures: Int64 = 0, skipping = true, kbps = 300, kbpsAt: Int64 = 0
         var route: [PathLink]?, askedPath: Int64 = 0, gotPath: Int64 = 0
         var ticking = false
-        init(_ id: String, _ peer: String, outgoing: Bool, video: Bool, _ now: Int64) {
+        init(_ id: String, _ peer: String, rings: [String], outgoing: Bool, video: Bool, _ now: Int64) {
+            self.rings = rings; device = rings[0]
             self.id = id; self.peer = peer; self.outgoing = outgoing; self.video = video; born = now
             sealer = FrameSealer(myKey); phase = outgoing ? .dialing : .incoming
         }
@@ -66,6 +72,7 @@ public final class Calls {
         var level: Level { phase == .active ? min(mine, theirs) : .chat }
         var view: CallView {
             var v = CallView(id: id, peer: peer, outgoing: outgoing, phase: phase, video: video)
+            v.device = device
             v.answered = started > 0; v.level = level; v.possible = min(picker.level, both); v.cap = cap; v.route = route; v.videoKbps = level == .video ? kbps : 0
             return v
         }
@@ -85,8 +92,8 @@ public final class Calls {
     // MARK: The person
 
     public func dial(_ peer: String, video: Bool) {
-        guard call == nil, let best = host.best(), engine.store.card(peer) != nil else { return }
-        let c = Call(Bytes.hex(Crypto.random(16)), peer, outgoing: true, video: video && best == .video, now())
+        guard call == nil, let best = host.best(), engine.store.card(peer) != nil, !engine.devices.needsFirst(peer) else { return }
+        let c = Call(Bytes.hex(Crypto.random(16)), peer, rings: [peer] + engine.devices.reach(peer).devices, outgoing: true, video: video && best == .video, now())
         call = c
         engine.accept(peer)
         if !c.video { c.cap = .voice }
@@ -102,7 +109,7 @@ public final class Calls {
 
     public func hangUp() {
         guard let c = call else { return }
-        signal(c.peer, c.phase == .incoming ? "reject" : "end", c.id)
+        if c.phase == .incoming { signal(c.device, "reject", c.id) } else { end(c) }
         finish(c, .hungUp)
     }
 
@@ -120,7 +127,7 @@ public final class Calls {
 
     public func sendAudio(_ opus: Data) {
         guard let c = call, c.level >= .voice else { return }
-        _ = host.live(c.peer, 1, c.sealer.seal(Live.audio, now() - c.born, opus))
+        _ = host.live(c.device, 1, c.sealer.seal(Live.audio, now() - c.born, opus))
     }
 
     public func sendPicture(_ h264: Data, whole: Bool) {
@@ -133,14 +140,14 @@ public final class Calls {
         if c.skipping { if !whole { return host.wantWholePicture() }; c.skipping = false }
         guard let parts = PictureParts.split(c.pictures, h264) else { return }
         c.pictures += 1
-        for p in parts { _ = host.live(c.peer, 2, c.sealer.seal(Live.video, now() - c.born, p)) }
+        for p in parts { _ = host.live(c.device, 2, c.sealer.seal(Live.video, now() - c.born, p)) }
     }
 
     // MARK: From the network
 
     public func onLive(_ from: String, _ data: Data) {
         if data.first == Live.signal { return onSignal(from, data) }
-        guard let c = call, c.peer == from, c.phase == .active, let f = c.opener?.open(data) else { return }
+        guard let c = call, c.device == from, c.phase == .active, let f = c.opener?.open(data) else { return }
         c.heard = true
         c.stats.arrived(f, data.count, now())
         switch f.kind {
@@ -157,33 +164,53 @@ public final class Calls {
         }
     }
 
-    public func onNotOnline(_ to: String?) { if let c = call, c.phase == .dialing, to == nil || to == c.peer { finish(c, .offline) } }
-    public func onPath(_ to: String, _ links: [PathLink]) { if let c = call, c.peer == to { c.route = links; c.gotPath = now(); publish() } }
+    public func onNotOnline(_ to: String?) {
+        guard let c = call, c.phase == .dialing else { return }
+        if let to { cannot(c, to, .offline) } else if c.rings.count == 1 { finish(c, .offline) }
+    }
+    /// It counts only when it is true for every device of that person.
+    private func cannot(_ c: Call, _ device: String, _ why: CallEnd) {
+        guard c.rings.contains(device) else { return }
+        c.away.insert(device)
+        if c.away.isSuperset(of: c.rings) { finish(c, why) }
+    }
+    public func onPath(_ to: String, _ links: [PathLink]) { if let c = call, c.device == to { c.route = links; c.gotPath = now(); publish() } }
 
     private func onSignal(_ from: String, _ data: Data) {
         guard let (o, age) = engine.opened(from, data), o.str("k") == "call" else { return }
         let id = o.str("call")
         guard Bytes.isHex(id, 32) else { return }
         let key = o.str("key").unb64.flatMap { $0.count == 32 ? $0 : nil }, theirBest: Level = o.str("max") == "video" ? .video : .voice
-        let c = call, ours = c?.id == id && c?.peer == from
+        let c = call, ours = c?.id == id && (c?.device == from || (c?.phase != .active && c?.rings.contains(from) == true)), person = engine.store.person(from)
         switch o.str("op") {
         case "offer":
-            guard let key, engine.store.card(from) != nil, !done.contains(id), abs(age) <= Self.offerAge else { return }
-            if engine.hidden, c?.peer != from {
+            guard let key, engine.devices.card(from) != nil, !done.contains(id), abs(age) <= Self.offerAge else { return }
+            if engine.hidden, c?.peer != person {
                 // The caller was told that I am away. It shows here as missed, and nothing goes back
                 remember(id)
-                engine.store.log(CallRow(id: id, peer: from, outgoing: false, video: theirBest == .video, time: engine.now(), seconds: 0, result: .missed))
+                engine.store.log(CallRow(id: id, peer: person, outgoing: false, video: theirBest == .video, time: engine.now(), seconds: 0, result: .missed))
                 return host.changed(call?.view)
             }
             offered(id, from, key, theirBest)
         case "ringing": if let c, ours, c.phase == .dialing { c.phase = .ringing; publish() }
         case "accept":
             guard let c, ours, c.outgoing, c.phase != .active, let key else { return }
+            c.device = from
+            for d in c.rings where d != from { signal(d, "taken", id) }
             c.opener = FrameOpener(key)
             c.both = min(host.best() ?? .voice, theirBest, c.video ? .video : .voice)
             activate(c)
-        case "reject": if let c, ours, c.outgoing, c.phase != .active { finish(c, .rejected) }
-        case "busy": if let c, ours, c.outgoing, c.phase != .active { finish(c, .busy) }
+        case "reject":
+            guard let c, ours, c.outgoing, c.phase != .active else { return }
+            for d in c.rings where d != from { signal(d, "taken", id) }
+            finish(c, .rejected)
+        case "busy": if let c, ours, c.outgoing, c.phase != .active { cannot(c, from, .busy) }
+        // Another device of mine answered or refused. Nothing was missed here
+        case "taken":
+            guard let c, ours, c.phase == .incoming else { return }
+            call = nil
+            remember(id)
+            host.changed(nil)
         case "end": if let c, ours { finish(c, c.phase == .incoming ? .noAnswer : .hungUp) }
         default: break
         }
@@ -196,12 +223,13 @@ public final class Calls {
             signal(from, "ringing", id); tick(c)
             return publish()
         }
-        if c.id == id, c.peer == from {
+        if c.id == id, c.device == from {
             // A repeated offer means our answer was lost
             if c.phase == .incoming { signal(from, "ringing", id) } else if c.phase == .active, !c.outgoing { answer(c) }
-        } else if c.outgoing, c.phase != .active, c.peer == from {
+        } else if c.outgoing, c.phase != .active, c.peer == engine.store.person(from) {
             // Both called each other: the call of the smaller identity stands, and the other side joins it
-            guard from < engine.me.id else { return }
+            guard c.peer < engine.devices.account else { return }
+            for d in c.rings where d != from { signal(d, "end", c.id) }
             remember(c.id)
             let n = incoming(id, from, key, theirBest, best)
             n.cap = c.cap
@@ -212,14 +240,15 @@ public final class Calls {
     // MARK: Inside
 
     private func incoming(_ id: String, _ from: String, _ key: Data, _ theirBest: Level, _ best: Level) -> Call {
-        let c = Call(id, from, outgoing: false, video: min(theirBest, best) == .video, now())
+        let c = Call(id, engine.store.person(from), rings: [from], outgoing: false, video: min(theirBest, best) == .video, now())
         c.opener = FrameOpener(key); c.both = min(theirBest, best)
         call = c
         return c
     }
 
-    private func offer(_ c: Call) { signal(c.peer, "offer", c.id, c.myKey, c.video) }
-    private func answer(_ c: Call) { signal(c.peer, "accept", c.id, c.myKey, host.best() == .video) }
+    private func offer(_ c: Call) { c.rings.forEach { signal($0, "offer", c.id, c.myKey, c.video) } }
+    private func end(_ c: Call) { (c.phase == .active ? [c.device] : c.rings).forEach { signal($0, "end", c.id) } }
+    private func answer(_ c: Call) { signal(c.device, "accept", c.id, c.myKey, host.best() == .video) }
     private func signal(_ to: String, _ op: String, _ id: String, _ key: Data? = nil, _ video: Bool = false) {
         var o: JSON = ["k": "call", "op": op, "call": id]
         if let key { o["key"] = key.b64; o["max"] = video ? "video" : "voice" }
@@ -241,19 +270,20 @@ public final class Calls {
         let age = now() - c.born
         switch c.phase {
         case .dialing, .ringing:
-            if age >= Self.ringMs { signal(c.peer, "end", c.id); return finish(c, .noAnswer) }
-            if c.phase == .dialing, (age + 100) / 1000 % 2 == 0 { offer(c) }
+            if age >= Self.ringMs { end(c); return finish(c, .noAnswer) }
+            // One device rings already, but the others may have lost it
+            if c.phase == .dialing || (c.rings.count > 1 && age < 10_000), (age + 100) / 1000 % 2 == 0 { offer(c) }
         case .incoming: if age >= Self.ringMs + 5000 { finish(c, .noAnswer) }
         case .active:
             let silent = now() - c.reportIn
-            if silent > Self.lostMs { signal(c.peer, "end", c.id); return finish(c, .lost) }
+            if silent > Self.lostMs { end(c); return finish(c, .lost) }
             // Our accept may have been lost
             if !c.outgoing, !c.heard { answer(c) }
             let r = measured(c)
             // Opening the microphone and speaker takes a while, so sound is late at first
             c.picker.update(r.loss, now() - c.started < Self.settleMs ? 0 : r.lateMs, silent, now())
             if c.level != .chat || now() - c.reportOut >= 2000 { report(c) }
-            if now() - c.askedPath >= 5000 { c.askedPath = now(); host.askPath(c.peer) }
+            if now() - c.askedPath >= 5000 { c.askedPath = now(); host.askPath(c.device) }
             if c.route != nil, now() - c.gotPath > 8000 { c.route = nil }
             publish()
         case .ended: break
@@ -272,7 +302,7 @@ public final class Calls {
         c.reportOut = now()
         var o: JSON = ["loss": (r.loss * 1000).rounded() / 1000, "late": r.lateMs, "kbps": r.kbps, "level": c.mine.wire]
         if c.level == .video, c.joiner.needKey { o["key"] = true }
-        _ = host.live(c.peer, 1, c.sealer.seal(Live.report, now() - c.born, encode(o)))
+        _ = host.live(c.device, 1, c.sealer.seal(Live.report, now() - c.born, encode(o)))
     }
 
     /// Lowers the picture's rate well before the limits that would turn it off.

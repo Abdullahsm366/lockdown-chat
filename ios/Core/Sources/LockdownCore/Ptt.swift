@@ -152,7 +152,8 @@ public final class Ptt {
     public func onLive(_ from: String, _ data: Data) -> Bool {
         if data.first == Live.signal { return onSignal(from, data) }
         guard data.first == Live.audio else { return false }
-        for i in coming where i.open && i.q.from == from {
+        let person = engine.store.person(from)
+        for i in coming where i.open && i.q.from == person {
             if let f = i.opener?.open(data) { i.last = now(); i.q.put(f.seq, f.payload); return true }
         }
         return false
@@ -160,7 +161,7 @@ public final class Ptt {
 
     private func onSignal(_ from: String, _ data: Data) -> Bool {
         guard let (o, age) = engine.opened(from, data), o.str("k") == "ptt" else { return false }
-        let id = o.str("id"), name = "\(from):\(id)"
+        let from = engine.store.person(from), id = o.str("id"), name = "\(from):\(id)"
         switch o.str("op") {
         case "start":
             guard let key = o.str("key").unb64, key.count == 32, Bytes.isHex(id, 32), coming(name) == nil, past[name] == nil, abs(age) <= Self.startAge,
