@@ -69,19 +69,24 @@ final class MeshTests: XCTestCase {
         XCTAssertTrue(names.contains("from the server")); XCTAssertNotNil(b.store.card(a.me.id), "someone with messages stays")
         XCTAssertEqual(a.store.message(friend.key)?.status, .delivered)
         var kept = 0
-        for _ in 0..<60 {
+        for _ in 0..<520 {
             let x = try Identity.generate(now: net.clock)
             let e = try Envelope.make(Envelope.privateType, from: x, to: b.card, encode(["k": "text", "text": "spam"]), now: net.clock, ttl: 1000)
             if b.engine.receive(e.bytes, hops: 1, via: "ble", from: session) == .new { kept += 1 }
         }
-        XCTAssertLessThanOrEqual(kept, Engine.strangersPerMinute)
+        XCTAssertEqual(kept, 500, "one link takes half")
         var shown = 0
-        for _ in 0..<200 {
+        for _ in 0..<520 {
             let x = try Identity.generate(now: net.clock)
             let e = try Envelope.make(Envelope.room, from: x, to: nil, encode(["k": "text", "text": "hello"]), now: net.clock, ttl: 1000)
             if b.engine.receive(e.bytes, hops: 1, via: "ble", from: session) == .new { shown += 1 }
         }
-        XCTAssertLessThanOrEqual(shown, Engine.newcomersPerMinute)
+        XCTAssertEqual(shown, 500, "counted apart from the private ones")
+        var x = Budget(), n = 0
+        let other = a.sessions[b.me.id]!
+        for _ in 0..<600 where x.take(session, 0) { n += 1 }
+        XCTAssertEqual(n, 500); XCTAssertTrue(x.take(other, 0), "others still have room")
+        XCTAssertFalse(x.take(session, 1000)); XCTAssertTrue(x.take(session, 3_600_000))
         _ = a.engine.send(Engine.roomChat, "a neighbor"); net.run()
     }
 

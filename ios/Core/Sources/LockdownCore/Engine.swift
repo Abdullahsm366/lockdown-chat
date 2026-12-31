@@ -52,10 +52,6 @@ public final class Engine {
     public static let maxText = 8000
     /// Above the server's limit (10), because sync after an outage comes in one burst.
     static let roomPerMinute = 200
-    /// Private messages over radio from people I never wrote to, all together
-    static let strangersPerMinute = 30
-    /// Room messages over radio from people no server has introduced, all together
-    static let newcomersPerMinute = 120
 
     public let me: Identity
     let store: Store
@@ -68,6 +64,8 @@ public final class Engine {
 
     private var links: [Link] = []
     private var rate: [String: [Int64]] = [:]
+    /// Over radio: private messages from people I never wrote to, and room messages from people no server has introduced.
+    private var strangers = Budget(), newcomers = Budget()
     private var granted: [Grant] = []
 
     /// Added to the date of what I send, when the server's clock differs from this phone's by up to a day.
@@ -181,11 +179,11 @@ public final class Engine {
         let fromServer = from?.isServerLink == true
         if isRoom && !fromServer {
             if !allow(env.senderId, Self.roomPerMinute) { return .rejected }
-            if store.card(env.senderId) == nil || store.isHeard(env.senderId), !allow("newcomers", Self.newcomersPerMinute) { return .rejected }
+            if store.card(env.senderId) == nil || store.isHeard(env.senderId), !newcomers.take(from, now()) { return .rejected }
         }
 
         let forMe = !isRoom && env.recipient == me.signPub
-        if forMe && !fromServer && !store.wroteTo(env.senderId) && !allow("strangers", Self.strangersPerMinute) { return .rejected }
+        if forMe && !fromServer && !store.wroteTo(env.senderId) && !strangers.take(from, now()) { return .rejected }
         let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
         let chat = isRoom ? Self.roomChat : env.senderId
         var shown: Message?, carry: Carried?
@@ -294,6 +292,26 @@ public final class Engine {
         q.append(now())
         rate[who] = q
         if rate.count > 5000 { rate = rate.filter { ($0.value.last ?? 0) >= from } }
+        return true
+    }
+}
+
+/// How much people the phone does not know may leave on it, all together. It refills slowly, and one link can use only half,
+/// so whoever fills it leaves room for the others.
+struct Budget {
+    static let full = 1000.0, perHour = 200.0
+    private var all = full, links: [ObjectIdentifier: Double] = [:], at: Int64?
+
+    mutating func take(_ link: Link?, _ now: Int64) -> Bool {
+        let more = Double(max(0, now - (at ?? now))) / 3_600_000 * Self.perHour
+        at = now
+        all = min(Self.full, all + more)
+        // A link that recovered fully is forgotten
+        links = links.mapValues { $0 + more / 2 }.filter { $0.value < Self.full / 2 }
+        let who = link.map { ObjectIdentifier($0) }, left = who.flatMap { links[$0] } ?? Self.full / 2
+        guard all >= 1, left >= 1 else { return false }
+        all -= 1
+        if let who { links[who] = left - 1 }
         return true
     }
 }

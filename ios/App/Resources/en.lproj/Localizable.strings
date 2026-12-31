@@ -148,7 +148,7 @@
 "ptt_auto_off" = "Voice messages arrive and you play them yourself.";
 "ptt_auto_on" = "You hear this person as they talk while the app is open. On silent nothing sounds, and the message waits for you.";
 "ptt_from" = "Live voice from %@";
-"ptt_live" = "Goes out as you talk, if they allowed that";
+"ptt_live" = "Goes out as you talk, if they allowed that. Discarding does not take back what they heard.";
 "ptt_mute" = "Mute all live voice";
 "ptt_mute_b" = "Nothing plays by itself. Others are not told.";
 "radar_cd" = "Radar with %1$@ signals. The list below names them";
