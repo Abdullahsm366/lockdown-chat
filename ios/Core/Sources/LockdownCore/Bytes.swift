@@ -53,7 +53,142 @@ typealias JSON = [String: Any]
 func encode(_ o: Any) -> Data { (try? JSONSerialization.data(withJSONObject: o, options: [.withoutEscapingSlashes])) ?? Data() }
 func decode(_ d: Data?) -> JSON? { d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? JSON }
 
+/// Reads JSON the same way as every other app and server: names count exactly as written, the last of two equal names wins,
+/// and a number out of range spoils only itself. The system leaves the last two open.
+func exact(_ d: Data?) -> JSON? {
+    guard let d, String(data: d, encoding: .utf8) != nil else { return nil }
+    var r = JSONReader(Array(d))
+    return r.document() as? JSON
+}
+
+private struct JSONReader {
+    private let b: [UInt8]
+    private var i = 0
+    init(_ b: [UInt8]) { self.b = b }
+
+    mutating func document() -> Any? {
+        guard let v = value(0) else { return nil }
+        space()
+        return i == b.count ? v : nil
+    }
+    private var next: UInt8? { i < b.count ? b[i] : nil }
+    private mutating func space() { while let c = next, c == 32 || (9...10).contains(c) || c == 13 { i += 1 } }
+    private mutating func take(_ c: Character) -> Bool {
+        guard next == c.asciiValue else { return false }
+        i += 1
+        return true
+    }
+    private mutating func word(_ w: String) -> Bool {
+        guard b[i...].starts(with: w.utf8) else { return false }
+        i += w.utf8.count
+        return true
+    }
+    private mutating func value(_ depth: Int) -> Any? {
+        guard depth < 32 else { return nil }
+        space()
+        if take("{") { return object(depth) }
+        if take("[") { return array(depth) }
+        if next == 34 { return string() }
+        if word("true") { return true }
+        if word("false") { return false }
+        if word("null") { return NSNull() }
+        return number()
+    }
+    private mutating func object(_ depth: Int) -> Any? {
+        var o: JSON = [:]
+        space()
+        if take("}") { return o }
+        while true {
+            space()
+            guard let name = string() else { return nil }
+            space()
+            guard take(":"), let v = value(depth + 1) else { return nil }
+            o[name] = v
+            space()
+            if take("}") { return o }
+            guard take(",") else { return nil }
+        }
+    }
+    private mutating func array(_ depth: Int) -> Any? {
+        var a: [Any] = []
+        space()
+        if take("]") { return a }
+        while true {
+            guard let v = value(depth + 1) else { return nil }
+            a.append(v)
+            space()
+            if take("]") { return a }
+            guard take(",") else { return nil }
+        }
+    }
+    private mutating func digits() -> Bool {
+        let from = i
+        while let c = next, (48...57).contains(c) { i += 1 }
+        return i > from
+    }
+    private mutating func number() -> Any? {
+        let from = i
+        _ = take("-")
+        if !take("0") { guard digits() else { return nil } }
+        if take(".") { guard digits() else { return nil } }
+        if take("e") || take("E") {
+            if !take("+") { _ = take("-") }
+            guard digits() else { return nil }
+        }
+        let s = String(decoding: b[from..<i], as: UTF8.self)
+        return Int64(s).map { NSNumber(value: $0) } ?? Double(s).map { NSNumber(value: $0) }
+    }
+    private mutating func hex() -> UInt32? {
+        guard i + 4 <= b.count else { return nil }
+        var n: UInt32 = 0
+        for c in b[i..<i + 4] {
+            guard let d = Character(UnicodeScalar(c)).hexDigitValue, c < 128 else { return nil }
+            n = n << 4 | UInt32(d)
+        }
+        i += 4
+        return n
+    }
+    private mutating func string() -> String? {
+        guard next == 34 else { return nil }
+        i += 1
+        var out: [UInt8] = []
+        while let c = next {
+            i += 1
+            if c == 34 { return String(decoding: out, as: UTF8.self) }
+            if c < 32 { return nil }
+            if c != 92 { out.append(c); continue }
+            guard let e = next else { return nil }
+            i += 1
+            switch e {
+            case 34, 47, 92: out.append(e)
+            case 98: out.append(8)
+            case 102: out.append(12)
+            case 110: out.append(10)
+            case 114: out.append(13)
+            case 116: out.append(9)
+            case 117:
+                guard var u = hex() else { return nil }
+                if (0xD800..<0xDC00).contains(u) {
+                    // Two halves make one character
+                    let back = i
+                    if word("\\u"), let low = hex(), (0xDC00..<0xE000).contains(low) { u = 0x10000 + (u - 0xD800) << 10 + (low - 0xDC00) } else { i = back }
+                }
+                out += Array(String(UnicodeScalar(u) ?? "\u{FFFD}").utf8)
+            default: return nil
+            }
+        }
+        return nil
+    }
+}
+
 extension Dictionary where Key == String, Value == Any {
+    /// A whole number by its value, so 1.0 is 1. True and "1" are none.
+    func whole(_ k: String) -> Int? {
+        guard let n = self[k] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.rounded() == n.doubleValue, abs(n.doubleValue) <= 1_000_000 else { return nil }
+        return n.intValue
+    }
+    /// Missing or null.
+    func lacks(_ k: String) -> Bool { self[k] == nil || self[k] is NSNull }
     func str(_ k: String) -> String { self[k] as? String ?? "" }
     func int(_ k: String) -> Int64? { (self[k] as? NSNumber)?.int64Value }
     func bool(_ k: String) -> Bool { (self[k] as? NSNumber)?.boolValue ?? false }

@@ -59,6 +59,10 @@ final class VectorsTests: XCTestCase {
             return store.message(e.key)
         }
         for p in q["plainText"] as! [JSON] { XCTAssertEqual(try kind(p.str("plaintext"))?.kind, .text, p.str("why")) }
+        for p in q["accepted"] as! [JSON] {
+            let m = try XCTUnwrap(kind(p.str("plaintext")), p.str("why")), h = try XCTUnwrap(store.help(m.text), p.str("why"))
+            XCTAssertEqual([h.kind.rawValue, h.state.rawValue, h.place, "\(h.v)"], [p.str("c"), p.str("s"), p.str("place"), "\(p.int("v") ?? 0)"], p.str("why"))
+        }
         let u = q["unknownCategory"] as! JSON, m = try XCTUnwrap(kind(u.str("plaintext")))
         XCTAssertEqual(m.kind, .help); XCTAssertEqual(store.help(m.text)?.kind.rawValue, u.str("shownAs"))
         for k in ["offer", "offerOff"] {

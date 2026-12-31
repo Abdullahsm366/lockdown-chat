@@ -67,18 +67,21 @@ public struct Help: Identifiable, Equatable {
 
     /// Nil if it is no request or breaks a limit. Then it is shown as the plain text it also is.
     static func read(_ o: JSON, _ env: Envelope, size: Int) -> Help? {
-        guard size <= maxBody, o.str("k") == "text", let q = o["req"] as? JSON, Bytes.isHex(q.str("r"), 16), let v = q.int("v"), (1...1000).contains(v),
-              !q.str("c").isEmpty, let state = State(rawValue: q.str("s")) else { return nil }
+        guard size <= maxBody, o.str("k") == "text", let text = o["text"] as? String, let q = o["req"] as? JSON,
+              Bytes.isHex(q.str("r"), 16), let v = q.whole("v"), (1...1000).contains(v),
+              (1...20).contains(q.str("c").utf8.count), let state = State(rawValue: q.str("s")) else { return nil }
         var h = Help(owner: env.senderId, r: q.str("r"), kind: Kind(rawValue: q.str("c")) ?? .general)
-        h.v = Int(v); h.state = state; h.created = env.createdMs; h.key = env.key
-        let lines = o.str("text").components(separatedBy: "\n")
-        guard lines.count <= (h.isFinal ? 1 : 3), q["e"] == nil || state == .helped else { return nil }
-        if h.isFinal { return h }
-        if q["n"] != nil { guard let n = q.int("n"), (1...999).contains(n) else { return nil }; h.people = Int(n) }
-        if q["e"] != nil { guard let e = q.int("e"), (1...240).contains(e) else { return nil }; h.minutes = Int(e) }
-        if q["g"] != nil { guard let g = spot(q.str("g")) else { return nil }; h.spot = g }
+        h.v = v; h.state = state; h.created = env.createdMs; h.key = env.key
+        if !q.lacks("n") { guard let n = q.whole("n"), (1...999).contains(n) else { return nil }; h.people = n }
+        if !q.lacks("e") { guard state == .helped, let e = q.whole("e"), (1...240).contains(e) else { return nil }; h.minutes = e }
+        if !q.lacks("g") {
+            guard let g = q["g"] as? String, g.isEmpty || spot(g) != nil && !h.isFinal else { return nil }
+            h.spot = g.isEmpty ? nil : g
+        }
+        let lines = text.components(separatedBy: "\n")
+        guard lines.count <= (h.isFinal ? 1 : 3), lines.dropFirst().first?.utf8.count ?? 0 <= maxPlace, lines.dropFirst(2).first?.utf8.count ?? 0 <= maxDetails else { return nil }
         h.place = lines.count > 1 ? clean(lines[1]) : ""; h.details = lines.count > 2 ? clean(lines[2]) : ""
-        return h.place.utf8.count <= maxPlace && h.details.utf8.count <= maxDetails ? h : nil
+        return h
     }
 
     /// Without control and direction characters, on one line.
@@ -93,10 +96,11 @@ public struct Help: Identifiable, Equatable {
     /// The text for apps that do not know requests, cleaned line by line.
     static func plain(_ s: String) -> String { s.components(separatedBy: "\n").prefix(3).map(clean).filter { !$0.isEmpty }.joined(separator: "\n") }
 
+    /// Three plain decimal numbers. No exponent, no plus sign.
     static func spot(_ s: String) -> String? {
         let p = s.split(separator: ",", omittingEmptySubsequences: false)
-        guard p.count == 3, s.utf8.count <= 40, s.utf8.allSatisfy({ (48...57).contains($0) || $0 == 44 || $0 == 45 || $0 == 46 }),
-              let a = Double(p[0]), let b = Double(p[1]), let m = Double(p[2]), abs(a) <= 90, abs(b) <= 180, (0...100_000).contains(m) else { return nil }
+        guard p.count == 3, p.allSatisfy({ $0.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil }),
+              let a = Double(p[0]), let b = Double(p[1]), let m = Double(p[2]), abs(a) <= 90, abs(b) <= 180, (0...1_000_000).contains(m) else { return nil }
         return s
     }
     public static func spot(latitude: Double, longitude: Double, metres: Double) -> String? {
@@ -144,7 +148,7 @@ struct Bell {
 extension Store {
     static let helpTables = """
     CREATE TABLE IF NOT EXISTS help(id TEXT PRIMARY KEY, owner TEXT, r TEXT, v INTEGER, kind TEXT, urgent INTEGER, state TEXT, people INTEGER, minutes INTEGER, spot TEXT, place TEXT, details TEXT,
-        created INTEGER, k TEXT, changed INTEGER, hidden INTEGER DEFAULT 0, rung INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, computers INTEGER DEFAULT 0, offered INTEGER, offerKey TEXT, offerSent INTEGER DEFAULT 0);
+        created INTEGER, k TEXT, changed INTEGER, hidden INTEGER DEFAULT 0, rung INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, computers INTEGER DEFAULT 0, offered INTEGER, offerKey TEXT, offerSent INTEGER DEFAULT 0, opened INTEGER DEFAULT 0);
     CREATE INDEX IF NOT EXISTS help_owner ON help(owner);
     CREATE INDEX IF NOT EXISTS help_key ON help(k);
     CREATE TABLE IF NOT EXISTS offers(help TEXT, sender TEXT, minutes INTEGER, text TEXT, time INTEGER, off INTEGER, PRIMARY KEY(help, sender));
@@ -185,10 +189,10 @@ extension Store {
         let old = help(h.id)
         if let old, !h.replaces(old) { return .stale }
         q("""
-        INSERT INTO help(id,owner,r,v,kind,urgent,state,people,minutes,spot,place,details,created,k,changed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO help(id,owner,r,v,kind,urgent,state,people,minutes,spot,place,details,created,k,changed,opened) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET v=excluded.v, kind=excluded.kind, urgent=excluded.urgent, state=excluded.state, people=excluded.people, minutes=excluded.minutes, spot=excluded.spot,
-        place=excluded.place, details=excluded.details, created=excluded.created, k=excluded.k, changed=excluded.changed, sent=0, computers=0
-        """, h.id, h.owner, h.r, h.v, h.kind.rawValue, h.kind.isUrgent, h.state.rawValue, h.people, h.minutes, h.spot, h.isFinal ? "" : h.place, h.isFinal ? "" : h.details, h.created, h.key, now) { _ in }
+        place=excluded.place, details=excluded.details, created=excluded.created, k=excluded.k, changed=excluded.changed, sent=0, computers=0, opened=MAX(opened,excluded.opened)
+        """, h.id, h.owner, h.r, h.v, h.kind.rawValue, h.kind.isUrgent, h.state.rawValue, h.people, h.minutes, h.spot, h.isFinal ? "" : h.place, h.isFinal ? "" : h.details, h.created, h.key, now, !h.isFinal) { _ in }
         if h.owner != me, trimHelp(h.owner, now, me).contains(h.id) { return .full }
         guard help(h.id) != nil else { return .stale }
         return old.map { .newer(old: $0) } ?? .first
@@ -227,8 +231,8 @@ extension Store {
     /// Urgent states that go first on every link and stay when space runs out. Known people come before new ones.
     func urgentKeys(_ now: Int64) -> [String] {
         let new = newPeople(now)
-        let all = q("SELECT owner,k,state IN ('done','cancelled') FROM help WHERE urgent=1 ORDER BY rowid") { (new: new($0.str(0)), key: $0.str(1), ended: $0.int(2) == 1) }
-        // An end never takes the place of an open call, and among new people the first to come stays
+        let all = q("SELECT owner,k,state IN ('done','cancelled') FROM help WHERE urgent=1 AND opened=1 ORDER BY rowid") { (new: new($0.str(0)), key: $0.str(1), ended: $0.int(2) == 1) }
+        // An end never takes the place of an open call, and one whose call never came here has no priority at all. And among new people the first to come stays
         return [(false, false), (true, false), (false, true), (true, true)].flatMap { w in all.filter { $0.new == w.0 && $0.ended == w.1 } }.prefix(Self.helpCarried).map(\.key)
     }
     func cleanHelp(_ now: Int64) {
@@ -328,7 +332,7 @@ extension Engine {
             switch store.putHelp(h, t, me: me.id) {
             case .first: store.add(Message(key: env.key, chat: Self.roomChat, sender: me.id, mine: true, kind: .help, text: h.id, time: t, status: .saved, via: ""))
             case .newer(let old): store.dropCarried(old.key)
-            case .stale: break
+            case .stale, .full: break
             }
         }
         launch(env, expires: t + Self.ttl * 1000)

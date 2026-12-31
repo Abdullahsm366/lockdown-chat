@@ -248,7 +248,7 @@ public final class Engine {
         let expires = expiry(env), isRoom = env.type == Envelope.room
         let forMe = !isRoom && env.recipient == me.signPub
         if expires <= t { return .rejected }
-        let request = isRoom ? decode(env.plaintext(me)).flatMap { Help.read($0, env, size: env.plaintext(me)?.count ?? 0) } : nil
+        let body = isRoom ? env.plaintext(me) : nil, told = exact(body), request = told.flatMap { Help.read($0, env, size: body?.count ?? 0) }
         // Of someone I blocked, only a call for rescue or for a doctor is heard
         if !forMe && store.isBlocked(env.senderId) && request?.kind.isUrgent != true { return .rejected }
         // The server applies its own limit, and its sync after an absence comes in one burst
@@ -263,7 +263,7 @@ public final class Engine {
         }
 
         let full = forMe && !fromServer && !store.wroteTo(env.senderId) && !store.isAccepted(env.senderId) && !strangers.take(from, now())
-        let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
+        let content = forMe ? decode(env.plaintext(me)) : told
         let isOffer = env.type == Envelope.privateType && content?.str("k") == "offer"
         let wanted = isOffer ? content.flatMap(offered) : nil
         if full && (wanted == nil || !offerers.take(from, now())) { return .rejected }

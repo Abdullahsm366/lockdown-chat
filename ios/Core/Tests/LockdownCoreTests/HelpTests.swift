@@ -57,7 +57,7 @@ final class HelpTests: XCTestCase {
         }
         XCTAssertEqual(try gives(), .help)
         XCTAssertEqual(try gives("a\nb\nc", ["n": 3, "g": "24.71362,46.67530,20"]), .help)
-        for bad: JSON in [["n": 0], ["n": 1000], ["g": "91,0,1"], ["g": "1,2"], ["g": "nan,1,1"], ["r": "xyz"], ["s": "gone"]] { XCTAssertEqual(try gives("a\nb\nc", bad), .text, "\(bad)") }
+        for bad: JSON in [["n": 0], ["n": 1000], ["g": "91,0,1"], ["g": "1,2"], ["g": "nan,1,1"], ["g": "1.,2,3"], ["g": "1e1,2,3"], ["g": "+1,2,3"], ["n": 1.5], ["n": true], ["n": "1"], ["c": "123456789012345678901"], ["r": "xyz"], ["s": "gone"]] { XCTAssertEqual(try gives("a\nb\nc", bad), .text, "\(bad)") }
         XCTAssertEqual(try gives(v: 1001), .text)
         XCTAssertEqual(try gives("Rescue\n" + String(repeating: "x", count: 81) + "\n"), .text)
         XCTAssertEqual(try gives("Rescue\n\n" + String(repeating: "x", count: 241)), .text)
@@ -253,7 +253,24 @@ final class HelpTests: XCTestCase {
             let x = try Identity.generate(now: net.clock)
             for n in 0..<20 { net.clock += 1; b.engine.receive(try state(x, "00000000000000\(10 + n)", 1, "done", at: net.clock, text: "Rescue: finished").bytes, hops: 5, via: "server", from: nil) }
         }
-        XCTAssertEqual(b.store.urgentKeys(net.clock).count, 200); XCTAssertEqual(b.engine.live().first?.env.key, real.key)
+        // The end of something that never opened here has no priority
+        XCTAssertEqual(b.store.urgentKeys(net.clock), [real.key]); XCTAssertEqual(b.engine.live().first?.env.key, real.key)
+        let x = try Identity.generate(now: net.clock), end = try state(x, r1, 2, "done", at: net.clock, text: "Rescue: finished")
+        b.engine.receive(try state(x, r1, 1, "open", at: net.clock).bytes, hops: 5, via: "server", from: nil)
+        b.engine.receive(end.bytes, hops: 5, via: "server", from: nil)
+        XCTAssertEqual(b.store.urgentKeys(net.clock), [real.key, end.key])
+    }
+
+    func testReadingExactly() throws {
+        func read(_ s: String) -> JSON? { exact(Data(s.utf8)) }
+        let o = try XCTUnwrap(read(#" {"a":[1,-2.5,1e2,true,false,null,{}],"b":"x\n\"\\\/\u0041\u0633\ud83d\ude00\ud83d","c":{"d":{}},"a2":[],"e":1e999,"n":1.0} "#))
+        XCTAssertEqual((o["a"] as? [Any])?.count, 7); XCTAssertEqual(o.str("b"), "x\n\"\\/A\u{633}\u{1F600}\u{FFFD}")
+        XCTAssertEqual(o.whole("n"), 1); XCTAssertNil(o.whole("e")); XCTAssertNil(o.whole("b")); XCTAssertNil(o.whole("missing"))
+        let t = try XCTUnwrap(read(#"{"v":true,"w":0,"x":null,"y":1,"y":2}"#))
+        XCTAssertNil(t.whole("v")); XCTAssertEqual(t.whole("w"), 0); XCTAssertTrue(t.lacks("x")); XCTAssertEqual(t.whole("y"), 2)
+        for bad in ["", "[1]", "{", "{}x", "{\"a\"}", "{\"a\":}", "{\"a\":01}", "{\"a\":1.}", "{\"a\":+1}", "{\"a\":.5}", "{\"a\":1,}", "{\"a\":[1,]}", "{\"a\":\"\n\"}", "{\"a\":\"\\x\"}", "{\"a\":\"\\u12\"}", "{a:1}", "{\"a\":tru}", "{\"a\":\"b",
+                    "{\"a\":" + String(repeating: "[", count: 5000)] { XCTAssertNil(read(bad), String(bad.prefix(20))) }
+        XCTAssertNil(exact(Data([0x7B, 0x22, 0xFF, 0x22, 0x3A, 0x31, 0x7D])))
     }
 
     func testADateAheadBringsNobodyToTheTop() throws {

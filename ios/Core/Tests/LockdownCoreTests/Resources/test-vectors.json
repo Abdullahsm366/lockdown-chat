@@ -55,6 +55,80 @@
     "plaintext": "{\"k\":\"receipt\",\"ids\":[\"11111111111111111111111111111111\"]}"
   },
   "requests": {
+    "accepted": [
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1.0,\"c\":\"food\",\"s\":\"open\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "v is written 1.0"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1e0,\"c\":\"food\",\"s\":\"open\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "v is written 1e0"
+      },
+      {
+        "c": "general",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"constructor\",\"s\":\"open\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "a category named constructor"
+      },
+      {
+        "c": "general",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"__proto__\",\"s\":\"open\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "a category named __proto__"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\"},\"Req\":{\"s\":\"done\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "Req beside req"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\"},\"Text\":\"Food\\nHouse 99\"}",
+        "s": "open",
+        "v": 1,
+        "why": "Text beside text"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"V\":9,\"S\":\"done\"}}",
+        "s": "open",
+        "v": 1,
+        "why": "V and S beside v and s"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"s\":\"helped\"}}",
+        "s": "helped",
+        "v": 1,
+        "why": "a name twice, the last one counts"
+      },
+      {
+        "c": "food",
+        "place": "House 14",
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"z\":1e999}}",
+        "s": "open",
+        "v": 1,
+        "why": "an unknown name with a number out of range"
+      }
+    ],
     "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c|9f2c51aa07be4d13",
     "plainText": [
       {
@@ -104,6 +178,42 @@
       {
         "plaintext": "{\"k\":\"text\",\"text\":\"Food: finished\\nHouse 14\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"done\"}}",
         "why": "a finished request with a place"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":true,\"c\":\"food\",\"s\":\"open\"}}",
+        "why": "v is true"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":\"1\",\"c\":\"food\",\"s\":\"open\"}}",
+        "why": "v is a text"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1.5,\"c\":\"food\",\"s\":\"open\"}}",
+        "why": "v is not a whole number"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"REQ\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\"}}",
+        "why": "REQ instead of req"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"Text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\"}}",
+        "why": "Text instead of text"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"S\":\"open\"}}",
+        "why": "S instead of s"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"g\":\"1e1,46.67530,20\"}}",
+        "why": "g with an exponent"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"g\":\"10,0x1p3,20\"}}",
+        "why": "g in hexadecimal"
+      },
+      {
+        "plaintext": "{\"k\":\"text\",\"text\":\"Food\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":1,\"c\":\"food\",\"s\":\"open\",\"g\":\"10,46.67530,+5\"}}",
+        "why": "g with a plus sign"
       },
       {
         "plaintext": "{\"k\":\"text\",\"text\":\"Rescue xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\nHouse 14xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"req\":{\"r\":\"9f2c51aa07be4d13\",\"v\":5,\"c\":\"rescue\",\"s\":\"open\",\"n\":3,\"g\":\"24.71362,46.67530,20\"}}",
