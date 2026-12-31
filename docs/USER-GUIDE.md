@@ -411,7 +411,7 @@ It needs Android 8 or later. It adds to the browser page: notifications, Bluetoo
 
 ### Installing from outside the app stores
 
-**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown under **Updates** on the **Settings** page. The file's original name starts with `lockdown-chat-0.3.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
+**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown under **Updates** on the **Settings** page. The file's original name starts with `lockdown-chat-`. There is no public download yet. It will appear on the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases). A download link then appears on the joining page.
 
 <img src="images/phone-apk.png" alt="The app download link on the joining page" width="260">
 
