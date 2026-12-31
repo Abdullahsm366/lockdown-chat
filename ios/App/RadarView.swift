@@ -70,7 +70,7 @@ struct RadarView: View {
                         HStack(spacing: 12) { Image(systemName: "house").foregroundStyle(Color(.accent)); Text(tr("members_line", String(s.online.count), s.serverName)).font(.second).multilineTextAlignment(.leading); Spacer(minLength: 0) }
                             .padding(14).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12)).padding(.horizontal, 20).padding(.vertical, 8)
                     }.buttonStyle(.plain)
-                } else if s.servers.isEmpty && !s.off {
+                } else if s.servers.isEmpty && !s.off && !s.serversOff {
                     Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton()).padding(.horizontal, 20).padding(.vertical, 8)
                 }
                 ForEach(list(filter)) { b in
@@ -111,7 +111,7 @@ struct RadarView: View {
         case .off: Notice(title: tr("ble_off"), text: tr("ble_off_b"))
         default: EmptyView()
         }
-        if let last = s.servers.first, s.phase != .online, s.phase != .connecting, !s.off {
+        if let last = s.servers.first, s.phase != .online, s.phase != .connecting, !s.off, !s.serversOff {
             Notice(title: tr("lost", last.name), text: tr(s.problem ?? "lost_b"), button: tr("retry")) { m.node.connect(last) }
         }
     }

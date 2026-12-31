@@ -215,6 +215,19 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["turnOn"].exists)
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Can you hear me?"].waitForExistence(timeout: 20), "and what others wrote comes")
+        // One way alone
+        tap(app.tabBars.buttons["Settings"], "settings")
+        for _ in 0..<5 where !app.buttons["Your phone’s technologies"].isHittable { app.swipeUp() }
+        app.buttons["Your phone’s technologies"].tap()
+        XCTAssertTrue(app.switches["way.server"].firstMatch.waitForExistence(timeout: 10)); shot("32-ways")
+        app.buttons["only.bluetooth"].tap()
+        wait("Sara left the server") { badr.sync { !badr.online.contains(sara) } }
+        Thread.sleep(forTimeInterval: 1); shot("33-only-bluetooth")
+        tap(app.switches["way.bluetooth"].firstMatch, "Bluetooth"); XCTAssertTrue(app.buttons["noWay"].waitForExistence(timeout: 10)); shot("34-no-way")
+        for _ in 0..<3 where !app.buttons["way.usual"].isHittable { app.swipeUp() }
+        app.buttons["way.usual"].tap()
+        wait("Sara is back") { badr.sync { badr.online.contains(sara) } }
+        back()
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {

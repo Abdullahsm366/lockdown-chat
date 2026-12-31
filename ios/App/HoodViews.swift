@@ -12,7 +12,7 @@ struct HoodView: View {
 
     private func phaseText(_ s: NodeState) -> String {
         switch s.phase {
-        case .none: tr("ph_none")
+        case .none: tr(s.serversOff ? "way_off" : "ph_none")
         case .noWifi: tr("ph_nowifi")
         case .searching: tr("ph_search")
         case .connecting: tr("ph_conn")
@@ -23,21 +23,22 @@ struct HoodView: View {
     }
 
     var body: some View {
-        let s = m.state
+        let s = m.state, closed = s.off || s.serversOff
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 TabTitle(text: tr("tab_room")).padding(.horizontal, -20)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(phaseText(s)).font(.title22).accessibilityIdentifier("phase")
-                    Text(s.phase == .online ? tr("online_count", String(s.online.count)) : tr(s.off ? "off_b" : "offline_hint")).font(.text).foregroundStyle(Tint.radarMuted)
+                    Text(s.phase == .online ? tr("online_count", String(s.online.count)) : tr(s.off ? "off_b" : s.serversOff ? "way_server_off" : "offline_hint")).font(.text).foregroundStyle(Tint.radarMuted)
                 }.foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Tint.sky, in: .rect(cornerRadius: 20))
                 if s.phase == .online && s.areaKnown > 0 {
                     Text(tr("area_count", String(s.area.count + 1), String(max(s.areaKnown, s.area.count + 1)))).font(.heading)
                     Text(verbatim: ([s.serverName] + s.area.map { $0.name.isEmpty ? String($0.id.prefix(8)) : $0.name }).map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")).font(.second).foregroundStyle(Color(.inkSoft))
                 }
-                if let p = s.problem, !s.off { Notice(title: tr(p), text: "").clipShape(.rect(cornerRadius: 12)) }
+                if let p = s.problem, !closed { Notice(title: tr(p), text: "").clipShape(.rect(cornerRadius: 12)) }
                 if s.localDenied { Notice(title: tr("need_lan"), text: tr("need_lan_b"), button: tr("open_settings"), action: openSettings).clipShape(.rect(cornerRadius: 12)) }
-                if !s.off { Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton()) }
+                if s.serversOff && !s.off { Button(tr("off_on")) { m.node.setServers(true) }.buttonStyle(PrimaryButton()) }
+                if !closed { Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton()) }
                 Button(tr("room_title")) { m.path.append(.chat(Engine.roomChat)) }.buttonStyle(QuietButton())
 
                 let near = s.found.filter { $0.id != s.serverId || s.phase != .online }
@@ -48,7 +49,7 @@ struct HoodView: View {
                 if !s.servers.isEmpty { Text(tr("saved_servers")).font(.heading).padding(.top, 12) }
                 ForEach(s.servers, id: \.id) { v in row(v, "\u{2066}\(v.host)\u{2069}", "delete") { if let id = v.id { m.node.forget(id) } } }
 
-                if !s.off {
+                if !closed {
                 Text(tr("or_address")).font(.heading).padding(.top, 12)
                 TextField("192.168.1.10", text: $address).modifier(Field()).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().focused($typing).submitLabel(.go).onSubmit(join).accessibilityIdentifier("address")
                 Text(tr("address_hint")).font(.small).foregroundStyle(Color(.inkSoft))
@@ -190,11 +191,26 @@ struct SettingsView: View {
 
 /// What this app uses on an iPhone today, and what the system or this version leaves out.
 struct TechView: View {
+    @Environment(AppModel.self) private var m
+    private var s: NodeState { m.state }
+    private func only(server: Bool) { if server { m.node.setServers(true); m.node.setVisible(false) } else { m.node.setVisible(true); m.node.setServers(false) } }
+
     var body: some View {
         SubPage(title: tr("your_tech")) {
-            group("tg_used", ["wifi", "t_ble", "t_cam", "t_media", "t_calls"])
+            Text(tr("way_b")).font(.text)
+            way("wifi", tr(s.serversOff ? "way_off" : "wifi_note"), s.phase == .online ? tr("way_now", s.serverName) : nil, on: !s.serversOff, set: { m.node.setServers($0) }, id: "way.server")
+            if s.serversOff || (s.visible && !s.stealth) { Button(tr("way_only")) { only(server: true) }.buttonStyle(QuietButton()).accessibilityIdentifier("only.server") }
+            let near = s.nearby.compactMap { s.names[$0] }.sorted().joined(separator: ", ")
+            way("t_ble", tr(s.stealth ? "way_hidden" : s.visible ? "t_ble_note" : "way_off"), !s.visible || s.stealth || s.off ? nil : near.isEmpty ? tr("way_nobody") : tr("way_now", near), on: s.visible && !s.stealth, set: { m.node.setVisible($0) }, id: "way.bluetooth").disabled(s.stealth)
+            if !s.stealth, !s.visible || !s.serversOff { Button(tr("way_only")) { only(server: false) }.buttonStyle(QuietButton()).accessibilityIdentifier("only.bluetooth") }
+            Text(tr("way_less")).font(.second).foregroundStyle(Color(.inkSoft))
+            if !s.stealth, s.serversOff || !s.visible { Button(tr("way_usual")) { m.node.setServers(true); m.node.setVisible(true) }.buttonStyle(QuietButton()).accessibilityIdentifier("way.usual") }
+            group("tg_used", ["t_cam", "t_media", "t_calls"])
             group("tg_none", ["t_scan", "t_direct"])
         }
+    }
+    private func way(_ t: String, _ sub: String, _ now: String?, on: Bool, set: @escaping (Bool) -> Void, id: String) -> some View {
+        Switcher(title: tr(t), sub: now.map { "\(sub)\n\($0)" } ?? sub, on: Binding(get: { on }, set: set)).accessibilityIdentifier(id)
     }
     @ViewBuilder private func group(_ t: String, _ items: [String]) -> some View {
         Text(tr(t)).font(.heading).padding(.top, 10)

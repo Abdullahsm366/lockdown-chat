@@ -26,6 +26,8 @@ final class Node {
     private var running = false, radar = false, failed = false
     /// The person stopped all sending and receiving. It stays so until they turn it on again.
     private var off = false
+    /// The person uses home servers. Without them only Bluetooth is left.
+    private var servers = true
     private var foreground = true, leftAt = Date(), openChat: String?
     private var invite: Card?
     /// A server too old for hidden mode, until the person decides.
@@ -100,7 +102,7 @@ final class Node {
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
-        off = store["off"] == "1"
+        off = store["off"] == "1"; servers = store["way:server"] != "0"
         if store["asked"] == "1" { begin() }
         touch()
     }
@@ -256,7 +258,8 @@ final class Node {
     private func begin() {
         guard card != nil, !running, !off else { return }
         running = true
-        lan.start(); refreshBluetooth(); reconnect(0)
+        refreshBluetooth()
+        if servers { lan.start(); reconnect(0) }
     }
     /// Stops or starts everything that sends or receives. Reading and writing go on, and what is written waits.
     func setOff(_ v: Bool) { on { n in
@@ -266,14 +269,27 @@ final class Node {
         if !v { n.attempts = 0; n.problem = nil; return n.begin() }
         n.ptt.silence()
         // The other side is told that the call ends, which takes a moment
-        if n.calls.view == nil { n.halt() } else { n.calls.hangUp(); n.queue.asyncAfter(deadline: .now() + 0.5) { n.halt() } }
+        n.afterCall { n.halt() }
     } }
+    private func afterCall(_ block: @escaping () -> Void) {
+        if calls.view == nil { block() } else { calls.hangUp(); queue.asyncAfter(deadline: .now() + 0.5, execute: block) }
+    }
+    /// Home servers as a way to connect. Bluetooth has its own switch, the one that shows my name.
+    func setServers(_ v: Bool) { on { n in
+        guard n.servers != v else { return }
+        n.servers = v; n.store["way:server"] = v ? "1" : "0"
+        n.publish()
+        if v { n.attempts = 0; n.problem = nil; if n.running { n.lan.start(); n.reconnect(0) } } else { n.ptt.silence(); n.afterCall { if !n.servers { n.leaveServers(); n.publish() } } }
+    } }
+    private func leaveServers() {
+        retry?.cancel(); retry = nil
+        dropServer(); files.dropped(); lan.stop()
+        phase = .none; unhidden = nil; record = nil; ended = nil
+    }
     private func halt() {
         guard off else { return }
         running = false
-        retry?.cancel(); retry = nil
-        dropServer(); files.dropped(); lan.stop(); mesh.stop()
-        invite = nil; unhidden = nil; record = nil; ended = nil
+        leaveServers(); mesh.stop(); invite = nil
         publish()
     }
 
@@ -506,7 +522,7 @@ final class Node {
 
     /// A known server visible on the network now comes first, then the last saved addresses.
     private func choose() {
-        guard running, client == nil, card != nil else { return }
+        guard running, servers, client == nil, card != nil else { return }
         let all = store.servers(), saved = all.filter { !halted.contains($0.id ?? "") }
         phase = saved.isEmpty ? (all.isEmpty ? .none : .stopped) : lan.connected ? .searching : .noWifi
         if phase == .searching {
@@ -524,7 +540,7 @@ final class Node {
     }
 
     private func dial(_ s: ServerInfo) {
-        guard running, card != nil else { return }
+        guard running, servers, card != nil else { return }
         current = s; phase = .connecting
         var e = ServerClient.Events()
         e.ready = { [weak self] full, days in
@@ -636,7 +652,7 @@ final class Node {
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
         s.talk = ptt.view; s.autoPlay = autoPlay; s.voiceMuted = voiceMuted
         s.transfers = files.all; s.maxFile = maxFile
-        s.phase = off ? .off : phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
+        s.phase = off ? .off : phase; s.serversOff = !servers; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
         s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording

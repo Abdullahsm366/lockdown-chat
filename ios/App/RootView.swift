@@ -45,7 +45,7 @@ struct RootView: View {
                 }
             }
             .tint(Color(.accent)).foregroundStyle(Color(.ink))
-            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.state.off { OffBar() }; if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.state.off { OffBar() } else if m.state.noWay { NoWayBar() }; if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
             .alert(tr("cannot_hide", m.state.unhidden.flatMap { $0.isEmpty ? nil : $0 } ?? tr("server_word")), isPresented: Binding(get: { m.state.unhidden != nil }, set: { _ in })) {
                 Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
                 Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }
@@ -71,6 +71,15 @@ private struct OffBar: View {
                 Text(tr("off_on")).font(.strong).foregroundStyle(Tint.warnBg).padding(.horizontal, 14).frame(minHeight: 44).background(Tint.warnText, in: .rect(cornerRadius: 12))
             }.buttonStyle(.plain).accessibilityIdentifier("turnOn")
         }.foregroundStyle(Tint.warnText).padding(.horizontal, 16).padding(.vertical, 10).background { Tint.warnBg.ignoresSafeArea(edges: .top) }
+    }
+}
+
+private struct NoWayBar: View {
+    @Environment(AppModel.self) private var m
+    var body: some View {
+        Button { if m.path.last != .tech { m.path.append(.tech) } } label: {
+            Text(tr("way_none")).font(.label).multilineTextAlignment(.leading).foregroundStyle(Tint.warnText).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).background { Tint.warnBg.ignoresSafeArea(edges: .top) }
+        }.buttonStyle(.plain).accessibilityIdentifier("noWay")
     }
 }
 

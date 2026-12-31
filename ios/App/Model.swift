@@ -21,6 +21,10 @@ struct NodeState {
     var myId = "", myName: String?
     var visible = true, relay = true, keepDays = 7
     var off: Bool { phase == .off }
+    /// The person does not use home servers.
+    var serversOff = false
+    /// No way to connect is left.
+    var noWay: Bool { serversOff && (!visible || stealth) }
     var phase = ServerPhase.none, serverName = "", serverId: String?
     /// Key of the text that explains what went wrong.
     var problem: String?
