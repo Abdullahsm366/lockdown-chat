@@ -42,14 +42,24 @@ interface Actions {
     fun recordVoice(chat: String) {}
     fun endVoice(send: Boolean) {}
     fun playVoice(key: String) {}
+    /** Push-to-talk, see [PttDesk]. */
+    fun talk(what: PttDesk.() -> Unit) {}
+    fun allowMic() {}
     fun voiceSpeed() {}
     fun call(id: String, video: Boolean) {}
     fun accept(voiceOnly: Boolean) {}
     fun hangUp() {}
     fun callLevel(l: Level) {}
     fun closeEnded() {}
+    fun takeUpdate() {}
+    fun allowInstall() {}
+    fun shareApp() {}
     fun mute(on: Boolean) {}
     fun speaker(on: Boolean) {}
+    /** Asks for the missing ones of [needs] first, then runs [go] on the engine thread, whatever the answer was. */
+    fun link(needs: List<String> = emptyList(), go: (Links) -> Unit) {}
+    /** Exchange by touching two phones, while its screen is open. */
+    fun touchPhones(on: Boolean) {}
 }
 
 class NodeActions(private val node: Node, private val a: MainActivity) : Actions {
@@ -81,14 +91,26 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun recordVoice(chat: String) = a.withCallPermissions(false, silent = true) { node.recordVoice(chat) }
     override fun endVoice(send: Boolean) = node.endVoice(send)
     override fun playVoice(key: String) = node.playVoice(key)
+    override fun talk(what: PttDesk.() -> Unit) = node.talk(what)
+    override fun allowMic() = a.askMic()
     override fun voiceSpeed() = node.voiceSpeed()
     override fun call(id: String, video: Boolean) = a.withCallPermissions(video) { v -> node.call(id, v) }
     override fun accept(voiceOnly: Boolean) = a.withCallPermissions(!voiceOnly) { v -> node.acceptCall(!v) }
     override fun hangUp() = node.hangUp()
     override fun callLevel(l: Level) = if (l == Level.VIDEO) a.withCallPermissions(true) { v -> node.callLevel(if (v) l else Level.VOICE) } else node.callLevel(l)
     override fun closeEnded() = node.closeEnded()
+    override fun takeUpdate() { node.updater.take() }
+    override fun allowInstall() { try { a.startActivity(Updater.allow(a)) } catch (_: android.content.ActivityNotFoundException) {} }
+    override fun shareApp() { node.updater.copyToShare { f -> a.runOnUiThread {
+        val uri = androidx.core.content.FileProvider.getUriForFile(a, a.packageName + ".files", f)
+        val i = Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = android.content.ClipData.newRawUri(null, uri)
+        try { a.startActivity(Intent.createChooser(i, null)) } catch (_: android.content.ActivityNotFoundException) {}
+    } } }
     override fun mute(on: Boolean) = node.mute(on)
     override fun speaker(on: Boolean) = node.speaker(on)
+    override fun link(needs: List<String>, go: (Links) -> Unit) = a.withPermissions(needs) { node.link(go) }
+    override fun touchPhones(on: Boolean) = node.link { it.touch(a.takeIf { on }) }
     override fun settings(action: String) { try { a.startActivity(Intent(action).apply { if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) data = android.net.Uri.fromParts("package", a.packageName, null) }) } catch (_: android.content.ActivityNotFoundException) {} }
     /** Android 11 and later saves the network with the user's consent. Before that we open Wi-Fi settings. */
     override fun joinWifi(s: ServerInfo) = join(s.wifiSsid!!, s.wifiPass, false)

@@ -43,6 +43,8 @@ class AreaServer(val id: String, val name: String, val hops: Int, val fp: String
 interface ServerCursors {
     fun cursor(serverId: String, kind: String): Long
     fun setCursor(serverId: String, kind: String, seq: Long)
+    /** The certificate fingerprint this phone keeps for that server, if it was there before. */
+    fun keptFp(serverId: String): String? = null
 }
 
 /** One session with a server. All handling runs on the engine thread through [post]. */
@@ -127,6 +129,7 @@ class ServerClient(
         engine.detach(this)
         ws?.cancel()
         blobs.close()
+        releases.files.close()
         http.dispatcher.executorService.shutdown()
         http.connectionPool.evictAll()
         val code = fatal ?: reason
@@ -207,7 +210,10 @@ class ServerClient(
     }
     val id get() = serverId
     var maxBlob = 25L * 1024 * 1024; private set
-    val blobs by lazy { BlobHttp(http.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).readTimeout(330, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build(), HttpUrl.Builder().scheme("https").host(info.host).port(info.tlsPort).build()) }
+    private val plain by lazy { http.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).readTimeout(330, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() }
+    private val base by lazy { HttpUrl.Builder().scheme("https").host(info.host).port(info.tlsPort).build() }
+    val blobs by lazy { BlobHttp(plain, base) }
+    val releases by lazy { ReleaseHttp(plain, base) }
     private val tickets = HashMap<String, (String?, String?) -> Unit>()
     private var asked = 0
     /** Asks for room for a file. [done] gets its name on the server, or an error, or neither if no answer came. */
@@ -225,6 +231,8 @@ class ServerClient(
         if (serverId.isNotEmpty() || !ServerInfo.isHex64(id) || !ServerInfo.isHex64(nonce)) return finish("bad_server")
         if (info.serverId != null && info.serverId != id) { fatal = "server_changed"; return finish(null) }
         val seen = seenFp ?: return finish("bad_server")
+        // The name is only a claim. A server I know, under another certificate, is taken only from its own QR code or a server that vouches for it
+        if (cursors.keptFp(id).let { it != null && it != seen } && !(info.trusted && info.fp == seen)) { fatal = "fingerprint_changed"; return finish(null) }
         // Older servers take a signature that someone in the middle could use, so only when the certificate is known to be theirs
         if (o.optInt("auth") < 2 && !(info.trusted && info.fp != null)) { fatal = "old_server"; return finish(null) }
         o.optLong("now").takeIf { it > 0 }?.let(listener::onServerTime)

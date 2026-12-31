@@ -42,19 +42,28 @@ private fun ImageProxy.qr(): String? = use {
     if (b.size < p.rowStride * (height - 1) + width) null else readQr(b.copyOf(p.rowStride * height), p.rowStride, width, height)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanScreen(onClose: () -> Unit, onWifi: (WifiShare) -> Unit, onServer: (ServerInfo) -> Unit) {
-    val c = LocalContext.current; val owner = LocalLifecycleOwner.current
-    var allowed by remember { mutableStateOf(c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var wrong by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
+    CameraPage(str(R.string.scan_server), str(R.string.scan_where), onClose, { if (wrong) Text(str(R.string.scan_wrong), color = MaterialTheme.colorScheme.error) }) { t ->
+        val s = ServerInfo.fromQr(t); val w = WifiShare.fromQr(t)
+        if (s == null && w == null) wrong = true else if (!done) { done = true; if (s != null) onServer(s) else { onWifi(w!!); onClose() } }
+    }
+}
+
+/** The camera with [below] under it. [onText] gets every code it reads, on the main thread. */
+@Composable
+fun CameraPage(title: String, how: String, onClose: () -> Unit, below: @Composable () -> Unit, onText: (String) -> Unit) {
+    val c = LocalContext.current; val owner = LocalLifecycleOwner.current
+    var allowed by remember { mutableStateOf(c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    val read by rememberUpdatedState(onText)
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(str(R.string.scan_server), style = MaterialTheme.typography.headlineSmall)
-            Text(str(R.string.scan_where), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(how, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (allowed) {
                 val worker = remember { Executors.newSingleThreadExecutor() }
                 val view = remember { PreviewView(c) }
@@ -68,14 +77,14 @@ fun ScanScreen(onClose: () -> Unit, onWifi: (WifiShare) -> Unit, onServer: (Serv
                         val p = future.get().also { provider = it }
                         val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
                         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                        analysis.setAnalyzer(worker) { img -> img.qr()?.let { t -> val s = ServerInfo.fromQr(t); main.execute { val w = WifiShare.fromQr(t); if (s == null && w == null) wrong = true else if (!done) { done = true; if (s != null) onServer(s) else { onWifi(w!!); onClose() } } } } }
+                        analysis.setAnalyzer(worker) { img -> img.qr()?.let { t -> main.execute { if (!gone) read(t) } } }
                         p.unbindAll()
                         try { p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis) } catch (_: IllegalArgumentException) { allowed = false }
                     }, main)
                     onDispose { gone = true; provider?.unbindAll(); worker.shutdown() }
                 }
                 AndroidView({ view }, Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)))
-                if (wrong) Text(str(R.string.scan_wrong), color = MaterialTheme.colorScheme.error)
+                below()
             } else {
                 Text(str(R.string.scan_nocam), Modifier.weight(1f))
                 Button({ ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth()) { Text(str(R.string.allow_cam)) }

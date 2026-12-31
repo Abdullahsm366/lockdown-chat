@@ -43,7 +43,7 @@ class NodeService : Service() {
 
 object Notices {
     const val ALIVE = "alive"
-    private const val MESSAGES = "messages"
+    const val MESSAGES = "messages"
     private const val RING = "ring"
     const val EXTRA_CHAT = "chat"
     const val EXTRA_ACCEPT = "accept"

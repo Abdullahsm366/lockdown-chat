@@ -18,7 +18,7 @@ class DeviceTest {
     private val args = InstrumentationRegistry.getArguments()
     private val c = InstrumentationRegistry.getInstrumentation().targetContext
     private val node by lazy { Node.of(c) }
-    private fun await(what: String, seconds: Int = 60, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (System.currentTimeMillis() < end) { if (ok()) return; Thread.sleep(200) }; fail("did not happen: $what") }
+    private fun await(what: String, seconds: Int = 60, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (System.currentTimeMillis() < end) { if (ok()) return; Thread.sleep(200) }; fail("did not happen: $what (${node.state.value.phase} ${node.state.value.problem?.let(c::getString)})") }
     private fun partner(): String {
         assumeTrue(args.getString("server") != null)
         val (host, port) = args.getString("server")!!.split(':')
@@ -26,7 +26,8 @@ class DeviceTest {
         if (node.state.value.myName == null) node.setName("Salem")
         await("named") { node.state.value.myName != null }
         node.start(); if (node.state.value.phase != ServerPhase.ONLINE) node.connect(ServerInfo(host, port.toInt()))
-        await("online") { node.state.value.phase == ServerPhase.ONLINE }
+        val t0 = System.currentTimeMillis(); var last = ""
+        await("online") { node.state.value.run { "$phase ${problem?.let(c::getString)}" }.let { if (it != last) { last = it; println("DEVICE ${System.currentTimeMillis() - t0} ms $it") } }; node.state.value.phase == ServerPhase.ONLINE }
         await("partner is there") { node.db.cards().any { it.name == args.getString("partner") && it.id in node.state.value.online } }
         return node.db.cards().last { it.name == args.getString("partner") && it.id in node.state.value.online }.id
     }

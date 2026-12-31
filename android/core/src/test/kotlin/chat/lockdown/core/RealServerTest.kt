@@ -22,7 +22,8 @@ class RealServerTest {
     @AfterTest fun end() { proc?.destroy(); exec.shutdownNow() }
 
     private class Cursors : ServerCursors {
-        val m = HashMap<String, Long>()
+        val m = HashMap<String, Long>(); var kept: String? = null
+        override fun keptFp(serverId: String) = kept
         override fun cursor(serverId: String, kind: String) = m["$serverId/$kind"] ?: 0
         override fun setCursor(serverId: String, kind: String, seq: Long) { m["$serverId/$kind"] = seq }
     }
@@ -71,6 +72,10 @@ class RealServerTest {
         // A server whose certificate differs from the saved one
         on { b.client!!.close() }; b.connect(ServerInfo("127.0.0.1", port, fp = "00".repeat(32)))
         await("certificate refused") { b.closed == "fingerprint_changed" }
+        // The same server by address alone, while another certificate is kept for its name: an impostor looks just like this
+        b.cur.kept = "00".repeat(32); b.connect(); await("impostor refused") { b.closed == "fingerprint_changed" }
+        b.connect(ServerInfo("127.0.0.1", port, fp = b.fp, trusted = true)); await("its code was scanned again") { b.ready }; b.cur.kept = b.fp
+        on { b.client!!.close() }; b.connect(); await("known certificate") { b.ready }
         // What was uploaded before is not uploaded again
         on { a.client!!.close() }; a.connect(); await("reconnected") { a.ready }
         Thread.sleep(500); assertEquals(1, b.texts(ROOM_CHAT).size); assertTrue(a.notices.isEmpty(), "${a.notices}")

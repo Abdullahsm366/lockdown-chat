@@ -43,7 +43,7 @@ data class FileNote(
 }
 
 /** Moves encrypted files to and from the server of one session. Every call blocks, so use a thread of your own. */
-class BlobHttp(private val http: OkHttpClient, private val base: HttpUrl) {
+class BlobHttp(private val http: OkHttpClient, private val base: HttpUrl, private val folder: String = "v1/blob") {
     private val running = java.util.concurrent.ConcurrentHashMap.newKeySet<Call>()
     @Volatile private var closed = false
     /** Stops every transfer at once. They continue in the next session. */
@@ -57,7 +57,7 @@ class BlobHttp(private val http: OkHttpClient, private val base: HttpUrl) {
     /** How much the server holds. */
     class Have(val bytes: Long, val done: Boolean)
 
-    private fun url(id: String, more: String = "", from: Long = 0) = base.newBuilder().addPathSegments("v1/blob/$id$more").apply { if (from > 0) addQueryParameter("from", "$from") }.build()
+    private fun url(id: String, more: String = "", from: Long = 0) = base.newBuilder().addPathSegments("$folder/$id$more").apply { if (from > 0) addQueryParameter("from", "$from") }.build()
 
     /** Null means the server forgot the ticket, or is too old to say. */
     fun have(id: String): Have? = run(Request.Builder().url(url(id, "/have")).build()) { r ->

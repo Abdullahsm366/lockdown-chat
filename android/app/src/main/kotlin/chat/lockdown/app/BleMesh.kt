@@ -23,6 +23,8 @@ class BleMesh(private val ctx: Context, private val handler: Handler, private va
         fun session(send: (ByteArray, (Boolean) -> Unit) -> Unit, ready: (Card) -> Unit, close: () -> Unit, hosting: Boolean): PeerSession
         fun myId(): String
         fun changed()
+        /** A home computer announced itself. Only a hint: nothing in it is signed. */
+        fun heard(hint: BleHint, rssi: Int) {}
     }
 
     private val manager = ctx.getSystemService(BluetoothManager::class.java)
@@ -39,6 +41,7 @@ class BleMesh(private val ctx: Context, private val handler: Handler, private va
     private var scanning: Boolean? = null
     var advertiseProblem: Int? = null; private set
     val seen = HashMap<String, BleSeen>()
+    private val beacons = BleBeacons()
 
     fun peers(): List<Card> = channels.filterNot { it.session.isServer }.mapNotNull { it.card }.distinctBy { it.id }
     /** Home servers' computers connected over Bluetooth. */
@@ -95,7 +98,8 @@ class BleMesh(private val ctx: Context, private val handler: Handler, private va
         if (scanning == wide) return
         if (scanning != null) sc.stopScan(scanCb)
         scanning = wide
-        val filters = if (wide) emptyList() else listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build())
+        val filters = if (wide) emptyList() else listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build(),
+            ScanFilter.Builder().setManufacturerData(0xFFFF, byteArrayOf('L'.code.toByte(), 'D'.code.toByte()), byteArrayOf(-1, -1)).build())
         val mode = if (wide) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_LOW_POWER
         sc.startScan(filters, ScanSettings.Builder().setScanMode(mode).build(), scanCb)
     }
@@ -108,6 +112,7 @@ class BleMesh(private val ctx: Context, private val handler: Handler, private va
     private fun found(r: ScanResult) {
         if (!running) return
         val rec = r.scanRecord
+        rec?.getManufacturerSpecificData(0xFFFF)?.let { beacons.accept(it, System.currentTimeMillis()) }?.let { return host.heard(it, r.rssi) }
         val isApp = rec?.serviceUuids?.contains(ParcelUuid(SERVICE)) == true
         val theirs = rec?.getServiceData(ParcelUuid(SERVICE))
         val key = theirs?.takeIf { it.size == 8 }?.let(Bytes::hex) ?: r.device.address

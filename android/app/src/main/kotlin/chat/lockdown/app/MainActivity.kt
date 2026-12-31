@@ -27,11 +27,23 @@ class MainActivity : ComponentActivity() {
         else android.widget.Toast.makeText(this, Lang.wrap(this).getString(R.string.need_mic), android.widget.Toast.LENGTH_LONG).show()
     }
     private var wantVideo = false
+    private var askedMicAt = 0L
+    /** An answer that comes at once means Android no longer shows the question, so the phone's settings open instead. */
+    private val askTalk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok && android.os.SystemClock.elapsedRealtime() - askedMicAt < 400) actions.settings(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+    fun askMic() { askedMicAt = android.os.SystemClock.elapsedRealtime(); askTalk.launch(Manifest.permission.RECORD_AUDIO) }
     private var afterCamera: (() -> Unit)? = null
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> val go = afterCamera; afterCamera = null
         if (ok) go?.invoke() else android.widget.Toast.makeText(this, Lang.wrap(this).getString(R.string.need_camera), android.widget.Toast.LENGTH_LONG).show() }
     /** An app that can use the camera itself may not open the camera app without the same permission. */
     fun withCamera(go: () -> Unit) { if (has(Manifest.permission.CAMERA)) go() else { afterCamera = go; askCamera.launch(Manifest.permission.CAMERA) } }
+    private var afterLink: (() -> Unit)? = null
+    private val askLink = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { node.start(); afterLink?.also { afterLink = null }?.invoke() }
+    fun withPermissions(needs: List<String>, go: () -> Unit) {
+        // Android gives the exact location only together with the approximate one
+        val missing = (if (Manifest.permission.ACCESS_FINE_LOCATION in needs) needs + Manifest.permission.ACCESS_COARSE_LOCATION else needs).filterNot(::has)
+        if (missing.isEmpty()) go() else { afterLink = go; askLink.launch(missing.toTypedArray()) }
+    }
     /** @param silent after the user answers, wait for another tap instead of going on */
     fun withCallPermissions(video: Boolean, silent: Boolean = false, go: (Boolean) -> Unit) {
         wantVideo = video
@@ -70,5 +82,5 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra(Notices.EXTRA_CHAT)?.let { chatRequest.value = it }; answerFrom(i) }
     override fun onStart() { super.onStart(); node.foreground = true }
-    override fun onStop() { super.onStop(); node.foreground = false; node.endVoice(false); node.setRadar(false) }
+    override fun onStop() { super.onStop(); node.foreground = false; node.endVoice(false); node.talk { letGo(true) }; node.setRadar(false); node.link { it.hidden() } }
 }

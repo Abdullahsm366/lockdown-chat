@@ -1,0 +1,26 @@
+{
+  "beacon": {
+    "app": "lockdownchat",
+    "v": 1,
+    "id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+    "name": "Café Zoë House 14",
+    "ips": [
+      "192.168.8.125",
+      "192.168.137.1"
+    ],
+    "tls": 7443,
+    "http": 80,
+    "fp": "abababababababababababababababababababababababababababababababab",
+    "join": "code",
+    "host": "lockdown.local",
+    "n": "000102030405060708090a0b0c0d0e0f",
+    "sig": "HOTf01dBYuH/5jeuedxXGEA51fFYkbzAtjfMIZn++kadUHUbU7/dVp6nm5RzSEExzsQBZWghGbx/ZvX4SvRcAw=="
+  },
+  "ble": [
+    "4c4441ea4a6c63c0a8087d1d1301",
+    "4c4441ea4a6c63c0a889011d1301",
+    "4c444eea4a6c6302436166c3a9205a6fc3ab20486f75",
+    "4c444eea4a6c63127365203134"
+  ],
+  "check": "02070 00834 25605 01245"
+}

@@ -14,9 +14,11 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // A build takes updates of its own edition only, so a local one is never replaced by the published one
+        buildConfigField("String", "EDITION", if (languages.size > 1) "\"local\"" else "\"public\"")
         buildConfigField("String", "LANGUAGES", "\"${languages.joinToString(",")}\"")
     }
     // The release key lives outside the code. Without it the release build is unsigned, see README.
@@ -40,6 +42,9 @@ android {
 configurations.configureEach { listOf("org.checkerframework", "com.google.j2objc", "com.google.code.findbugs").forEach { exclude(it) } }
 dependencies {
     implementation(project(":core"))
+    implementation(project(":links"))
+    implementation(project(":links-android"))
+    implementation(project(":glue"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

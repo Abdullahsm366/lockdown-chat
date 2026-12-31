@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers can also exchange short messages over LoRa or two-way radio. There is no central server and no account.
+Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers and the app can also send short messages over LoRa or two-way radio. There is no central server and no account.
 
 > **Early, experimental software.** No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
@@ -23,7 +23,7 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.6.0 and Android app 0.2.0. The app has no public download yet.
+Server 0.6.0 and Android app 0.3.0.
 
 | Tested | How |
 |---|---|
@@ -32,6 +32,7 @@ Server 0.6.0 and Android app 0.2.0. The app has no public download yet.
 | Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
+| Extra ways to connect in the app (Wi-Fi Direct, Wi-Fi Aware, NFC, LoRa, sound and others) | Simulation, and some between two emulators |
 | Updates without internet | Between linked servers on Linux, and from 0.5.0 to 0.5.1 on one real Windows computer |
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |

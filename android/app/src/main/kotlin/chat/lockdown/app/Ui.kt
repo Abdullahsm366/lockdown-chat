@@ -79,7 +79,7 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
             top == WIFI -> WifiShareScreen(s, null, null, act, db, ::back)
             top.startsWith("$WIFI:") -> WifiShareScreen(s, null, top.removePrefix("$WIFI:"), act, db, ::back)
             top.startsWith("$WIFI=") -> WifiShareScreen(s, chat.lockdown.core.WifiShare.fromText(top.removePrefix("$WIFI=")), null, act, db, ::back)
-            top == TECH -> TechScreen(s, ::back)
+            top.startsWith(TECH) -> TechPages(top.removePrefix(TECH), s, act, db, ::back) { open(TECH + it) }
             top == LICENSES -> LicensesScreen(::back)
             top.startsWith(LEGAL) -> LegalScreen(top.removePrefix(LEGAL), lang, ::back)
             top.startsWith(SAFETY) -> SafetyScreen(top.removePrefix(SAFETY), s, act, db, ::back) { stack = emptyList() }
@@ -172,10 +172,12 @@ fun Page(title: String, back: (() -> Unit)?, content: @Composable ColumnScope.()
 /** How this person can be reached now, promising nothing we do not know. */
 @Composable
 fun reach(id: String, s: NodeState): String = str(when {
+    s.links.peers[id]?.isNotEmpty() == true -> R.string.reach_near
     id in s.nearby && id in s.online -> R.string.reach_both
     id in s.nearby -> R.string.reach_ble
     id in s.online -> R.string.reach_server
     s.phase == ServerPhase.ONLINE -> R.string.reach_wait_server
+    s.links.slow.isNotEmpty() -> R.string.reach_slow
     else -> R.string.reach_wait_phone
 })
 
@@ -224,7 +226,7 @@ fun clock(ms: Long): String {
 }
 
 @Composable
-private fun Composer(hint: String, enabled: Boolean, note: String?, voice: Pair<NodeState, Actions>? = null, chat: String = "", attach: Attach? = null, wifi: (() -> Unit)? = null, send: (String) -> Unit) {
+private fun Composer(hint: String, enabled: Boolean, note: String?, voice: Pair<NodeState, Actions>? = null, chat: String = "", attach: Attach? = null, wifi: (() -> Unit)? = null, talk: (() -> Unit)? = null, send: (String) -> Unit) {
     val b = LocalBrand.current
     var draft by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
@@ -244,13 +246,17 @@ private fun Composer(hint: String, enabled: Boolean, note: String?, voice: Pair<
             if (recording) RecordingBar(voice!!.first, Modifier.weight(1f)) { voice.second.endVoice(false) }
             else OutlinedTextField(draft, { draft = it.take(Engine.MAX_TEXT) }, Modifier.weight(1f), enabled = enabled, maxLines = 5, placeholder = { Text(hint) }, shape = RoundedCornerShape(12.dp))
             val on = enabled && draft.isNotBlank(); val label = str(R.string.send)
-            if (voice != null && enabled && draft.isBlank()) TalkButton(recording, { voice.second.recordVoice(chat) }, voice.second::endVoice)
+            if (talk != null && enabled && draft.isBlank()) { val open = str(R.string.ptt_title); Box(Modifier.padding(bottom = 4.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(b.lamp).clickable(onClick = talk).semantics { contentDescription = open }, Alignment.Center) { Glyph(Icon.MIC, color = b.onLamp) } }
+            else if (voice != null && enabled && draft.isBlank()) TalkButton(recording, { voice.second.recordVoice(chat) }, voice.second::endVoice)
             else Box(Modifier.padding(bottom = 4.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(if (on) b.lamp else b.surfaceRaised).clickable(on) { send(draft); draft = "" }.semantics { contentDescription = label }, Alignment.Center) { Glyph(Icon.SEND, color = if (on) b.onLamp else b.outline) }
         }
     }
 }
 
-private fun noRoute(s: NodeState, id: String?) = s.phase != ServerPhase.ONLINE && if (id == null) s.nearby.isEmpty() else id !in s.nearby
+/** Only radios that carry text are left. */
+private fun slowOnly(s: NodeState, id: String?) = noFast(s, id) && s.links.slow.isNotEmpty()
+private fun noRoute(s: NodeState, id: String?) = noFast(s, id) && s.links.slow.isEmpty()
+private fun noFast(s: NodeState, id: String?) = s.phase != ServerPhase.ONLINE && if (id == null) s.nearby.isEmpty() else id !in s.nearby
 
 @Composable
 private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Node?, back: () -> Unit, safety: () -> Unit, open: (String) -> Unit, where: (String) -> Unit) {
@@ -270,26 +276,31 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
                 Text(card?.name ?: str(R.string.unknown_person), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(reach(id, s), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
             }
-            if (s.canCall && card != null && !blocked && s.call == null) {
+            if (!slowOnly(s, id) && s.canCall && card != null && !blocked && s.call == null) {
                 RoundButton(Icon.PHONE, str(R.string.voice_call), b.accent) { act.call(id, false) }
                 RoundButton(Icon.VIDEO, str(R.string.video_call), b.accent) { act.call(id, true) }
             }
             RoundButton(Icon.LOCK, str(R.string.safety), b.accent, safety)
         }
         if (noRoute(s, id)) Alert(str(R.string.no_route), str(R.string.no_route_b), null) {}
+        if (slowOnly(s, id)) SlowBar(s)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), scroll, contentPadding = PaddingValues(16.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Glyph(Icon.LOCK, size = 16.dp, color = b.inkSoft); Text(str(R.string.encrypted), style = MaterialTheme.typography.bodySmall, color = b.inkSoft) } }
             items(list, key = { it.key }) { m ->
-                Bubble(m, where, node, m.key in unheard, act, open)
+                Bubble(m, where, node, m.key in unheard, act, open, s.links.slow.firstOrNull().takeIf { slowOnly(s, id) })
                 if (m.text == Engine.MISSED && !m.mine && s.canCall && s.call == null && !blocked) TextButton({ act.call(id, false) }) { Text(str(R.string.call)) }
             }
         }
-        Composer(str(if (blocked) R.string.blocked_hint else R.string.write), card != null && !blocked, null, if (s.canRecord) s to act else null, id, attach, { open("$WIFI:$id") }) { act.send(id, it) }
+        var talking by rememberSaveable(id) { mutableStateOf(false) }
+        // The panel stays while a press lasts, even if a call or a block arrives
+        if (s.talk.to == id || talking && s.canRecord && !slowOnly(s, id) && card != null && !blocked) TalkPanel(s.talk, id, s.phase == ServerPhase.ONLINE && id in s.online, micAllowed(), { p -> db.card(p)?.name },
+            PttActions({ act.talk { press(id) } }, { act.talk { letGo(it) } }, { act.talk { cancelling(it) } }, act::allowMic, { talking = false }))
+        else Composer(str(if (blocked) R.string.blocked_hint else R.string.write), card != null && !blocked, null, null, id, attach.takeIf { !slowOnly(s, id) }, { open("$WIFI:$id") }, if (s.canRecord && !slowOnly(s, id)) ({ talking = true }) else null) { act.send(id, it) }
     }
 }
 
 @Composable
-private fun Bubble(m: ChatMessage, where: (String) -> Unit, node: Node?, fresh: Boolean, act: Actions, open: (String) -> Unit) {
+private fun Bubble(m: ChatMessage, where: (String) -> Unit, node: Node?, fresh: Boolean, act: Actions, open: (String) -> Unit, slow: String? = null) {
     val b = LocalBrand.current
     // My messages sit at the end side
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
@@ -302,8 +313,8 @@ private fun Bubble(m: ChatMessage, where: (String) -> Unit, node: Node?, fresh: 
             if (file != null) FileCard(m, file, node, act) { open(FILE + m.text) } else if (ms != null) VoiceRow(m.key, ms, fresh, node, act) else if (wifi != null) WifiCard(wifi, m.mine, act) { open("$WIFI=${m.text}") } else Text(shownText(m.text, m.mine) { str(it) })
         }
         val time = clock(m.timeMs)
-        if (m.mine) Text(status(m), Modifier.clip(RoundedCornerShape(8.dp)).clickable { where(m.key) }.heightIn(min = 32.dp).padding(6.dp, 6.dp), style = MaterialTheme.typography.labelSmall, color = if (m.status == Status.ON_WAY) b.accent else if (m.status == Status.EXPIRED) b.danger else b.inkSoft)
-        else Text(if (m.via == ServerClient.VIA) time else "$time · ${str(R.string.via_ble)}", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
+        if (m.mine) Text(if (saved && slow != null && !m.text.startsWith(Engine.VOICE) && !m.text.startsWith(Engine.FILE)) str(R.string.st_slow, str(viaName(slow))) else status(m), Modifier.clip(RoundedCornerShape(8.dp)).clickable { where(m.key) }.heightIn(min = 32.dp).padding(6.dp, 6.dp), style = MaterialTheme.typography.labelSmall, color = if (m.status == Status.ON_WAY) b.accent else if (m.status == Status.EXPIRED) b.danger else b.inkSoft)
+        else Text(if (m.via == ServerClient.VIA) time else "$time · ${str(R.string.via, str(viaName(m.via)))}", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
     }
 }
 
@@ -312,7 +323,7 @@ fun status(m: ChatMessage) = when (m.status) {
     Status.SAVED -> str(R.string.st_saved)
     Status.EXPIRED -> str(R.string.st_expired)
     Status.ON_WAY -> str(if (m.via == ServerClient.VIA) R.string.st_server else R.string.st_way)
-    else -> str(if (m.via == ServerClient.VIA) R.string.st_delivered else R.string.st_delivered_ble)
+    else -> str(if (m.via == ServerClient.VIA) R.string.st_delivered else R.string.st_delivered_via, str(viaName(m.via)))
 }
 
 @Composable
@@ -346,7 +357,8 @@ private fun RoomScreen(s: NodeState, act: Actions, db: Db, node: Node?, back: ()
                 }
             }
         }
-        Composer(str(R.string.write_room), true, if (noRoute(s, null)) str(R.string.no_route_b) else null, attach = attach) { act.send(ROOM_CHAT, it) }
+        if (slowOnly(s, null)) SlowBar(s)
+        Composer(str(R.string.write_room), true, if (noRoute(s, null)) str(R.string.no_route_b) else null, attach = attach.takeIf { !slowOnly(s, null) }) { act.send(ROOM_CHAT, it) }
     }
 }
 
@@ -387,6 +399,7 @@ private fun SafetyScreen(id: String, s: NodeState, act: Actions, db: Db, back: (
                 g.chunked(3).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { r.forEach { Text(it, style = head(22, 32)) } } }
             }
         }
+        if (s.canRecord && card != null && !blocked) AutoPlayToggle(id, s.talk) { act.talk { allow(id, it) } }
         Spacer(Modifier.height(16.dp))
         Quiet(str(if (blocked) R.string.unblock else R.string.block)) { act.block(id, !blocked) }
         Quiet(str(if (sure) R.string.delete_sure else R.string.delete_chat), color = b.danger) { if (sure) { act.deleteChat(id); gone() } else sure = true }
@@ -410,6 +423,8 @@ fun phaseText(s: NodeState) = when (s.phase) {
 private fun HoodScreen(s: NodeState, act: Actions, join: () -> Unit, wifi: () -> Unit, chat: (String) -> Unit) {
     val b = LocalBrand.current
     var address by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    s.nearbyServers.firstOrNull { it.key == picked }?.let { ServerSheet(it, s, act) { picked = null } }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Header(str(R.string.tab_room), null) }
         item { Column(Modifier.padding(16.dp, 4.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Field.bg).padding(18.dp), Arrangement.spacedBy(8.dp)) {
@@ -427,9 +442,9 @@ private fun HoodScreen(s: NodeState, act: Actions, join: () -> Unit, wifi: () ->
             Quiet(str(R.string.room_title)) { chat(ROOM_CHAT) }
             Quiet(str(R.string.share_wifi), onClick = wifi)
         } }
-        val near = s.nearbyServers.filter { it.serverId != s.serverId || s.phase != ServerPhase.ONLINE }
+        val near = s.nearbyServers.filter { it.id == null || it.id != s.serverId || s.phase != ServerPhase.ONLINE }
         if (near.isNotEmpty()) item { Text(str(R.string.on_network), Modifier.padding(20.dp, 12.dp, 20.dp, 0.dp), style = MaterialTheme.typography.titleMedium) }
-        items(near, key = { "n" + it.serverId }) { n -> ServerLine(n, str(R.string.d_srv), str(R.string.connect)) { act.connect(s.servers.firstOrNull { it.serverId == n.serverId }?.copy(host = n.host, tlsPort = n.tlsPort) ?: n) } }
+        items(near, key = { "n" + it.key }) { n -> Line(n.name.ifBlank { str(R.string.server_word) }, serverLine(n, str(serverWord(n, false))), { KindBadge(Blip("", Kind.SERVER, null, null, "")) }, { TextButton({ picked = n.key }) { Text(str(R.string.connect), color = b.accent, style = MaterialTheme.typography.titleSmall) } }) { picked = n.key } }
         if (s.servers.isNotEmpty()) item { Text(str(R.string.saved_servers), Modifier.padding(20.dp, 12.dp, 20.dp, 0.dp), style = MaterialTheme.typography.titleMedium) }
         items(s.servers, key = { "s" + it.serverId }) { v -> ServerLine(v, "\u2066${v.host}\u2069", str(R.string.delete)) { act.forget(v.serverId!!) } }
         item { Column(Modifier.padding(20.dp, 12.dp), Arrangement.spacedBy(10.dp)) {
@@ -462,36 +477,23 @@ private fun SettingsScreen(s: NodeState, lang: String, act: Actions, db: Db, ope
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
         Header(str(R.string.tab_settings), null)
         Column(Modifier.padding(20.dp, 8.dp, 20.dp, 24.dp), Arrangement.spacedBy(14.dp)) {
+            s.update?.let { UpdateCard(it, act) }
             OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(str(R.string.name)) }, singleLine = true, shape = RoundedCornerShape(12.dp))
             if (name.trim() != s.myName) Primary(str(R.string.save_name), enabled = Card.validName(name.trim())) { act.setName(name) }
             Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_on else R.string.visible_off), s.visible, act::visible)
             s.bluetoothProblem?.let { Text(str(it), style = MaterialTheme.typography.bodyMedium, color = b.danger) }
             Toggle(str(R.string.relay), str(R.string.relay_b), s.relay, act::relay)
             if (carried > 0) Text(str(R.string.carrying, "$carried"), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
+            if (s.canRecord) TalkSettings(s.talk, { act.talk { mute(it) } }) { act.talk { twoTaps(it) } }
             if (Lang.all.size > 1) Row(verticalAlignment = Alignment.CenterVertically) { Text(str(R.string.language), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); LanguagePick(lang, false, act::language) }
             Quiet(str(R.string.your_tech)) { open(TECH) }
+            Quiet(str(R.string.share_app)) { act.shareApp() }
+            Text(str(R.string.share_app_b, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
             Quiet(str(R.string.privacy)) { open(LEGAL + "privacy") }
             Quiet(str(R.string.terms)) { open(LEGAL + "terms") }
             Quiet(str(R.string.licenses)) { open(LICENSES) }
             ByLine(b.inkSoft)
         }
-    }
-}
-
-@Composable
-private fun TechScreen(s: NodeState, back: () -> Unit) {
-    val c = LocalContext.current; val b = LocalBrand.current
-    val all = remember(s.bluetoothOn) { technologies(c) }
-    Page(str(R.string.your_tech), back) {
-        listOf(Triple(R.string.tg_used, all.filter { it.inPhone && it.support == Support.READY }, b.accent), Triple(R.string.tg_later, all.filter { it.inPhone && it.support == Support.PLANNED }, b.inkSoft),
-            Triple(R.string.tg_none, all.filter { !it.inPhone }, b.inkSoft)).filter { it.second.isNotEmpty() }.forEach { (t, l, color) ->
-            Text(str(t), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
-            l.forEach { x ->
-                Column { Text(str(x.name), style = MaterialTheme.typography.titleSmall, color = if (x.inPhone) b.ink else b.inkSoft); Text(str(x.note), style = MaterialTheme.typography.bodySmall, color = color) }
-                HorizontalDivider(color = b.divider)
-            }
-        }
-        Text(str(R.string.tech_note), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
     }
 }
 

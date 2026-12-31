@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "LockdownChat"
 include(":core", ":app")
+// Every way to connect besides the server and normal Bluetooth
+listOf("links", "links-android", "glue").forEach { include(":$it"); project(":$it").projectDir = file("links/$it") }

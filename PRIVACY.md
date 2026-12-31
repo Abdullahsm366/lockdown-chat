@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.6) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.2), the local server program (version 0.6) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -12,7 +12,7 @@ This policy describes what the Lockdown Chat app for Android (version 0.2) and i
 
 ## What reaches the publisher
 
-The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
+The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects in the extra ways that you turn on. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
 
 The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there.
 
@@ -26,6 +26,8 @@ Sites you download the app from, such as GitHub, have their own policies.
 - The certificate fingerprints of other servers in the same neighborhood, to check them when you move around, and your answer about each computer that asked to connect over Bluetooth.
 - Voice messages, and the photos, videos and files that you send or download, in the app's private storage.
 - The last Wi-Fi network you chose to share from the app, with its password.
+- On Android, the random number of each live push-to-talk message you heard, for 5 days, so that it does not play twice.
+- On Android, which extra ways to connect you turned on, the LoRa device or radio modem you chose, and the call sign you typed.
 - Encrypted or public messages that your phone carries for others for a limited time.
 
 Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically.
@@ -34,7 +36,7 @@ Private keys are stored encrypted. The app does not add its own encryption to me
 
 - Your phone broadcasts a Bluetooth signal that holds a random code, not your name. When a phone with the app connects to it, the two exchange names and public keys automatically. This exchange itself is not encrypted.
 - People around you see your name on their radar with your signal strength, from which they may estimate how close you are.
-- Turning off "Show my name to people nearby" stops Bluetooth completely. It does not hide your name from the server you connect to.
+- Turning off "Show my name to people nearby" stops this Bluetooth signal and its connections. It does not hide your name from the server you connect to, and does not stop the extra ways to connect that you turned on yourself.
 - When you connect to a server, your name reaches every member of the neighborhood network, and they can tell that you are connected.
 - Your card (your name and public key) can travel with your messages to the phones that carry them, and stays stored there.
 - The radar shows the names of surrounding Wi-Fi networks and Bluetooth devices as those devices broadcast them. They are displayed, not stored.
@@ -57,6 +59,22 @@ A name does not prove who someone is. Compare the "safety number" face to face t
 - The app does not record calls and the server does not store them. The other person may record with other means.
 - If a call is not answered, a missed-call notice may stay in the chat. It is kept and copied like any private message.
 - A voice message is recorded only while you record it in the app, and is kept in the chat. In a private chat it is encrypted. In the neighborhood room everyone can hear it.
+
+## Push-to-talk
+
+Push-to-talk starts with version 0.3 of the Android app and version 0.2 of the iPhone app. The microphone opens only when you press the button. It closes when you finish, cancel or leave the app, and at the time limit.
+
+- Your voice goes to the one person you chose, encrypted between the two phones, through the neighborhood's servers. The servers cannot hear it, but whoever runs them can know who talks to whom and when.
+- Unless you cancel, the recording is then sent and kept like any voice message. If you cancel, it is not sent, but what the other person already heard live cannot be taken back.
+- Someone's voice plays by itself only if you allowed that person. It can then play while the app is not on screen, and people near your phone may hear it. It does not play when your phone is on silent.
+- Your phone stores whom you allowed, whether you muted all voice, and whether you talk with two taps. Others are not told that you muted them.
+
+## Finding servers on your Wi-Fi
+
+From version 0.3, the Android app asks on your Wi-Fi network which servers are there, while the radar is open or while it is not connected to a server. If none is found, it asks the addresses near its own on the network one by one.
+
+- The question holds a random number, not your name or identity. Others on that network can see that a phone at your local address is looking for Lockdown Chat servers.
+- Servers that you have not joined are shown and not stored.
 
 ## Photos, videos and files
 
@@ -113,9 +131,9 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 - If you agree, or if you added that server earlier, your phone and the computer exchange names and public keys, encrypted messages, and room messages.
 - If the server also lets you in, you become a member, and your name and public key spread to the neighborhood's servers. If joining it is open to anyone, the same can happen to people whose cards your phone carries.
 - The server owner sees the names of the phones connected to the computer over Bluetooth.
-- To stop Bluetooth in the app completely, turn off "Show my name to people nearby".
+- To stop these Bluetooth connections, turn off "Show my name to people nearby".
 
-## LoRa and two-way radio
+## LoRa and two-way radio on a server
 
 A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:
 
@@ -126,13 +144,27 @@ A server owner can attach a LoRa device or a two-way radio to their computer. No
 - What the server receives by radio is stored and copied like any other message.
 - The server stores the device's address and the call sign in its settings until the owner removes the radio.
 
-You cannot choose from the app or the chat page whether a message goes by radio. Ask the server owner if this matters to you.
+You cannot choose from the app or the chat page whether a server sends your message by radio. Ask the server owner if this matters to you.
+
+## Extra ways to connect in the Android app
+
+From version 0.3, the Android app can also connect in other ways. All of them are off until you turn them on. The app remembers the ones that run by themselves, and the LoRa device or radio modem you chose, and uses them again the next time it runs. The hotspot, touching phones, sound, a radio by cable and carrying by hand start only when you start them.
+
+- Directly over the same network, Wi-Fi Direct, Wi-Fi Aware, long range Bluetooth: the phone announces a random number, not your name. A phone with the app that connects then gets your name and public key, and the two exchange messages, as with normal Bluetooth.
+- Wi-Fi Direct also opens a small network on your phone and announces its password, so any device in range can join it. The app's private messages stay encrypted there.
+- Classic Bluetooth: the app tries phones you paired before. If you press the button that makes your phone visible, everyone in range can see your phone's Bluetooth name for about two minutes.
+- Phone hotspot: the code on the screen holds the name and password of a network that your phone opens. Anyone who scans or photographs it can join while it is open.
+- Touching two phones (NFC): works only while its screen is open. The two phones exchange names, public keys and messages.
+- LoRa, two-way radio and sound: these send text only, yours and the text your phone carries for others, including a shared Wi-Fi password in its encrypted form. Anyone who receives the signal can read names, public keys and room messages, can see who writes to whom and when, and can keep a copy. The content of private messages stays encrypted. LoRa and radio can reach well beyond the neighborhood. A two-way radio also sends your call sign, which may identify you.
+- Carrying messages by hand: a file you save holds the messages your phone carries, yours and other people's, with names and public keys. Codes on the screen hold the messages for one person and your own room messages. Whoever gets the file or films the codes can read the names and room messages and see who writes to whom and when, but not the content of private messages. The app cannot delete a file you saved outside it.
+
+While LoRa, a two-way radio or sound is on, your text messages go that way by themselves. A private message waits about a minute first if there is a faster way to the person, and is not sent this way if it arrives by then. Your room messages always go. To prevent this, turn it off.
 
 ## Your phone passes on other people's messages
 
 - This feature is on from the start. Your phone carries other people's messages for up to 7 days, up to about 2,000 messages or 16 MB.
 - Your phone can read only the public ones. In the same way, other people's phones carry your messages.
-- Your phone automatically allows phones connected to it over Bluetooth to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
+- Your phone automatically allows phones connected to it directly, over Bluetooth or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
 - To stop carrying messages for others: Settings, then "Relay messages for others". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire.
 
 ## Updates
@@ -140,7 +172,7 @@ You cannot choose from the app or the chat page whether a message goes by radio.
 Neither the app nor the server contacts GitHub or the publisher to look for updates. What this section says about the app starts with version 0.3 of the Android app; earlier versions, and the iPhone app, are updated by installing the new file yourself. Someone downloads the update file and adds it to a server, and the neighborhood passes it on.
 
 - Linked servers copy update files to each other automatically. Each keeps a full copy of the latest version of the server and the app on its disk, about 50 to 60 MB, even if its owner does not install it.
-- The app asks its server for the latest version when it connects and then every hour. The question does not contain your version or your identity.
+- The app asks its server for the latest version when it connects and then every hour. The question does not contain your version or your identity, only a random number that changes each time the app starts.
 - If your phone has a newer version of the app than the server, it gives the server the app file automatically. The server can then tell that your phone has that version. The file holds nothing personal.
 - Updates that are not signed with the publisher's key are refused. A server owner can still offer phones an app file that they put on the server themselves, and the server does not check that one.
 - Nothing is installed without consent. On a computer the owner presses a button. On a phone the update downloads only after you tap it, and Android then asks you.
@@ -148,23 +180,31 @@ Neither the app nor the server contacts GitHub or the publisher to look for upda
 
 ## Android permissions
 
-- Nearby devices and local network: to find phones and servers and connect to them.
-- Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search on older versions. The app does not read, store or send your location.
+- Nearby devices, nearby Wi-Fi devices and local network: to find phones and servers and connect to them. The app asks for nearby Wi-Fi devices only when you turn on a way that needs it.
+- Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search and direct Wi-Fi connections on older versions. The app does not read, store or send your location.
+- NFC: only while the screen for touching two phones is open. Android does not ask you about this one.
 - Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app.
-- Microphone: during a call, and while you record a voice message. Not at any other time.
+- Microphone: during a call, while you record a voice message, while you use push-to-talk, and while you have turned on messages by sound or a two-way radio by cable. In those last two the app listens for the signal of other devices, does not record or save speech, and stops when you leave the app. Not at any other time.
+- Installing apps: only to install an update of this app after you tap it. Android asks for this permission then, and asks you again before it installs.
+- Starting with the phone: if you allowed someone's voice to play by itself, the app reminds you after a restart to open it. It does not open the microphone.
 - Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it.
 
 ## The iPhone app
 
 What this policy says about the app applies to the iPhone app too, except as follows.
 
-- This version has no calls, voice messages, photos, files or Wi-Fi password sharing. If someone sends you one of these, the app says that it cannot open it.
+- This version cannot share Wi-Fi passwords. If someone sends you one, the app says that it cannot open it.
+- Push-to-talk and voice messages use the same button. In a private chat, what you say goes out live while you record, if the other person is connected. If you discard the recording or leave the app, it is not sent, but what the other person already heard cannot be taken back. In the neighborhood room nothing goes out live.
+- Someone's voice plays by itself only while the app is on screen.
+- Pictures of up to 1 MB download automatically only in private chats, and only from people you have written to.
+- Calls ring only while the app is open or shortly after you leave it. A call that has begun goes on when you leave the app, and the microphone stays on until the call ends or you mute it.
 - Your private keys are kept in the iPhone's Keychain for that phone only. They do not move to another phone with a backup.
-- Your messages are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them.
-- Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, only to read a server's code, and its picture is not saved; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message may appear in them.
-- The app does not ask for your location or the microphone, and does not use mobile data to reach a server.
+- Your messages and the files in the app are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them.
+- Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, to read a server's code, for video calls, and to take a photo or video that you choose to send; the microphone, during a call, while you record a voice message, and for sound in a video you take; adding to Photos, only when you save a picture or video there; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message, or the name of the person calling, may appear in them.
+- When you pick from your photos, the app receives only what you picked and cannot see the rest of your library.
+- The app does not ask for your location, and does not use mobile data to reach a server.
 - iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi.
-- Deleting the app deletes your messages. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity.
+- Deleting the app deletes your messages and the files in it. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity.
 
 ## The chat page in a browser
 

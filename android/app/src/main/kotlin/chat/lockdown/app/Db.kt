@@ -68,6 +68,8 @@ class Db(ctx: Context, name: String? = "lockdown.db") : SQLiteOpenHelper(ctx, na
         exec("DELETE FROM cards WHERE near>0 AND id IN (SELECT id FROM cards WHERE near>0 ORDER BY near DESC LIMIT -1 OFFSET 500) AND id NOT IN (SELECT sender FROM messages) AND id NOT IN (SELECT chat FROM messages)")
     }
     override fun wroteTo(id: String) = q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { 1 }.isNotEmpty()
+    override fun vouched(id: String) = q("SELECT 1 FROM cards WHERE id=? AND near=0", id) { 1 }.isNotEmpty()
+    override fun keptFp(serverId: String) = q("SELECT fp FROM servers WHERE id=?", serverId) { it.getString(0) }.firstOrNull()?.ifEmpty { null }
     fun cards() = q("SELECT * FROM cards ORDER BY name", map = ::card)
 
     override fun isBlocked(id: String) = q("SELECT 1 FROM blocked WHERE id=?", id) { 1 }.isNotEmpty()

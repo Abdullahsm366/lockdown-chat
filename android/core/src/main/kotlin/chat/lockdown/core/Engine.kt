@@ -42,6 +42,8 @@ interface Store {
     fun fromNearby(id: String) {}
     /** Did I ever write to this person? */
     fun wroteTo(id: String): Boolean = true
+    /** Did this card come from a server or a QR code, not only from a phone nearby? */
+    fun vouched(id: String): Boolean = false
     /** Everything inside is saved together or not at all. */
     fun <T> atomically(block: () -> T): T
 }
@@ -63,17 +65,27 @@ const val ROOM_CHAT = "room"
 
 /** The heart of the app, independent of transports and of Android. Call from one thread. */
 class Engine(val me: Identity, private val store: Store, private val now: () -> Long, private val onMessage: (ChatMessage) -> Unit = {}) {
+    /** Told of a voice message and the id of its recording instead of [onMessage]. */
+    var onVoice: ((ChatMessage, String) -> Unit)? = null
     /** Does this phone carry other people's messages? Its owner decides. */
     var relay = true
     private val links = LinkedHashSet<Link>()
     private val roomRate = HashMap<String, ArrayDeque<Long>>()
 
     /** Limits what people I never wrote to can leave on this phone without a server, whatever names they invent. */
-    private val strangers = ArrayDeque<Long>()
-    private fun allowStranger(): Boolean {
-        while (strangers.isNotEmpty() && strangers.first() < now() - DAY) strangers.removeFirst()
-        if (strangers.size >= STRANGERS_PER_DAY) return false
-        strangers.addLast(now()); return true
+    private inner class Budget(val most: Double) {
+        private var left = most; private var at = now()
+        fun has(): Boolean { left = minOf(most, left + (now() - at).coerceAtLeast(0) * most * REFILL_PER_HOUR / 3_600_000); at = now(); return left >= 1 }
+        fun take() { left-- }
+    }
+    private val strangerRoom = Budget(STRANGERS); private val strangerPrivate = Budget(STRANGERS)
+    private val strangerLinks = HashMap<Link, Budget>()
+    /** Refills by the hour, so a flood cannot silence real people for long. The room and private messages do not use up each other's share, nor does one phone use it all. */
+    private fun allowStranger(room: Boolean, from: Link?): Boolean {
+        val all = if (room) strangerRoom else strangerPrivate
+        val one = from?.takeIf { it in links }?.let { strangerLinks.getOrPut(it) { Budget(STRANGERS / 2) } }
+        if (!all.has() || one?.has() == false) return false
+        all.take(); one?.take(); return true
     }
 
     private val grants = LinkedHashMap<String, Grant>()
@@ -83,7 +95,7 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     fun grants(): List<Grant> { grants.values.removeAll { it.untilMs <= now() }; return grants.values.toList().takeLast(8) }
 
     fun attach(link: Link) { links += link }
-    fun detach(link: Link) { links -= link }
+    fun detach(link: Link) { links -= link; strangerLinks -= link }
 
     /** @return the saved message, or null if the recipient's card is unknown. */
     fun sendText(chatId: String, text: String): ChatMessage? {
@@ -103,9 +115,9 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     }
 
     /** @param clip see [VoiceClip]. Null if it does not fit or the recipient's card is unknown. */
-    fun sendVoice(peerId: String, ms: Int, clip: ByteArray): ChatMessage? {
+    fun sendVoice(peerId: String, ms: Int, clip: ByteArray, id: String = Bytes.hex(Crypto.randomBytes(16))): ChatMessage? {
         if (clip.size > VoiceClip.MAX_BYTES || ms !in 1..VoiceClip.MAX_MS + 1000) return null
-        val plain = JSONObject().put("k", "voice").put("id", Bytes.hex(Crypto.randomBytes(16))).put("ms", ms).put("data", clip.b64()).toString().toByteArray()
+        val plain = JSONObject().put("k", "voice").put("id", id).put("ms", ms).put("data", clip.b64()).toString().toByteArray()
         val env = Envelope.private(me, store.card(peerId) ?: return null, plain, now(), TTL)
         return ChatMessage(env.dedupeKey, peerId, me.id, true, VOICE + ms, env.createdMs, Status.SAVED, "").also { store.atomically { store.putMedia(it.key, clip); launch(env, it) } }
     }
@@ -156,7 +168,7 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
         if (env.type == Envelope.ROOM && from !is ServerClient && !allowRoom(env.senderId)) return Outcome.REJECTED
 
         val forMe = env.type != Envelope.ROOM && env.recipient.contentEquals(me.signPub)
-        if ((forMe || env.type == Envelope.ROOM) && from !is ServerClient && !store.wroteTo(env.senderId) && !allowStranger()) return Outcome.REJECTED
+        if ((forMe || env.type == Envelope.ROOM) && from !is ServerClient && !store.wroteTo(env.senderId) && !store.vouched(env.senderId) && !allowStranger(env.type == Envelope.ROOM, from)) return Outcome.REJECTED
         val content = if (forMe || env.type == Envelope.ROOM) parse(env.plaintext(me)) else null
         var shown: ChatMessage? = null
         var carry: Carried? = null
@@ -193,7 +205,7 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
                 carry = Carried(env, (hops - 1).coerceIn(0, MAX_HOPS), false, expires).also(store::putCarried)
             }
         }
-        shown?.let(onMessage)
+        shown?.let { m -> if (forMe && Engine.voiceMs(m.text) != null) onVoice?.invoke(m, content!!.optString("id")) ?: onMessage(m) else onMessage(m) }
         if (forMe && content != null) {
             if (env.type == Envelope.PRIVATE) acknowledge(env)
             // It reached me outside the server, so tell its carriers it arrived
@@ -244,7 +256,9 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     fun learnCard(card: Card, nearby: Boolean = false): Boolean {
         if (!card.isValid()) return false
         val old = store.card(card.id)
-        if (old == null || card.ts > old.ts) { store.putCard(card); if (old == null && nearby) store.fromNearby(card.id) }
+        val vouched = old != null && store.vouched(card.id)
+        if (old == null || card.ts > old.ts) { store.putCard(card); if (nearby && !vouched) store.fromNearby(card.id) }
+        else if (!nearby && !vouched) store.putCard(old) // Saved again without the mark of one met nearby
         // On slow links a message can arrive before the card of its sender
         if (old == null) store.atomically { store.takeOwed(card.id).chunked(100).forEach { receipt(card, it) } }
         return true
@@ -267,7 +281,8 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
 
     companion object {
         const val MAX_HOPS = 7
-        const val STRANGERS_PER_DAY = 2000
+        const val STRANGERS = 1000.0
+        const val REFILL_PER_HOUR = .2
         const val DAY = 86_400_000L
         const val TTL = 7 * 86_400L
         const val SEEN_EXTRA = 2 * DAY
