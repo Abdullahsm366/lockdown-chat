@@ -25,7 +25,7 @@ final class RealServerTests: XCTestCase {
     private final class P {
         let store = try! Store(path: nil), me: Identity, card: Card, engine: Engine, queue: DispatchQueue
         var client: ServerClient?
-        var ready: ServerInfo?, closed: String?, online = Set<String>(), notices: [String] = []
+        var ready: ServerInfo?, closed: String?, online = Set<String>(), notices: [String] = [], record: (ServerInfo, RecordRule)?
         init(_ name: String, _ q: DispatchQueue) {
             queue = q
             let now = { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -37,6 +37,7 @@ final class RealServerTests: XCTestCase {
                 var e = ServerClient.Events()
                 e.ready = { s, _ in self.ready = s }
                 e.presence = { self.online = $0 }
+                e.record = { self.record = ($0, $1) }
                 e.notice = { self.notices.append($0) }
                 e.closed = { c, _ in self.closed = c; self.ready = nil }
                 e.live = { from, d in if self.ptt?.onLive(from, d) == false { self.calls.onLive(from, d) } }
@@ -112,6 +113,45 @@ final class RealServerTests: XCTestCase {
         // The server disappears
         proc?.terminate()
         try wait("loss is noticed") { a.ready == nil }
+    }
+
+    private func admin(_ action: String, _ body: JSON) throws -> (Int, String) {
+        var r = URLRequest(url: URL(string: "http://127.0.0.1:17480/admin/api/\(action)")!)
+        r.httpMethod = "POST"; r.setValue("1", forHTTPHeaderField: "X-LDC-Admin"); r.httpBody = encode(body)
+        var out = (0, "")
+        let wait = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { d, a, _ in out = ((a as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: d ?? Data(), as: UTF8.self)); wait.signal() }.resume()
+        wait.wait()
+        return out
+    }
+
+    /// A server that records its members connects only those who agreed to exactly that, and hidden people are seen by nobody.
+    func testTheServersRecordAndHiddenMode() throws {
+        guard try admin("record", ["on": true]).0 == 200 else { throw XCTSkip("server before 0.7.0") }
+        let a = P("Sara", queue), b = P("Badr", queue)
+        a.connect()
+        try wait("asked before joining") { a.closed == "record" }
+        let (server, rule) = try XCTUnwrap(queue.sync { a.record })
+        XCTAssertEqual(rule.v, 1); XCTAssertGreaterThan(rule.days, 0)
+        queue.sync { ServerClient.agree(a.store, server.id!, RecordRule(v: rule.v, days: rule.days - 1)) }
+        a.connect(); try wait("fewer days are not enough") { a.closed == "record" }
+        queue.sync { ServerClient.agree(a.store, server.id!, rule); ServerClient.agree(b.store, server.id!, rule) }
+        a.connect(); try wait("joined") { a.ready != nil }
+        XCTAssertEqual(queue.sync { a.client?.recording }, rule)
+        XCTAssertEqual(try admin("record", ["on": false]).0, 200)
+        try wait("the sign goes away") { a.client?.recording == nil }
+
+        b.engine.hidden = true
+        b.connect(); try wait("hidden and connected") { b.ready != nil && b.store.card(a.me.id) != nil }
+        Thread.sleep(forTimeInterval: 1)
+        queue.sync { XCTAssertNil(a.store.card(b.me.id)); XCTAssertFalse(a.online.contains(b.me.id)) }
+        let m = queue.sync { b.engine.send(a.me.id, "it is me")! }
+        try wait("it brings the card") { a.theirs(b.me.id) == ["it is me"] && a.store.card(b.me.id)?.name == "Badr" }
+        try wait("the receipt comes back") { b.store.message(m.key)?.status == .delivered }
+        _ = queue.sync { a.engine.send(b.me.id, "welcome") }
+        try wait("the answer finds the way") { b.theirs(a.me.id) == ["welcome"] }
+        queue.sync { XCTAssertFalse(a.online.contains(b.me.id)); b.engine.hidden = false; XCTAssertTrue(b.client!.hide(false)) }
+        try wait("seen again") { a.online.contains(b.me.id) }
     }
 
     func testCallAndPushToTalk() throws {

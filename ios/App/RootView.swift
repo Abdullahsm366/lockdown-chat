@@ -71,6 +71,7 @@ private struct Welcome: View {
                     Spacer(minLength: 40)
                     Text(tr("welcome_title")).font(.display).accessibilityAddTraits(.isHeader)
                     Text(tr("welcome_body")).font(.text).foregroundStyle(Tint.radarMuted)
+                    Text(tr("security_log")).font(.second).foregroundStyle(Tint.radarMuted)
                     Button(tr("start")) { m.welcoming = true; step = m.state.myName == nil ? 1 : 2 }.buttonStyle(PrimaryButton(onSky: true)).padding(.top, 12)
                     ByLine().foregroundStyle(Tint.radarMuted)
                 }.foregroundStyle(.white).padding(24)

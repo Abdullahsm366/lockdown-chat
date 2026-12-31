@@ -128,6 +128,7 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
         newPeople(sara)
+        ownPicture(badr, sara)
     }
 
     /// Somebody new writes, the history shows the calls, and hidden mode keeps the way out of the room.
@@ -149,6 +150,9 @@ final class ServerFlowTests: XCTestCase {
         tap(app.switches["stealth"].firstMatch, "hidden mode")
         if app.buttons["Turn on"].waitForExistence(timeout: 5) { shot("16-hidden-ask"); app.buttons["Turn on"].tap() } else { shot("failure"); XCTFail("asked first") }
         Thread.sleep(forTimeInterval: 3); shot("17-hidden")
+        app.switches["stealth"].firstMatch.tap()
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {
@@ -174,20 +178,24 @@ final class ServerFlowTests: XCTestCase {
         picture.tap()
         XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10)); shot("07c-photo"); back()
 
-        // One of the simulator's own pictures goes to Badr
-        tap(app.buttons["attach"], "attach"); tap(app.buttons["Photos and videos"], "library")
-        let first = app.scrollViews.images.firstMatch
-        if !first.waitForExistence(timeout: 20) { shot("failure"); XCTFail("the picker shows pictures\n\(app.debugDescription)") }
-        Thread.sleep(forTimeInterval: 2); shot("07d-picker"); first.tap()
-        let send = app.buttons["sendFile"]
-        XCTAssertTrue(send.waitForExistence(timeout: 20)); shot("07e-preview"); send.tap()
-        wait("the picture reaches Badr") { badr.sync { badr.store.files(sara).contains { $0.blob != note.blob && $0.thumb != "" && $0.isPicture } } }
-
         // The simulator may have no microphone, so only the look of it is checked
         tap(app.descendants(matching: .any)["talk"].firstMatch, "talk"); allowAlerts()
         tap(app.descendants(matching: .any)["talk"].firstMatch, "talk"); Thread.sleep(forTimeInterval: 2); shot("07f-recording")
         if app.buttons["Discard"].exists { app.buttons["Discard"].tap() }
         Thread.sleep(forTimeInterval: 1); shot("07g-after")
+    }
+
+    /// One of the simulator's own pictures goes to Badr. The system's picker is slow and belongs to another process, so this comes last.
+    private func ownPicture(_ badr: Peer, _ sara: String) {
+        let before = badr.sync { badr.store.files(sara).count }
+        tap(app.buttons["attach"], "attach"); tap(app.buttons["Photos and videos"], "library")
+        let first = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH 'Photo,'")).firstMatch
+        if !first.waitForExistence(timeout: 60) { shot("failure"); XCTFail("the picker shows pictures\n\(app.debugDescription)") }
+        Thread.sleep(forTimeInterval: 3); shot("18-picker"); first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let send = app.buttons["sendFile"]
+        XCTAssertTrue(send.waitForExistence(timeout: 30)); shot("19-preview"); send.tap()
+        wait("the picture reaches Badr", seconds: 60) { badr.sync { badr.store.files(sara).count > before && badr.store.files(sara).contains { $0.thumb != "" && $0.isPicture } } }
+        Thread.sleep(forTimeInterval: 1); shot("20-sent")
     }
 
     /// Badr calls, they talk and write, and Sara ends it. Then nobody answers her.

@@ -91,7 +91,7 @@ public final class PeerSession: Link {
     private func authenticated(_ p: Data) {
         let o = decode(p) ?? [:]
         guard peer == nil, let card = Card.from(o["card"] as? JSON), let pub = card.signPub, let sig = o.str("sig").unb64,
-              Crypto.verify(pub, Self.challenge(nonce), sig), card.id != engine.me.id, !engine.store.isBlocked(card.id), !(hosting && theirNonce == nil) else { return fail() }
+              Crypto.verify(pub, Self.challenge(nonce), sig), card.id != engine.me.id, !(hosting && theirNonce == nil) else { return fail() }
         isComputer = o.bool("server")
         if isComputer && !host.allowServer(card) { return fail() }
         if hosting { introduce() }

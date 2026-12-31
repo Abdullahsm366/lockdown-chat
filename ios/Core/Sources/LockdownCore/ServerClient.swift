@@ -273,7 +273,7 @@ public final class ServerClient: Link {
         if let r = RecordRule(o["log"]) {
             guard Self.agreed(store, id, r) else { events.record(full, r); fatalCode = "record"; return finish(nil) }
             recording = r
-            auth["log"] = 1; auth["device"] = device
+            auth["log"] = ["v": r.v, "days": r.days]; auth["device"] = device
         }
         tx(auth)
     }
@@ -290,7 +290,7 @@ public final class ServerClient: Link {
     public func agree(_ r: RecordRule) {
         guard ready, !closed else { return }
         recording = r
-        tx(["t": "log.ok", "v": r.v, "device": device])
+        tx(["t": "log.ok", "log": ["v": r.v, "days": r.days], "device": device])
     }
 
     private var full: ServerInfo {

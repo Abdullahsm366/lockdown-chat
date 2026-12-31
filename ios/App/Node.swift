@@ -120,7 +120,7 @@ final class Node {
     private func arrived(_ m: Message) {
         touch()
         // Small pictures from people I talk to come by themselves
-        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat { files.fetch(n) }
+        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, store.wroteTo(m.sender) { files.fetch(n) }
         guard m.chat != Engine.roomChat, !(foreground && openChat == m.chat) else { return }
         let c = UNMutableNotificationContent()
         c.title = store.card(m.sender)?.name ?? tr("n_unknown")
@@ -389,7 +389,7 @@ final class Node {
     } }
     func deleteChat(_ id: String) { on { n in
         for f in n.store.files(id) { n.packing.removeValue(forKey: f.blob)?.cancel(); n.files.delete(f.blob) }
-        n.store.deleteChat(id); n.touch()
+        n.store.deleteAll(id); n.touch()
     } }
     func connect(_ s: ServerInfo) { on { n in if let id = s.id { n.halted.remove(id) }; n.dropServer(); n.attempts = 0; n.problem = nil; n.dial(s) } }
     func forget(_ id: String) { on { n in n.store.dropServer(id); if n.current?.id == id { n.dropServer(); n.current = nil; n.reconnect(0.5) }; n.publish() } }
@@ -531,7 +531,7 @@ final class Node {
         var s = NodeState()
         s.failed = failed
         guard engine != nil else { return s }
-        let people = mesh.people
+        let blocked = store.blocked(), people = mesh.people.filter { !blocked.contains($0.id) }
         s.loaded = true; s.myId = me.id; s.myName = card?.name
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
@@ -539,7 +539,7 @@ final class Node {
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = store.blocked(); s.refused = store.refused()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
         s.bluetooth = mesh.phase; s.localDenied = lan.denied; s.invite = invite
         s.blips = radar ? blips(people) : []

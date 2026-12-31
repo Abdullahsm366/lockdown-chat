@@ -91,6 +91,7 @@ public final class Store {
         } catch { sqlite3_close_v2(db); db = nil; throw error }
     }
 
+    var cipher: String? { Self.value(db, "PRAGMA cipher_version") }
     /// For tests: as a database looked before requests.
     func forgetVersion() { try? Self.exec(db, "DROP TABLE accepted; DROP TABLE refused; DROP TABLE calls; DROP TABLE met; PRAGMA user_version=1") }
 
@@ -353,6 +354,8 @@ public final class Store {
     public func lastMessage(_ chat: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE chat=? AND NOT (chat='\(Engine.roomChat)' AND sender IN (SELECT id FROM blocked)) ORDER BY time DESC, rowid DESC LIMIT 1", chat, map: message).first }
     public func markRead(_ chat: String) { run("UPDATE messages SET unread=0 WHERE chat=? AND unread=1", chat) }
     public func deleteMessage(_ key: String) { run("DELETE FROM media WHERE k=?", key); run("DELETE FROM messages WHERE k=?", key) }
+    /// The calls with this person go too, so that no trace of them stays.
+    public func deleteAll(_ chat: String) { atomically { deleteChat(chat); run("DELETE FROM calls WHERE peer=?", chat) } }
     public func deleteChat(_ chat: String) {
         run("DELETE FROM media WHERE k IN (SELECT k FROM messages WHERE chat=?)", chat); run("DELETE FROM messages WHERE chat=?", chat)
     }

@@ -39,6 +39,7 @@ final class PeopleTests: XCTestCase {
             if way == "refused" { b.engine.refuse(a.me.id) }
             if way == "blocked" { b.engine.block(a.me.id, true) }
             let m = a.engine.send(b.me.id, "hello")!; net.run()
+            XCTAssertFalse(a.store.carried().contains { $0.env.key == m.key }, "it is not sent again")
             seen.append("\(a.store.message(m.key)!.status) \(a.store.acks().count) \(b.store.acks().count) \(b.store.carried().count)")
             XCTAssertEqual(b.store.requests().count, way == "ask" ? 1 : 0); XCTAssertTrue(b.store.chats().isEmpty)
             XCTAssertNil(b.engine.opened(a.me.id, a.engine.signal(b.me.id, ["k": "call"])!))
@@ -84,6 +85,12 @@ final class PeopleTests: XCTestCase {
         let new = try (0..<60).map { try stranger("new \($0)") }
         var now = Set(b.store.requests().map(\.id))
         XCTAssertEqual(now.count, 45); XCTAssertTrue(now.isSuperset(of: old)); XCTAssertTrue(now.isSuperset(of: new.suffix(35))); XCTAssertEqual(b.store.dropped, 25)
+        // What shows nothing takes no place and pushes nobody out
+        for _ in 0..<40 {
+            let x = try Identity.generate(now: net.clock), e = try Envelope.make(1, from: x, to: b.card, encode(["k": "call", "op": "offer"]), now: net.clock, ttl: 1000)
+            XCTAssertEqual(b.engine.receive(e.bytes, hops: 7, via: "ble", from: nil), .new)
+        }
+        XCTAssertEqual(Set(b.store.requests().map(\.id)), now); XCTAssertEqual(b.store.dropped, 25)
         let late = try (0..<20).map { try stranger("late \($0)", known: true) }
         now = Set(b.store.requests().map(\.id))
         XCTAssertEqual(now.count, 50); XCTAssertTrue(now.isSuperset(of: old + late))
@@ -100,6 +107,18 @@ final class PeopleTests: XCTestCase {
         b.engine.accept(a.me.id)
         XCTAssertEqual(b.store.callLog().map { "\($0.id == call) \($0.outgoing) \($0.result)" }, ["true false missed"])
         b.store.deleteCall(call); XCTAssertTrue(b.store.callLog().isEmpty)
+    }
+
+    /// "Everyone" lets people in and does not accept them for good.
+    func testEveryoneIsNotForGood() {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        net.connect(a, b)
+        a.engine.send(b.me.id, "one"); net.run()
+        XCTAssertEqual(b.texts(a.me.id), ["one"]); XCTAssertFalse(b.store.isAccepted(a.me.id))
+        b.engine.who = .ask
+        a.engine.send(b.me.id, "two"); net.run()
+        XCTAssertEqual(requests(b), [["two"]]); XCTAssertEqual(b.texts(a.me.id), ["one"])
+        b.engine.accept(a.me.id); XCTAssertEqual(b.texts(a.me.id), ["one", "two"])
     }
 
     /// Nobody handed out this person's card, so it comes inside the message, and an answer finds its way.
@@ -141,6 +160,7 @@ final class PeopleTests: XCTestCase {
             let s = try Store(path: path, key: key)
             XCTAssertEqual(s.messages(friend).map(\.text), [secret]); XCTAssertEqual(s.media("k1"), Data("sound of a voice".utf8)); XCTAssertEqual(s["name"], "Sara")
             XCTAssertTrue(s.isAccepted(friend), "conversations stay conversations"); XCTAssertFalse(s.isAccepted(known))
+            XCTAssertEqual(s.cipher?.hasPrefix("4.22.0"), true, s.cipher ?? "no encryption")
             XCTAssertFalse(Store.isPlain(path)); XCTAssertFalse(FileManager.default.fileExists(atPath: path + ".new"))
             s["later"] = secret
             for word in [secret, "sound of a voice", "Sara", friend, "SQLite format"] { XCTAssertNil(try everything().range(of: Data(word.utf8)), "readable: \(word)") }

@@ -228,6 +228,7 @@
 "scan_where" = "Point the camera at the code on the home computer.";
 "scan_wrong" = "This is not a Lockdown server code.";
 "search_people" = "Search by name";
+"security_log" = "Every server keeps a security log for its owner for 30 days: who joined, who was blocked, and refused logins with their IP address.";
 "seen" = "Visible";
 "send" = "Send";
 "send_to" = "Send to %1$@";

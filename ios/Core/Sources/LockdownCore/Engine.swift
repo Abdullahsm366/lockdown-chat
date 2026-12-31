@@ -131,15 +131,12 @@ public final class Engine {
         return o.merging(["card": c.json]) { a, _ in a }
     }
     /// The card a hidden person put inside a message. It counts only if it is the sender's own.
-    private func introduced(_ from: String, _ content: JSON) {
-        if let c = Card.from(content["card"] as? JSON), c.id == from { learn(c) }
+    private func introduced(_ from: String, _ content: JSON, heard: Bool) {
+        if let c = Card.from(content["card"] as? JSON), c.id == from { learn(c, heard: heard) }
     }
     private func mayReach(_ id: String) -> Bool {
         if store.isBlocked(id) || store.isRefused(id) { return false }
-        if store.isAccepted(id) { return true }
-        guard who == .everyone else { return false }
-        _ = store.accept(id)
-        return true
+        return who == .everyone || store.isAccepted(id)
     }
     /// For the call history: a call that came while this phone was away.
     private func missed(_ m: Message) {
@@ -172,7 +169,7 @@ public final class Engine {
               let content = decode(e.plaintext(me)), mayReach(from) else { return nil }
         let age = (now() + exactGap).subtractingReportingOverflow(e.createdMs)
         if age.overflow { return nil }
-        introduced(from, content)
+        introduced(from, content, heard: false)
         return (content, age.partialValue)
     }
 
@@ -232,15 +229,15 @@ public final class Engine {
             if store.card(env.senderId) == nil || store.isHeard(env.senderId), !newcomers.take(from, now()) { return .rejected }
         }
 
-        if forMe && !fromServer && !store.wroteTo(env.senderId) && (who == .everyone || !store.isAccepted(env.senderId)) && !strangers.take(from, now()) { return .rejected }
+        if forMe && !fromServer && !store.wroteTo(env.senderId) && !store.isAccepted(env.senderId) && !strangers.take(from, now()) { return .rejected }
         let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
         // What a stranger sends becomes a request. What nobody will see is taken from the network all the same, or it would come again and again.
         let welcome = !forMe || mayReach(env.senderId)
-        let asks = !welcome && who == .ask && env.type == Envelope.privateType && !store.isBlocked(env.senderId) && !store.isRefused(env.senderId) && store.makeRoom(forRequest: env.senderId, t)
+        let asks = !welcome && who == .ask && env.type == Envelope.privateType && !store.isBlocked(env.senderId) && !store.isRefused(env.senderId)
         let chat = isRoom ? Self.roomChat : asks ? Store.request + env.senderId : env.senderId
-        if forMe, welcome || asks, let content { introduced(env.senderId, content) }
-        let first = asks && store.lastMessage(chat) == nil
-        var shown: Message?, carry: Carried?
+        if forMe, welcome, let content { introduced(env.senderId, content, heard: !fromServer) }
+        var first = false
+        var shown: Message?, sound: Data?, carry: Carried?
         func show(_ kind: Message.Kind, _ text: String, _ status: Status = .delivered) {
             shown = Message(key: key, chat: chat, sender: env.senderId, mine: false, kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
         }
@@ -258,7 +255,7 @@ public final class Engine {
                 case "voice":
                     if let clip = content.str("data").unb64, clip.count <= VoiceClip.maxBytes, VoiceClip.unpack(clip) != nil {
                         show(.voice, String(min(max(content.int("ms") ?? 0, 0), Int64(VoiceClip.maxMs + 1000))))
-                        store.putMedia(key, clip, heard: false)
+                        sound = clip
                     } else { show(.unsupported, "") }
                 case "file":
                     if let n = FileNote.from(content) { show(.file, n.text) } else { show(.unsupported, "") }
@@ -273,14 +270,23 @@ public final class Engine {
                 default: show(.unsupported, "")
                 }
             }
-            if let shown { store.add(shown) }
+            // Only something to show takes a place in the list
+            if asks, shown != nil {
+                if store.makeRoom(forRequest: env.senderId, t) { first = store.lastMessage(chat) == nil } else { shown = nil }
+            }
+            if let shown { store.add(shown); if let sound { store.putMedia(key, sound, heard: false) } }
             if !forMe && relay {
                 let c = Carried(env: env, hops: min(max(hops - 1, 0), Self.maxHops), mine: false, expires: expires)
                 store.putCarried(c)
                 carry = c
             }
         }
-        if asks { if shown != nil { onRequest(env.senderId, first) } } else if let shown {
+        if asks {
+            if shown != nil {
+                if let content { introduced(env.senderId, content, heard: !fromServer) }
+                onRequest(env.senderId, first)
+            }
+        } else if let shown {
             if shown.kind == .voice, let id = content?.str("id") { onVoice(shown, id) }
             onMessage(shown)
         }
@@ -297,9 +303,8 @@ public final class Engine {
     @discardableResult
     func receiveAck(_ a: Ack, from: Link?) -> Bool {
         guard a.isValid, store.putAck(a, now() + 9 * Self.day) else { return false }
-        // My own message is only released by the recipient's encrypted receipt, which changes its state
-        let own = a.envelopeKey.hasPrefix(me.id)
-        if !own || store.carried().contains(where: { $0.env.key == a.envelopeKey && $0.env.type == Envelope.receipt }) { store.dropCarried(a.envelopeKey) }
+        // Signed by the recipient. For a message of mine nothing is shown: only their encrypted receipt changes its state
+        store.dropCarried(a.envelopeKey)
         links.filter { $0 !== from }.forEach { $0.offerAck(a) }
         return true
     }
