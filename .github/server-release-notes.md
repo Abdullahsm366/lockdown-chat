@@ -16,7 +16,7 @@ New since version 0.3.0:
 
 The Android app has no public download yet. Phones use the chat page in their browser.
 
-**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. The previous build, 0.5.1, also ran on one real Windows computer: two browsers there exchanged messages, and earlier messages were kept. Version 0.6.0 changes the control page only. One phone connected to the earlier version 0.3.2 through a router. It has not been tried on real macOS computers, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+**This is an experimental pre-release.** It was tested by simulation on Linux, in Chromium, and under Wine. It also ran on one real Windows computer, and kept its data when it moved from the test build 0.5.1. In 0.5.1, two browsers on that computer exchanged messages. One phone connected to the earlier version 0.3.2 through a router. It has not been tried on real macOS computers, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
 A join code protects one computer only. The public room is shared by all linked computers, so anyone who joins through an open computer can read and write there.
 

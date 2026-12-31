@@ -34,7 +34,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
 | Updating the server without internet | Works. Tried on Linux between two servers, and once on a real Windows PC from 0.5.0 to 0.5.1. Not tried on a Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
@@ -130,8 +130,6 @@ The top shows the server's name, how many people are connected now, how many mes
 | **Connections** | Cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio |
 | **Neighbours** | Linking the computers of the neighbourhood |
 | **Settings** | The name, start-up, updates and the check number |
-
-This layout began in 0.6.0. In 0.5.1 and earlier the same options are on one long page, and some names differ.
 
 ### Home
 
@@ -286,7 +284,7 @@ An update travels from server to server without internet, so it is enough that o
 
 - Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
 - If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so. It also comes back if the new version keeps stopping before it has run for ten minutes.
-- This button works from 0.5.1 on. If you have an older version, download the latest release yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
+- The first published version with this button is 0.6.0, and the first update file comes with the version after it. If you have an older version, download the latest release yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
 - An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. Android app 0.2.0 does not update itself. Install the new file by hand.
 
 ### Warnings at the top of the page

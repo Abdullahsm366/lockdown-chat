@@ -29,14 +29,14 @@ Server 0.6.0 and Android app 0.2.0. The app has no public download yet.
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Several versions, including 0.5.1, also ran on one real Windows computer. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
+| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
 | Updates without internet | Between linked servers on Linux, and from 0.5.0 to 0.5.1 on one real Windows computer |
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** version 0.6.0 on real Windows, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
+**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
 
 ## How messages are protected
 
