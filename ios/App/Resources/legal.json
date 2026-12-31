@@ -46,7 +46,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects in the extra ways that you turn on. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
+      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
      },
      {
       "type": "p",
@@ -789,11 +789,40 @@
      },
      {
       "type": "li",
-      "text": "iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi."
+      "text": "iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices, and the servers and phones with the app on your own Wi-Fi."
      },
      {
       "type": "li",
       "text": "Deleting the app deletes your messages and the files in it. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity."
+     }
+    ]
+   },
+   {
+    "heading": "Phones on the same Wi-Fi on iPhone",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "From version 0.4.4 the iPhone app connects directly to other phones with the app on the same Wi-Fi network, without a server. This is on from the start, while you let people nearby see your name. Think of it before you join a Wi-Fi network that strangers use."
+     },
+     {
+      "type": "li",
+      "text": "The app announces a random number on that network, not your name or identity. The number changes when this way starts again. Others on the network can see that a phone at your local address uses Lockdown Chat."
+     },
+     {
+      "type": "li",
+      "text": "Phones with the app connect by themselves, without asking you, and exchange names and public keys. So everyone on that network who has the app can learn your name."
+     },
+     {
+      "type": "li",
+      "text": "This connection is not encrypted itself. Someone who watches the network may read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. The content of private messages and voice messages in private chats stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "It carries messages, voice messages and help requests, and other people's too if passing on messages is turned on. It does not carry photos, files or calls."
+     },
+     {
+      "type": "li",
+      "text": "It stops when you turn off its own switch or \"Show my name to people nearby\", turn on hidden mode, or stop all sending and receiving."
      }
     ]
    },
