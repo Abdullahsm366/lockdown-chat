@@ -42,6 +42,7 @@ jobs:
       - name: Use the app with the real server
         run: |
           "$RUNNER_TEMP/lockdown-server" -no-browser -port80=false -data "$RUNNER_TEMP/data" > "$RUNNER_TEMP/server.log" 2>&1 &
+          xcrun simctl bootstatus "$SIM" -b
           cd ios
           xcodebuild test-without-building -project LockdownChat.xcodeproj -scheme LockdownChat -destination "id=$SIM" -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/result.xcresult"
       - name: Collect the screenshots

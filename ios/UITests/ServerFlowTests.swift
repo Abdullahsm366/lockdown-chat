@@ -15,6 +15,11 @@ final class ServerFlowTests: XCTestCase {
             me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now)
             var e = ServerClient.Events()
             e.ready = { [unowned self] _, _ in self.ready = true }
+            // On a slow machine the server can give up on a connection that has only begun. The app tries again, and so does Badr.
+            e.closed = { [unowned self] _, retry in
+                self.ready = false
+                if retry { self.queue.asyncAfter(deadline: .now() + 2) { [weak self] in if let self, !self.ready { self.client = self.make(); self.client.connect() } } }
+            }
             e.live = { [unowned self] in self.calls.onLive($0, $1) }
             e.path = { [unowned self] in self.calls.onPath($0, $1) }
             files = try! Transfers(FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), store, queue: queue, now: now, host: .init(
@@ -45,9 +50,9 @@ final class ServerFlowTests: XCTestCase {
         continueAfterFailure = true; defer { continueAfterFailure = false }
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
-    private func wait(_ what: String, _ ok: () -> Bool) {
-        for _ in 0..<150 { if ok() { return }; Thread.sleep(forTimeInterval: 0.2) }
-        shot("failure"); XCTFail("did not happen: \(what)")
+    private func wait(_ what: String, seconds: Int = 30, _ ok: () -> Bool) {
+        for _ in 0..<(seconds * 5) { if ok() { return }; Thread.sleep(forTimeInterval: 0.2) }
+        if app.state != .notRunning { shot("failure") }; XCTFail("did not happen: \(what)")
     }
     private func tap(_ e: XCUIElement, _ what: String) {
         if !e.waitForExistence(timeout: 20) { shot("failure"); XCTFail("missing: \(what)\n\(app.debugDescription)") }
@@ -63,7 +68,7 @@ final class ServerFlowTests: XCTestCase {
 
     func testFirstRunJoinAndChat() {
         let badr = Peer("Badr")
-        wait("the second person is on the server") { badr.sync { badr.ready } }
+        wait("the second person is on the server", seconds: 120) { badr.sync { badr.ready } }
 
         app.launch()
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 30)); shot("01-welcome")
