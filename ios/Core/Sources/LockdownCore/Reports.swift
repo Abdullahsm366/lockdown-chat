@@ -24,7 +24,7 @@ public struct Fault: Equatable {
         guard let o = any as? JSON, Set(o.keys) == ["day", "kind", "code", "type", "num", "n", "stack"],
               let d = o["day"] as? String, Rule.day(d), let k = (o["kind"] as? String).flatMap(Kind.init),
               let c = o["code"] as? String, Rule.code(c), let t = o["type"] as? String, Rule.type(t),
-              let num = Rule.whole(o["num"]), numbers.contains(num), let n = Rule.whole(o["n"]), (1...Int64(Self.mostCount)).contains(n),
+              let num = Rule.whole(o["num"]), Self.numbers.contains(num), let n = Rule.whole(o["n"]), (1...Int64(Self.mostCount)).contains(n),
               let s = o["stack"] as? [String], s.count <= Self.mostFrames, s.allSatisfy(Rule.frame) else { return nil }
         kind = k; code = c; type = t; self.num = num; stack = s; day = d; self.n = Int(n)
     }
