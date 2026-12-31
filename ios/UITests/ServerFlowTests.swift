@@ -256,7 +256,7 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         leaveAndReturn()
         XCTAssertTrue(app.staticTexts["lockPage"].waitForExistence(timeout: 20)); shot("37-locked")
-        XCTAssertFalse(app.tabBars.firstMatch.isHittable)
+        XCTAssertFalse(app.tabBars.firstMatch.exists, "nothing under the lock can be read")
         let sent = badr.sync { badr.engine.send(sara, "Behind the lock") }!
         wait("it arrives while locked") { badr.sync { badr.store.message(sent.key)?.status == .delivered } }
         XCTAssertFalse(app.staticTexts["Behind the lock"].exists)

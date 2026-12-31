@@ -53,6 +53,7 @@ enum Face {
             window = nil
             let scene = w.windowScene
             w.isHidden = true
+            hush(scene, false)
             scene?.windows.first { $0 !== w }?.makeKey()
             return
         }
@@ -65,7 +66,12 @@ enum Face {
             w.isHidden = false
             window = w
         }
+        hush(window?.windowScene, true)
         if locked, let w = window, !w.isKeyWindow { w.makeKey() }
+    }
+    /// VoiceOver and other helpers must not read what lies under the curtain either.
+    private func hush(_ scene: UIWindowScene?, _ on: Bool) {
+        for w in scene?.windows ?? [] where w !== window && w.windowLevel == .normal { w.accessibilityElementsHidden = on }
     }
 }
 
