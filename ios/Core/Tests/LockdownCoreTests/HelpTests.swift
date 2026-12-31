@@ -331,6 +331,20 @@ final class HelpTests: XCTestCase {
         XCTAssertFalse(b.engine.offer(more.id, minutes: 5)); XCTAssertTrue(b.store.isBlocked(a.me.id))
     }
 
+    func testTheOwnerIsWhatTheyWereBefore() {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        b.engine.who = .ask
+        net.connect(a, b)
+        let h = a.engine.ask(.water)!; net.run()
+        b.store.setRefused(a.me.id, true); b.engine.offer(h.id, minutes: 5); net.run()
+        XCTAssertTrue(b.store.isAccepted(a.me.id)); XCTAssertFalse(b.store.isRefused(a.me.id))
+        net.clock += 49 * 3_600_000; b.store.cleanup(net.clock)
+        XCTAssertFalse(b.store.isAccepted(a.me.id), "it ran out"); XCTAssertTrue(b.store.isRefused(a.me.id))
+        let more = a.engine.ask(.food)!; net.run(); b.engine.offer(more.id, minutes: 5); net.run()
+        net.clock += 49 * 3_600_000; b.engine.send(a.me.id, "do you have enough?"); b.store.cleanup(net.clock)
+        XCTAssertTrue(b.store.isAccepted(a.me.id), "written to after the end"); XCTAssertFalse(b.store.isRefused(a.me.id))
+    }
+
     func testTheLongestRequestIsShort() {
         let net = Net(1), a = net.phones[0]
         a.engine.helpHeading = { "Rescue, \($0.people ?? 1) people" }

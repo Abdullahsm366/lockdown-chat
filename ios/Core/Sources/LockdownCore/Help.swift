@@ -48,6 +48,7 @@ public struct Help: Identifiable, Equatable {
         guard state == .helped else { return .open }
         return at + Int64(minutes ?? 30) * 60_000 > now ? .helped : .unconfirmed
     }
+    func isCurrent(_ now: Int64) -> Bool { [.open, .helped, .unconfirmed].contains(phase(now)) }
     /// When its owner is asked whether it is still needed.
     public var askAgainAt: Int64 { created + kind.window / 4 * 3 }
     public var arrivalAt: Int64? { state == .helped ? created + Int64(minutes ?? 30) * 60_000 : nil }
@@ -153,6 +154,7 @@ extension Store {
     CREATE INDEX IF NOT EXISTS help_key ON help(k);
     CREATE TABLE IF NOT EXISTS offers(help TEXT, sender TEXT, minutes INTEGER, text TEXT, time INTEGER, off INTEGER, PRIMARY KEY(help, sender));
     CREATE TABLE IF NOT EXISTS helpers(help TEXT, id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS refusedBefore(id TEXT PRIMARY KEY);
     """
     private static let fields = "help.id,owner,r,v,kind,state,people,minutes,spot,place,details,created,k,changed,hidden,rung,sent,computers,offered,offerSent"
     static let helpMost = 500, helpEnded = 20, helpCarried = 200, offerMost = 200, offerTexts = 30
@@ -199,7 +201,7 @@ extension Store {
     }
     func dropHelp(_ id: String) {
         // Whoever was accepted only for this, and was not chosen to stay, has to ask again
-        helpers(id).forEach(unaccept)
+        for p in helpers(id) { unaccept(p); if q("SELECT 1 FROM refusedBefore WHERE id=?", p, map: { _ in 1 }).first != nil { setRefused(p, true) }; dropHelper(p) }
         for t in ["help WHERE id", "offers WHERE help", "helpers WHERE help"] { q("DELETE FROM \(t)=?", id) { _ in } }
     }
 
@@ -236,6 +238,7 @@ extension Store {
         return [(false, false), (true, false), (false, true), (true, true)].flatMap { w in all.filter { $0.new == w.0 && $0.ended == w.1 } }.prefix(Self.helpCarried).map(\.key)
     }
     func cleanHelp(_ now: Int64) {
+        leaveOldHelp(nil, now)
         // Eight days, until the last envelope of it has expired. An old copy cannot bring it back.
         for id in q("SELECT id FROM help WHERE created<?1 AND changed<?1", now - 8 * Engine.day, map: { $0.str(0) }) { dropHelp(id) }
     }
@@ -271,14 +274,25 @@ extension Store {
     func offeredTo(_ sender: String) -> String? { q("SELECT help FROM offers WHERE sender=? AND off=0 ORDER BY time DESC LIMIT 1", sender) { $0.str(0) }.first }
 
     /// People who became accepted only because I answered their offer.
-    func addHelper(_ help: String, _ id: String) { q("INSERT OR IGNORE INTO helpers VALUES(?,?)", help, id) { _ in } }
-    /// Their request ended, or I took my offer back. Its owner stays only if I accepted them for another reason, or help them with something else.
-    func leaveHelp(_ h: Help) {
-        guard helpers(h.id).contains(h.owner) else { return }
-        dropHelper(h.owner)
-        if let other = helpOf(h.owner).first(where: { $0.id != h.id && !$0.isFinal && $0.offered != nil }) { addHelper(other.id, h.owner) } else { unaccept(h.owner) }
+    func addHelper(_ help: String, _ id: String, refused: Bool = false) {
+        q("INSERT OR IGNORE INTO helpers VALUES(?,?)", help, id) { _ in }
+        if refused { q("REPLACE INTO refusedBefore VALUES(?)", id) { _ in } }
     }
-    func dropHelper(_ id: String) { q("DELETE FROM helpers WHERE id=?", id) { _ in } }
+    /// Their request ended or ran out, or I took my offer back. Its owner is again what they were before, unless I accepted them
+    /// for another reason or help them with something else.
+    func leaveHelp(_ h: Help, _ now: Int64) {
+        guard helpers(h.id).contains(h.owner) else { return }
+        let was = q("SELECT 1 FROM refusedBefore WHERE id=?", h.owner) { _ in 1 }.first != nil
+        dropHelper(h.owner)
+        if let other = helpOf(h.owner).first(where: { $0.id != h.id && $0.offered != nil && $0.isCurrent(now) }) { return addHelper(other.id, h.owner, refused: was) }
+        unaccept(h.owner)
+        if was { setRefused(h.owner, true) }
+    }
+    /// Of one person, or of everybody.
+    func leaveOldHelp(_ owner: String?, _ now: Int64) {
+        for h in q("SELECT \(Self.fields) FROM help JOIN helpers ON helpers.help=help.id AND helpers.id=help.owner", map: help) where (owner == nil || h.owner == owner) && !h.isCurrent(now) { leaveHelp(h, now) }
+    }
+    func dropHelper(_ id: String) { for t in ["helpers", "refusedBefore"] { q("DELETE FROM \(t) WHERE id=?", id) { _ in } } }
     public func helpers(_ help: String) -> [String] { q("SELECT id FROM helpers WHERE help=? ORDER BY rowid", help) { $0.str(0) } }
     func unaccept(_ id: String) { q("DELETE FROM accepted WHERE id=?", id) { _ in } }
 }
@@ -380,12 +394,13 @@ extension Engine {
         if on, let minutes { o["eta"] = min(max(minutes, 1), 240) }
         if on, !text.isEmpty { o["text"] = String(Help.clean(text).prefix(Self.offerMax)) }
         guard let env = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(o)), now: serverTimeNow, ttl: Self.ttl) else { return false }
-        if on, !h.isFinal, !store.isAccepted(h.owner) {
+        if on, h.isCurrent(now()), !store.isAccepted(h.owner) {
             // They can answer until their request ends
+            let refused = store.isRefused(h.owner)
             accept(h.owner)
-            store.addHelper(h.id, h.owner)
+            store.addHelper(h.id, h.owner, refused: refused)
         }
-        if !on { store.leaveHelp(h) }
+        if !on { store.leaveHelp(h, now()) }
         store.atomically { if let old = store.setOffered(id, on ? minutes ?? 0 : nil, env.key) { store.dropCarried(old) } }
         launch(env)
         return true

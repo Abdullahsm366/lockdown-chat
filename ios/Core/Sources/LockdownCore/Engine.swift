@@ -133,7 +133,10 @@ public final class Engine {
 
     /// I wrote to this person, called them, or said yes. What waited moves into the conversation, and its receipts go out now.
     public func accept(_ id: String) {
-        guard id != Self.roomChat, id != me.id, !store.isAccepted(id) || store.isRefused(id) else { return }
+        guard id != Self.roomChat, id != me.id else { return }
+        // What held only while they needed help is over, so this counts from now on
+        store.leaveOldHelp(id, now())
+        guard !store.isAccepted(id) || store.isRefused(id) else { return }
         var waited: [Message] = []
         // Accepted only for answering an offer of help. When that request ends, I choose who stays.
         if !store.isAccepted(id), let h = store.offeredTo(id), store.help(h)?.isFinal == false { store.addHelper(h, id) }
@@ -303,7 +306,7 @@ public final class Engine {
                     case .first: if !request.isFinal && request.phase(t) != .gone && !store.isBlocked(env.senderId) { show(.help, request.id) }
                     case .newer(let old):
                         store.dropCarried(old.key)
-                        if request.isFinal { store.leaveHelp(request) }
+                        if request.isFinal { store.leaveHelp(request, t) }
                     // Something newer is known, so this one is not passed on
                     case .stale: stale = true
                     // It is still passed on, and shown as the text it also is
