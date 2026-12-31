@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lockdown Chat</title>
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/brand/tokens/tokens.css">
+<link rel="stylesheet" href="/user.css">
+</head>
+<body>
+<div id="first" hidden>
+  <header class="sky"><div class="hero"><img class="logo" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></div><select class="lang" aria-label="Language"></select><h1 id="fh"></h1><img class="scene" src="/art/scene.svg" alt=""></header>
+  <div class="card1" id="step"></div>
+</div>
+<div id="app" hidden><nav aria-label="Sections"></nav><main id="main"></main></div>
+<section id="call" aria-label="Call" hidden><div class="row"><div class="grow"><b id="cn"></b><small id="cs" role="status"></small></div></div><div id="cview" hidden><canvas id="cv"></canvas><video id="cme" muted playsinline></video></div><div class="row" id="cb"></div></section>
+<section id="alarm" role="alert" hidden></section>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="pick" hidden>
+<div id="foot" hidden><footer><a class="legal" href="/legal/privacy.html" target="_blank">Privacy</a><a class="legal" href="/legal/terms.html" target="_blank">Terms</a><span>Open source, GPL-3.0 license</span><span dir="auto">%AUTHOR%</span></footer></div>
+<script src="/lang.js"></script>
+<script src="/i18n.js"></script>
+<script src="/ogg.js"></script>
+<script src="/need.js"></script>
+<script src="/media.js"></script>
+<script src="/link.js"></script>
+<script src="/call.js"></script>
+<script src="/user.js"></script>
+</body>
+</html>

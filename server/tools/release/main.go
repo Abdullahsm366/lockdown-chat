@@ -1,7 +1,7 @@
 // Command release makes signed updates.
 //
 //	release keygen -out FOLDER
-//	release sign -key FILE -product server|android -version 1.2.3 [-code N] [-edition public] [-notes TEXT] -out FILE.release.json FILES...
+//	release sign -key FILE -product server|messages|android -version 1.2.3 [-code N] [-edition public] [-notes TEXT] -out FILE.release.json FILES...
 //	release bundle -out lockdown-update-1.2.3.zip -dir FOLDER FILE.release.json...
 //	release check FILE.zip
 package main
@@ -48,6 +48,9 @@ var systems = map[string][2]string{
 	"linux": {"linux", "amd64"}, "raspberry64": {"linux", "arm64"}, "raspberry32": {"linux", "arm"},
 }
 
+// How the files of each program begin, so that one cannot be signed as the other.
+var starts = map[string]string{releases.Server: "lockdown-server-", releases.Messages: "lockdown-chat-"}
+
 func describe(path, product string) (f releases.File, err error) {
 	in, err := os.Open(path)
 	if err != nil {
@@ -57,10 +60,11 @@ func describe(path, product string) (f releases.File, err error) {
 	h := sha256.New()
 	n, err := io.Copy(h, in)
 	f = releases.File{Name: filepath.Base(path), Size: n, SHA256: hex.EncodeToString(h.Sum(nil))}
-	if product == releases.Server {
-		short, _, _ := strings.Cut(strings.TrimPrefix(f.Name, "lockdown-server-"), ".")
-		s, ok := systems[short]
-		if !ok {
+	if start, ok := starts[product]; ok {
+		name, ok := strings.CutPrefix(f.Name, start)
+		short, _, _ := strings.Cut(name, ".")
+		s, known := systems[short]
+		if !ok || !known {
 			return f, fmt.Errorf("%s: unknown system", f.Name)
 		}
 		f.System, f.Arch = s[0], s[1]
@@ -76,7 +80,7 @@ func run(args []string) error {
 	out := fs.String("out", "", "file or folder to write")
 	key := fs.String("key", "", "private key file")
 	dir := fs.String("dir", ".", "folder of the files")
-	product := fs.String("product", "", "server or android")
+	product := fs.String("product", "", "server, messages or android")
 	version := fs.String("version", "", "such as 1.2.3")
 	code := fs.Int64("code", 0, "Android versionCode")
 	edition := fs.String("edition", "public", "edition of the build")
@@ -103,7 +107,7 @@ func run(args []string) error {
 			return err
 		}
 		r := releases.Release{Product: *product, Edition: *edition, Version: *version, Code: *code, At: time.Now().UnixMilli(), Notes: *notes}
-		if r.Product == releases.Server {
+		if r.Product != releases.Android {
 			r.Code = releases.CodeOf(r.Version)
 		}
 		for _, p := range fs.Args() {

@@ -13,6 +13,14 @@ func openBrowser(url string) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }
 
+func systemLang() string {
+	id, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
+	if id&0x3ff == 1 {
+		return "ar"
+	}
+	return "en"
+}
+
 func showError(msg string) {
 	t, _ := syscall.UTF16PtrFromString(msg)
 	c, _ := syscall.UTF16PtrFromString("Lockdown Chat")

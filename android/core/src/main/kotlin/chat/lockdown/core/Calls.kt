@@ -6,20 +6,21 @@ import org.json.JSONObject
 class PathLink(val name: String, val ms: Int)
 
 enum class CallPhase { DIALING, RINGING, INCOMING, ACTIVE, ENDED }
-enum class CallEnd { HUNG_UP, REJECTED, BUSY, NO_ANSWER, OFFLINE, LOST }
+enum class CallEnd { /** Another device of the same person took it. */ ELSEWHERE, HUNG_UP, REJECTED, BUSY, NO_ANSWER, OFFLINE, LOST, /** Their app knows only my main device. */ MAIN_ONLY }
 
 /** A call as the screen shows it. */
 data class CallView(
     val peerId: String, val outgoing: Boolean, val phase: CallPhase, val video: Boolean,
     val level: Level = Level.CHAT, /** The best level the path allows now. */ val possible: Level = Level.CHAT, val cap: Level = Level.VIDEO,
     val id: String = "", val startedMs: Long = 0, val route: List<PathLink>? = null, val videoKbps: Int = 0, val end: CallEnd? = null,
+    /** The device that takes part. [peerId] is the person. */ val device: String = peerId,
 )
 
 /**
  * One call at a time, over the neighbourhood servers' live traffic. Knows nothing about microphones
  * or cameras: [Host] feeds it encoded frames and plays what it returns. Call from the engine thread.
  */
-class Calls(private val me: Identity, private val store: Store, private val now: () -> Long, private val later: (Long, () -> Unit) -> Unit, private val host: Host) {
+class Calls(private val me: Identity, private val store: Store, private val now: () -> Long, private val later: (Long, () -> Unit) -> Unit, private val host: Host, private val family: Family? = null) {
     interface Host {
         /** A card that came with a call from someone in hidden mode. */
         fun learn(card: Card) {}
@@ -41,7 +42,12 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         fun finished(v: CallView)
     }
 
-    private inner class Call(val id: String, val peer: Card, val outgoing: Boolean, val video: Boolean) {
+    private inner class Call(val id: String, /** The person. */ val who: String, /** Their devices that were called, or the one that calls. */ val devices: List<Card>, val outgoing: Boolean, val video: Boolean) {
+        /** The device that takes part, or the main one until one does. */
+        var peer = devices.first()
+        val off = HashSet<String>(); val busy = HashSet<String>()
+        fun has(id: String) = devices.any { it.id == id }
+        val taken get() = !outgoing || phase == CallPhase.ACTIVE
         val myKey = Crypto.randomBytes(32)
         val sealer = FrameSealer(myKey)
         var opener: FrameOpener? = null
@@ -67,7 +73,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         var ticking = false
         val mine get() = minOf(picker.level, cap, both)
         val level get() = if (phase == CallPhase.ACTIVE) minOf(mine, theirs) else Level.CHAT
-        fun view() = CallView(peer.id, outgoing, phase, video, level, minOf(picker.level, both), cap, id, started, route, if (level == Level.VIDEO) kbps else 0, end)
+        fun view() = CallView(who, outgoing, phase, video, level, minOf(picker.level, both), cap, id, started, route, if (level == Level.VIDEO) kbps else 0, end, peer.id)
     }
 
     private var call: Call? = null
@@ -79,13 +85,18 @@ class Calls(private val me: Identity, private val store: Store, private val now:
 
     fun dial(peerId: String, video: Boolean) {
         val best = host.best() ?: return
-        val card = store.card(peerId) ?: return
-        if (call != null) return
-        val c = Call(Bytes.hex(Crypto.randomBytes(16)), card, true, video && best == Level.VIDEO)
+        val who = family?.person(peerId) ?: peerId
+        val card = cardOf(who) ?: return
+        if (call != null || cannot(who)) return
+        val c = Call(Bytes.hex(Crypto.randomBytes(16)), who, listOf(card) + family?.targets(who)?.first.orEmpty(), true, video && best == Level.VIDEO)
         call = c
         if (!c.video) c.cap = Level.VOICE
         offer(c); tick(c); publish()
     }
+
+    private fun cardOf(id: String) = if (family != null) family.card(id) else store.card(id)
+    /** The app of this person knows only one device of mine, and would take this phone for a stranger. */
+    fun cannot(who: String) = family?.linked == true && family.theirs(who) == null
 
     fun accept(voiceOnly: Boolean) {
         val c = call?.takeIf { it.phase == CallPhase.INCOMING } ?: return
@@ -96,7 +107,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
 
     fun hangUp() {
         val c = call ?: return
-        signal(c.peer, if (c.phase == CallPhase.INCOMING) "reject" else "end", c.id)
+        if (c.taken) signal(c.peer, if (c.phase == CallPhase.INCOMING) "reject" else "end", c.id) else all(c, "end")
         finish(c, CallEnd.HUNG_UP)
     }
 
@@ -134,7 +145,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
             FrameOpener.AUDIO -> if (c.level >= Level.VOICE) host.audio(f.payload, f.seq)
             FrameOpener.VIDEO -> c.joiner.add(f.payload)?.let { if (c.level == Level.VIDEO) host.picture(it) }
             FrameOpener.REPORT -> try {
-                val o = JSONObject(String(f.payload))
+                val o = Outside.obj(String(f.payload))
                 c.lastReportIn = now()
                 val was = c.level
                 c.theirs = Level.of(o.getString("level")) ?: Level.CHAT
@@ -147,7 +158,15 @@ class Calls(private val me: Identity, private val store: Store, private val now:
 
     fun onNotOnline(to: String?) {
         val c = call ?: return
-        if (c.phase == CallPhase.DIALING && (to == null || to == c.peer.id)) finish(c, CallEnd.OFFLINE)
+        if (!c.outgoing || c.phase != CallPhase.DIALING || to != null && !c.has(to)) return
+        if (to == null) c.off += c.devices.map { it.id } else c.off += to
+        nobody(c)
+    }
+
+    /** Ends a call that no device can take. */
+    private fun nobody(c: Call) {
+        if (c.devices.any { it.id !in c.off && it.id !in c.busy }) return
+        if (c.busy.isNotEmpty()) finish(c, CallEnd.BUSY) else if (c.phase == CallPhase.DIALING) finish(c, CallEnd.OFFLINE)
     }
 
     fun onPath(to: String, links: List<PathLink>) { call?.takeIf { it.peer.id == to }?.let { it.route = links; it.gotPath = now(); publish() } }
@@ -155,10 +174,16 @@ class Calls(private val me: Identity, private val store: Store, private val now:
     private fun onSignal(from: String, bytes: ByteArray) {
         val env = Envelope.parse(bytes)?.takeIf { it.type == Envelope.PRIVATE && it.senderId == from } ?: return
         // A stranger's call does not ring and gets no answer. The missed call that follows waits as a request
-        if (store.reach(from) != Reach.OPEN) return
-        val o = try { JSONObject(String(env.plaintext(me) ?: return)) } catch (_: JSONException) { return }
+        if (store.isBlocked(from)) return
+        val o = try { Outside.obj(String(env.plaintext(me) ?: return)) } catch (_: JSONException) { return }
         val id = o.optString("call")
-        if (o.optString("k") != "call" || !ID.matches(id)) return
+        if (o.optString("k") != "call" || !ID.matches(id) || family?.isMine(from) == true) return
+        // An offer comes again while a list is on its way
+        val whose = family?.whose(from, o)
+        if (whose != null && (!whose.ok || whose.wait || family.gone)) return
+        val who = whose?.id ?: from
+        if (store.reach(who) != Reach.OPEN) return
+        family?.knownBy(from, o)
         o.optJSONObject("card")?.let(::cardFrom)?.takeIf { it.id == from }?.let(host::learn)
         // While hidden I look away. The missed call that follows tells me
         if (o.optString("op") == "offer" && host.hiddenCard() != null) return
@@ -167,53 +192,59 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         val c = call
         when (o.optString("op")) {
             "offer" -> {
-                val card = store.card(from) ?: return
+                val card = cardOf(from) ?: return
                 if (key == null || id in done || now() - env.createdMs > OFFER_AGE || env.createdMs > now() + OFFER_AGE) return
                 val best = host.best()
                 when {
                     best == null -> signal(card, "reject", id)
                     // A repeated offer means our answer was lost
-                    c?.id == id -> if (c!!.phase == CallPhase.INCOMING) signal(card, "ringing", id) else if (c.phase == CallPhase.ACTIVE) signal(card, "accept", id, c.myKey, wireBest())
+                    c?.id == id -> if (c!!.outgoing || c.peer.id != from) {} else if (c.phase == CallPhase.INCOMING) signal(card, "ringing", id) else if (c.phase == CallPhase.ACTIVE) signal(card, "accept", id, c.myKey, wireBest())
                     // Both dialled each other: the call of the smaller identity stands, and the other side joins it
-                    c != null && c.outgoing && c.phase != CallPhase.ACTIVE && c.peer.id == from -> if (from < me.id) {
-                        done += c.id
-                        incoming(id, card, key, theirBest); call!!.cap = c.cap
+                    c != null && c.outgoing && c.phase != CallPhase.ACTIVE && c.who == who -> if (who < (family?.account ?: me.id)) {
+                        done += c.id; all(c, "taken", from)
+                        incoming(id, who, card, key, theirBest); call!!.cap = c.cap
                         activate(call!!); signal(card, "accept", id, call!!.myKey, wireBest())
                     }
                     c != null -> signal(card, "busy", id)
-                    else -> { incoming(id, card, key, theirBest); signal(card, "ringing", id); tick(call!!); publish() }
+                    else -> { incoming(id, who, card, key, theirBest); signal(card, "ringing", id); tick(call!!); publish() }
                 }
             }
             "ringing" -> if (mineTo(c, id, from) && c!!.phase == CallPhase.DIALING) { c.phase = CallPhase.RINGING; publish() }
-            "accept" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE && key != null) {
+            "accept" -> if (mineTo(c, id, from) && c!!.phase == CallPhase.ACTIVE) { if (c.peer.id != from) signal(c.devices.first { it.id == from }, "taken", id) } else if (mineTo(c, id, from) && key != null) {
+                c!!.peer = c.devices.first { it.id == from }; all(c, "taken", from)
                 c.opener = FrameOpener(key); c.both = minOf(host.best() ?: Level.VOICE, theirBest, if (c.video) Level.VIDEO else Level.VOICE); activate(c)
             }
-            "reject" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) finish(c, CallEnd.REJECTED)
-            "busy" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) finish(c, CallEnd.BUSY)
-            "end" -> if (c != null && c.id == id && c.peer.id == from) finish(c, if (c.phase == CallPhase.INCOMING) CallEnd.NO_ANSWER else CallEnd.HUNG_UP)
+            "reject" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) { all(c, "taken", from); finish(c, CallEnd.REJECTED) }
+            "busy" -> if (mineTo(c, id, from) && c!!.phase != CallPhase.ACTIVE) { c.busy += from; nobody(c) }
+            "taken" -> if (c != null && c.id == id && !c.outgoing && c.peer.id == from) finish(c, CallEnd.ELSEWHERE)
+            // Only the device that takes part ends a call. One that merely rings says reject
+            "end" -> if (c != null && c.id == id && c.peer.id == from && (c.taken || c.devices.size == 1)) finish(c, if (c.phase == CallPhase.INCOMING) CallEnd.NO_ANSWER else CallEnd.HUNG_UP)
         }
     }
 
-    private fun mineTo(c: Call?, id: String, from: String) = c != null && c.outgoing && c.id == id && c.peer.id == from
+    private fun mineTo(c: Call?, id: String, from: String) = c != null && c.outgoing && c.id == id && c.has(from)
 
     // ---- Inside ----
 
-    private fun incoming(id: String, card: Card, key: ByteArray, theirBest: Level) {
-        call = Call(id, card, false, theirBest == Level.VIDEO && host.best() == Level.VIDEO).also {
+    private fun incoming(id: String, who: String, card: Card, key: ByteArray, theirBest: Level) {
+        call = Call(id, who, listOf(card), false, theirBest == Level.VIDEO && host.best() == Level.VIDEO).also {
             it.opener = FrameOpener(key); it.both = minOf(host.best() ?: Level.VOICE, theirBest)
         }
     }
 
     private fun wireBest() = if (host.best() == Level.VIDEO) "video" else "voice"
 
-    private fun offer(c: Call) = signal(c.peer, "offer", c.id, c.myKey, if (c.video) "video" else "voice")
+    private fun offer(c: Call) = c.devices.forEach { signal(it, "offer", c.id, c.myKey, if (c.video) "video" else "voice") }
+    /** Tells every device that was called, except [but]. */
+    private fun all(c: Call, op: String, but: String = "") = c.devices.forEach { if (it.id != but) signal(it, op, c.id) }
 
     private fun signal(to: Card, op: String, id: String, key: ByteArray? = null, max: String? = null) {
         val o = JSONObject().put("k", "call").put("op", op).put("call", id)
         if (key != null) o.put("key", key.b64())
         if (max != null) o.put("max", max)
         if (op == "offer" || op == "accept") host.hiddenCard()?.let { o.put("card", it.toJson()) }
-        host.live(to.id, 0, byteArrayOf(FrameOpener.SIGNAL.toByte()) + Envelope.private(me, to, o.toString().toByteArray(), now(), 60).bytes)
+        val body = family?.let { f -> f.mark(o, to.id, f.theirs(f.person(to.id))?.n ?: 0) } ?: o
+        host.live(to.id, 0, byteArrayOf(FrameOpener.SIGNAL.toByte()) + Envelope.private(me, to, body.toString().toByteArray(), now(), 60).bytes)
     }
 
     private fun activate(c: Call) {
@@ -233,8 +264,9 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         val age = now() - c.born
         when (c.phase) {
             CallPhase.DIALING, CallPhase.RINGING -> {
-                if (age >= RING_MS) { signal(c.peer, "end", c.id); return finish(c, CallEnd.NO_ANSWER) }
-                if (c.phase == CallPhase.DIALING && age / 1000 % 2 == 0L) offer(c)
+                if (age >= RING_MS) { all(c, "end"); return finish(c, CallEnd.NO_ANSWER) }
+                // Every device until one answers, because not all may have heard
+                if ((c.phase == CallPhase.DIALING || c.devices.size > 1 && age < 10_000) && age / 1000 % 2 == 0L) offer(c)
             }
             CallPhase.INCOMING -> if (age >= RING_MS + 5000) finish(c, CallEnd.NO_ANSWER)
             CallPhase.ACTIVE -> {

@@ -13,12 +13,14 @@ import java.io.RandomAccessFile
 data class FileNote(
     val name: String, val mime: String, val size: Long, /** Its name on the server, or a name of my own until it is uploaded. */ val blob: String, val key: String,
     val ms: Int = 0, val w: Int = 0, val h: Int = 0, /** A small JPEG in Base64. */ val thumb: String = "",
+    /** It is on the phone of whoever wrote the message, not on a server. */ val phone: Boolean = false,
+    /** Its name there. [blob] is then my own name for it, because two people may choose the same one. */ val src: String = "",
 ) {
     val isPicture get() = mime.startsWith("image/")
     val isVideo get() = mime.startsWith("video/")
 
     fun toJson(): JSONObject = JSONObject().put("k", "file").put("name", name).put("mime", mime).put("size", size).put("blob", blob).put("key", key).apply {
-        if (ms > 0) put("ms", ms); if (w > 0 && h > 0) put("w", w).put("h", h); if (thumb.isNotEmpty()) put("thumb", thumb)
+        if (ms > 0) put("ms", ms); if (w > 0 && h > 0) put("w", w).put("h", h); if (thumb.isNotEmpty()) put("thumb", thumb); if (phone) put("at", "phone"); if (src.isNotEmpty()) put("src", src)
     }
     fun toText() = Engine.FILE + toJson()
 
@@ -35,10 +37,14 @@ data class FileNote(
 
         fun fromJson(o: JSONObject): FileNote? {
             val n = FileNote(cleanName(o.optString("name")), o.optString("mime").takeIf(MIME::matches) ?: "application/octet-stream", o.optLong("size", -1), o.optString("blob"), o.optString("key"),
-                o.optInt("ms").coerceIn(0, 86_400_000), o.optInt("w").coerceIn(0, 20_000), o.optInt("h").coerceIn(0, 20_000), o.optString("thumb").takeIf { it.length <= MAX_THUMB && it.unb64() != null } ?: "")
+                o.optInt("ms").coerceIn(0, 86_400_000), o.optInt("w").coerceIn(0, 20_000), o.optInt("h").coerceIn(0, 20_000), o.optString("thumb").takeIf { it.length <= MAX_THUMB && it.unb64() != null } ?: "", o.optString("at") == "phone", o.optString("src").takeIf(ID::matches) ?: "")
             return n.takeIf { it.size in 0..MAX_SIZE && ID.matches(it.blob) && it.key.unb64()?.size == 32 }
         }
-        fun fromText(text: String) = if (!text.startsWith(Engine.FILE)) null else try { fromJson(JSONObject(text.removePrefix(Engine.FILE))) } catch (_: JSONException) { null }
+        /** As it came from someone. Only a message to me alone can name a file on their phone. */
+        fun received(o: JSONObject, sender: String, alone: Boolean) = fromJson(o)?.let { n ->
+            if (n.phone && alone) n.copy(src = n.blob, blob = Bytes.hex(Crypto.sha256("near-file\n$sender\n${n.blob}".toByteArray()).copyOf(16))) else n.copy(phone = false, src = "")
+        }
+        fun fromText(text: String) = if (!text.startsWith(Engine.FILE)) null else try { fromJson(Outside.obj(text.removePrefix(Engine.FILE))) } catch (_: JSONException) { null }
     }
 }
 
@@ -61,7 +67,7 @@ class BlobHttp(private val http: OkHttpClient, private val base: HttpUrl, privat
 
     /** Null means the server forgot the ticket, or is too old to say. */
     fun have(id: String): Have? = run(Request.Builder().url(url(id, "/have")).build()) { r ->
-        if (r.code == 404) null else if (!r.isSuccessful) throw Refused(r.code) else try { JSONObject(r.body.string()).run { Have(getLong("have"), optBoolean("done")) } } catch (e: JSONException) { throw IOException(e) }
+        if (r.code == 404) null else if (!r.isSuccessful) throw Refused(r.code) else try { Outside.obj(r.body.string()).run { Have(getLong("have"), optBoolean("done")) } } catch (e: JSONException) { throw IOException(e) }
     }
 
     /** @param go called as bytes leave. Returning false stops the transfer. */
@@ -157,6 +163,9 @@ class Transfers(
         fun waiting(): List<FileNote>
         /** It is on the server, as [note]. Send the message. */
         fun uploaded(local: String, note: FileNote)
+        /** Its reader can take it from this phone now, and a server would not help. */
+        fun straight(n: FileNote): Boolean = false
+        fun near(): NearFiles? = null
         fun changed()
     }
     enum class State { /** A video is being made smaller. */ PACKING, WAITING, MOVING, /** The daily limit, or a full server. */ LIMIT, TOO_BIG, GONE, FAILED }
@@ -164,9 +173,12 @@ class Transfers(
 
     private val all = java.util.concurrent.ConcurrentHashMap<String, Progress>()
     private val stopped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val halts = HashSet<String>()
     private var sending: String? = null
     private var pause = FIRST_PAUSE
     fun of(name: String) = all[name]
+    /** The person stopped it. */
+    fun halted(name: String) = name in halts
     fun snapshot(): Map<String, Progress> = HashMap(all)
 
     val shelf = Shelf(dir)
@@ -188,12 +200,16 @@ class Transfers(
     @Volatile private var busy = false
     /** Downloads asked for and not finished. */
     private val wanted = LinkedHashMap<String, FileNote>()
+    /** Who wrote the message, for files that are on a phone. */
+    private val from = HashMap<String, String>()
+    private val again = HashSet<String>()
 
     /** Call when a session starts, a file is added, or a call begins or ends. */
     fun next() {
         busy = host.busy()
         if (busy) return
-        wanted.values.filter { all[it.blob]?.state == State.WAITING }.forEach(::fetch)
+        wanted.values.filter { all[it.blob]?.state == State.WAITING }.forEach { fetch(it, from[it.blob].orEmpty()) }
+        host.waiting().filter { it.blob != sending && it.blob !in stopped && host.straight(it) }.forEach { all.remove(it.blob); host.uploaded(it.blob, it.copy(phone = true)) }
         if (sending != null) return
         val s = host.server() ?: return
         val n = host.waiting().firstOrNull { it.blob !in stopped && all[it.blob]?.state != State.TOO_BIG } ?: return
@@ -235,12 +251,14 @@ class Transfers(
     }
 
     /** Stops an upload for good, or a download until it is asked for again. */
-    fun stop(name: String) { stopped += name; wanted -= name; if (sending != name && all[name]?.state != State.MOVING) all.remove(name); host.changed() }
+    fun stop(name: String) { stopped += name; halts += name; wanted -= name; if (sending != name && all[name]?.state != State.MOVING) all.remove(name); host.changed() }
 
-    fun fetch(n: FileNote) {
+    /** [who] wrote the message that names it. */
+    fun fetch(n: FileNote, who: String = "") {
         val name = n.blob
         if (all[name]?.state == State.MOVING || shelf.has(n)) return
-        stopped -= name; wanted[name] = n
+        stopped -= name; halts -= name; wanted[name] = n; from[name] = who
+        if (n.phone) return fetchNear(n, who)
         val s = host.server().takeIf { !busy } ?: return show(name, Progress(State.WAITING, part(name).length(), n.size))
         val total = n.size + BlobHttp.TAG
         show(name, Progress(State.MOVING, part(name).length(), total))
@@ -259,6 +277,30 @@ class Transfers(
         }
     }
 
+    private fun fetchNear(n: FileNote, who: String) {
+        val name = n.blob; val total = n.size + BlobHttp.TAG
+        val near = host.near()?.takeIf { !busy } ?: return show(name, Progress(State.WAITING, part(name).length(), n.size))
+        show(name, Progress(State.MOVING, part(name).length(), total))
+        near.get(who, n, part(name), moving(name, total)) { e ->
+            fun ended(p: Progress?) {
+                val halted = name in stopped; stopped -= name
+                show(name, if (halted) null else p)
+                if (halted || p?.state != State.WAITING) { wanted -= name; from -= name } else later(NEAR_MS) { next() }
+            }
+            when (e) {
+                NearFiles.End.DONE -> down.execute {
+                    val ok = try { Crypto.checkFile(n.key.unb64()!!, part(name)) && part(name).renameTo(sealed(name)) } catch (_: IOException) { false }
+                    if (!ok) part(name).delete()
+                    // Once more by itself, then the person decides
+                    post { if (ok) { again -= name; ended(null) } else if (again.add(name)) fetchNear(n, who) else ended(Progress(State.FAILED)) }
+                }
+                NearFiles.End.GONE -> ended(Progress(State.GONE))
+                NearFiles.End.FAILED -> ended(Progress(State.FAILED))
+                NearFiles.End.LATER -> ended(Progress(State.WAITING, part(name).length(), n.size))
+            }
+        }
+    }
+
     fun delete(name: String) { stop(name); listOf(File(dir, name), sealed(name), part(name)).forEach(File::delete) }
 
     /** Removes what no message mentions any more. */
@@ -266,6 +308,6 @@ class Transfers(
 
     companion object {
         const val TICKET_MS = 7_000_000L
-        private const val FIRST_PAUSE = 2000L; private const val LAST_PAUSE = 300_000L; private const val RETRY_MS = 15_000L; private const val LIMIT_MS = 900_000L
+        private const val FIRST_PAUSE = 2000L; private const val LAST_PAUSE = 300_000L; private const val RETRY_MS = 15_000L; private const val LIMIT_MS = 900_000L; private const val NEAR_MS = 15_000L
     }
 }

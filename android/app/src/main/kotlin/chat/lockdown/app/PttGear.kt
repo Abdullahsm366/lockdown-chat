@@ -129,6 +129,8 @@ data class TalkState(
 /** Push-to-talk on this phone: joins [Ptt] to the microphone, the loudspeaker and the messages. Runs on the engine thread. */
 class PttDesk(private val ctx: Context, private val host: Host) {
     interface Host {
+        /** The app is locked, and nobody's voice may be heard by itself. */
+        fun hushed() = false
         val db: Db; val me: Identity; val engine: Engine; val player: VoicePlayer
         /** The server's clock as closely as known. */
         fun exactNow(): Long
@@ -159,7 +161,7 @@ class PttDesk(private val ctx: Context, private val host: Host) {
         override fun play(q: PttQueue) { playing = q; host.soundTaken(); ear.play(q) }
         override fun stopPlaying() { ear.stop(); if (playing != null) { playing = null; host.soundTaken() } }
         override fun changed() = host.touch()
-    })
+    }, host.engine.family)
     init { CoroutineScope(Dispatchers.Default).launch { host.player.now.collect { if (it == null) host.post(ptt::playNext) } } }
 
     private var mic: PttMic? = null
@@ -172,7 +174,7 @@ class PttDesk(private val ctx: Context, private val host: Host) {
     private var twoTaps = db[TWO_TAPS] == "1"
     val state get() = ptt.view.let { TalkState(to, since, it.live, it.from, shortAt, auto, muted, twoTaps) }
 
-    private fun mayPlay(from: String) = !muted && from in auto && ear.audible
+    private fun mayPlay(from: String) = !muted && from in auto && ear.audible && !host.hushed()
 
     // ---- The button ----
 
@@ -245,7 +247,10 @@ class PttBoot : BroadcastReceiver() {
         val wait = goAsync()
         thread {
             try {
-                if (try { PttDesk.listens(Node.of(c).db) } catch (_: IllegalStateException) { false }) {
+                val db = Node.of(c).db; val stopped = try { db["paused"] == "1" } catch (_: IllegalStateException) { return@thread }
+                // Requests for help do not arrive while it is stopped, so do not let that be forgotten
+                if (stopped) Notices.stopped(c, true)
+                else if (try { PttDesk.listens(db) } catch (_: IllegalStateException) { false }) {
                     Notices.channels(c); val t = Lang.wrap(c)
                     c.getSystemService(NotificationManager::class.java).notify(74, NotificationCompat.Builder(c, Notices.MESSAGES).setSmallIcon(R.drawable.ic_stat_lockdown)
                         .setContentTitle(t.getString(R.string.app_name)).setContentText(t.getString(R.string.ptt_reopen)).setAutoCancel(true).setContentIntent(Notices.open(c, null)).build())

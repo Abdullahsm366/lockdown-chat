@@ -103,4 +103,11 @@ class BeaconTest {
             assertEquals(18443, x.tls); assertTrue(x.name.isNotEmpty())
         } finally { f.close(); p.destroy() }
     }
+
+    @Test fun `losing the network while asking many addresses ends nothing but the asking`() {
+        val died = java.util.concurrent.CopyOnWriteArrayList<Throwable>(); val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> died += e }
+        try { repeat(5) { val f = ServerFinder({}, 0) { _, _ -> }; f.ask(List(200) { "127.0.0.1" }); Thread.sleep(80); f.close(); Thread.sleep(80) } } finally { Thread.setDefaultUncaughtExceptionHandler(before) }
+        assertTrue(died.isEmpty(), "$died")
+    }
 }

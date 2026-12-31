@@ -21,7 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,7 +36,7 @@ import java.util.Calendar
 import java.util.Date
 
 enum class Tab(val title: Int, val icon: Icon) {
-    RADAR(R.string.tab_radar, Icon.RADAR), CHATS(R.string.tab_chats, Icon.CHAT), HOOD(R.string.tab_room, Icon.HOOD), SETTINGS(R.string.tab_settings, Icon.GEAR)
+    RADAR(R.string.tab_radar, Icon.RADAR), CHATS(R.string.tab_chats, Icon.CHAT), HELP(R.string.help_list, Icon.RESCUE), HOOD(R.string.tab_room, Icon.HOOD), SETTINGS(R.string.tab_settings, Icon.GEAR)
 }
 
 @Composable
@@ -45,32 +45,55 @@ fun <T> dbState(initial: T, vararg keys: Any?, read: () -> T): State<T> =
 
 /** Pages above the tabs, as strings so they survive rotation. */
 private const val FILE = "file:"; private const val WIFI = "wifi"; private const val JOIN = "join"; private const val TECH = "tech"; private const val LICENSES = "licenses"; private const val LEGAL = "legal:"
-private const val REQUESTS = "requests"; private const val SHUT = "shut"; private const val CALLS = "calls"; private const val HIDDEN = "hidden"; private const val RECORD = "record"
+private const val REQUESTS = "requests"; private const val SHUT = "shut"; private const val CALLS = "calls"; private const val HIDDEN = "hidden"; private const val LOCK = "lock"; private const val RECORD = "record"
+private const val HELP = Notices.HELP; private const val HELP_PICK = "helppick"; private const val HELP_FORM = "helpform:"; private const val HELP_SOUNDS = "helpsounds"
+/** A request to open a chat with push to talk ready. */
+private const val TALK = "talk:"
+private const val DEVICES = Notices.DEVICES; private const val LINK = "link:"; private const val JOINING = "joining"; private const val RECOVERY = "recovery"
 private const val SAFETY = "safety:"; private const val WHERE = "where:"; private const val CHAT = "chat:"
 
 @Composable
-fun Root(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableStateFlow<String?>, node: Node? = null) {
+fun Root(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableStateFlow<String?>, node: Node? = null, lock: LockView = LockView(), phoneLocked: Boolean = false) {
     if (s.broken) return BrokenScreen(act::startOver)
     if (!s.loaded) { Box(Modifier.fillMaxSize().background(Field.bg)); return }
     var onboarding by rememberSaveable { mutableStateOf(false) }
-    if (s.myName == null || onboarding) { Onboarding(s, lang, act, { onboarding = it }); return }
+    if (s.myName == null || onboarding || s.devices.flow?.step == LinkFlow.Step.DONE && s.devices.flow.isNew && s.devices.flow.use == Linking.LINK) { Onboarding(s, lang, act, { onboarding = it }); return }
 
+    // Asked before the pages, because the notice's button also leads here
+    var stopping by rememberSaveable { mutableStateOf(false) }
+    val wants by chatRequest.collectAsState()
+    LaunchedEffect(wants, lock.locked) { if (lock.locked) stopping = false else if (wants == Notices.STOP) { stopping = !s.paused; chatRequest.value = null } }
+    if (stopping && !lock.locked && !phoneLocked) AlertDialog({ stopping = false }, { TextButton({ stopping = false; act.pause(true) }) { Text(str(R.string.stop_all), color = LocalBrand.current.danger) } }, dismissButton = { TextButton({ stopping = false }) { Text(str(R.string.cancel)) } },
+        title = { Text(str(R.string.stop_q), style = MaterialTheme.typography.titleLarge) }, text = { Text(str(R.string.stop_b), style = MaterialTheme.typography.bodyMedium) }, containerColor = LocalBrand.current.surface)
+
+    val keep = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val call = s.call ?: s.ended
     var folded by rememberSaveable(call?.id, call?.phase == CallPhase.INCOMING) { mutableStateOf(false) }
-    if (call != null && !folded) return CallScreen(call, s, act, db, node) { if (s.call == null) act.closeEnded() else folded = true; chatRequest.value = call.peerId }
+    // Only the page of an incoming call may cover the phone's own lock, and only while it shows
+    val over = s.call?.outgoing == false && (!folded || lock.locked)
+    LaunchedEffect(over) { act.overPhoneLock(over) }
+    if (phoneLocked && s.call == null) { Box(Modifier.fillMaxSize().background(Field.bg)); return }
+    if (lock.locked) return if (call != null) CallScreen(call, s, act, db, node, {}, true) { if (s.call == null) act.closeEnded() } else LockScreen(s, lock, act)
+    if (lock.used.isNotEmpty() && !phoneLocked) UsedNote(lock.used, act)
+    if (call != null && (!folded || phoneLocked)) return CallScreen(call, s, act, db, node, { act.closeEnded(); chatRequest.value = TALK + call.peerId }) { act.pastPhoneLock { if (s.call == null) act.closeEnded() else folded = true; chatRequest.value = call.peerId } }
     if (s.serverAsk != null) return ServerAskScreen(s.serverAsk, act)
-    if (call != null) Column(Modifier.background(Field.server)) { CallBar(call) { folded = false }; Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { Pages(s, lang, act, db, chatRequest, node) } }
-    else Pages(s, lang, act, db, chatRequest, node)
+    // The place in the pages stays while the lock or a call covers them
+    keep.SaveableStateProvider("pages") {
+        if (call != null) Column(Modifier.background(Field.server)) { CallBar(call) { folded = false }; Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { Pages(s, lang, act, db, chatRequest, node, lock) { stopping = true } } }
+        else if (s.paused) Column(Modifier.background(Field.bg)) { StoppedBar { act.pause(false) }; Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { Pages(s, lang, act, db, chatRequest, node, lock) {} } }
+        else Pages(s, lang, act, db, chatRequest, node, lock) { stopping = true }
+    }
 }
 
 @Composable
-private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableStateFlow<String?>, node: Node?) {
+private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableStateFlow<String?>, node: Node?, lock: LockView, stop: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.RADAR) }
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var talkIn by rememberSaveable { mutableStateOf<String?>(null) }
     fun open(p: String) { stack = stack + p }
     fun back() { stack = stack.dropLast(1) }
     val requested by chatRequest.collectAsState()
-    LaunchedEffect(requested) { requested?.let { stack = listOf(if (it == Notices.REQUESTS) REQUESTS else CHAT + it); chatRequest.value = null } }
+    LaunchedEffect(requested) { requested?.takeIf { it != Notices.STOP }?.let { if (it.startsWith(HELP)) { tab = Tab.HELP; stack = if (it == HELP) emptyList() else listOf(it) } else { talkIn = it.takeIf { r -> r.startsWith(TALK) }?.removePrefix(TALK); stack = listOf(if (it == Notices.REQUESTS) REQUESTS else if (it == DEVICES) DEVICES else CHAT + it.removePrefix(TALK)) }; chatRequest.value = null } }
     val top = stack.lastOrNull()
     LaunchedEffect(top) { act.opened(top?.takeIf { it.startsWith(CHAT) }?.removePrefix(CHAT)) }
 
@@ -86,35 +109,46 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
             top == REQUESTS -> RequestsScreen(s, act, db, ::back) { open(CHAT + it) }
             top == SHUT -> ShutOutScreen(s, act, db, ::back)
             top == CALLS -> CallLogScreen(s, act, db, ::back) { open(CHAT + it) }
-            top == HIDDEN -> HiddenScreen(act, ::back)
+            top == HELP_PICK -> HelpPickScreen(::back) { open(HELP_FORM + it.name) }
+            top.startsWith(HELP_FORM) -> HelpFormScreen(HelpKind.valueOf(top.removePrefix(HELP_FORM)), s, act, ::back) { stack = listOf(HELP + it) }
+            top == HELP_SOUNDS -> HelpSoundsScreen(s, act, ::back)
+            top.startsWith(HELP) -> HelpDetailScreen(top.removePrefix(HELP), s, act, ::back) { open(CHAT + it) }
+            top == DEVICES -> DevicesScreen(s, act, ::back, { use, isNew -> open("$LINK$use:$isNew") }, { open(JOINING) }) { open(RECOVERY) }
+            top == JOINING -> JoinScreen(::back) { isNew -> open("$LINK${Linking.MERGE}:$isNew") }
+            top.startsWith(LINK) -> top.removePrefix(LINK).split(':').let { (use, isNew) -> Owner(str(if (use == Linking.MERGE) R.string.join_title else R.string.dev_add), lock, act, false, ::back) { LinkScreen(use, isNew.toBoolean(), s, act, ::back) { stack = listOf(DEVICES) } } }
+            top == RECOVERY -> Owner(str(R.string.rec_title), lock, act, true, ::back) { RecoveryScreen(act, ::back) }
+            top == LOCK -> LockSettings(lock, act, ::back)
+            top == HIDDEN -> HiddenScreen(s, act, ::back)
             top == RECORD -> RecordScreen(s, ::back)
             top == LICENSES -> LicensesScreen(::back)
             top.startsWith(LEGAL) -> LegalScreen(top.removePrefix(LEGAL), lang, ::back)
             top.startsWith(SAFETY) -> SafetyScreen(top.removePrefix(SAFETY), s, act, db, ::back) { stack = emptyList() }
             top.startsWith(WHERE) -> WhereScreen(top.removePrefix(WHERE), s, act, db, ::back)
             top == CHAT + ROOM_CHAT -> RoomScreen(s, act, db, node, ::back, ::open)
-            else -> top.removePrefix(CHAT).let { id -> ChatScreen(id, s, act, db, node, ::back, { open(SAFETY + id) }, { open(it) }) { open(WHERE + it) } }
+            else -> top.removePrefix(CHAT).let { id -> ChatScreen(id, s, act, db, node, talkIn == id, { talkIn = null; back() }, { open(SAFETY + id) }, { open(it) }) { open(WHERE + it) } }
         }
         return
     }
     BackHandler(tab != Tab.RADAR) { tab = Tab.RADAR }
     val unread by dbState(0, s.revision) { db.chats().sumOf { it.unread } + db.requests().size + db.unread(ROOM_CHAT) }
+    val calls = s.help.calls(s.device)
     Column(Modifier.fillMaxSize().background(LocalBrand.current.bg)) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                Tab.RADAR -> RadarScreen(s, act, onChat = { open(CHAT + it) }, onSafety = { open(SAFETY + it) }, onTech = { open(TECH) }, onSettings = { tab = Tab.SETTINGS }, onHood = { tab = Tab.HOOD }, onChats = { tab = Tab.CHATS }, onJoin = { open(JOIN) })
+                Tab.RADAR -> { if (s.call == null && !s.paused) TopSigns(light = true); RadarScreen(s, act, stop, onChat = { open(CHAT + it) }, onSafety = { open(SAFETY + it) }, onTech = { open(TECH) }, onSettings = { tab = Tab.SETTINGS }, onHood = { tab = Tab.HOOD }, onChats = { tab = Tab.CHATS }, onJoin = { open(JOIN) }) }
                 Tab.CHATS -> ChatsScreen(s, db, { open(REQUESTS) }, { open(CALLS) }) { open(CHAT + it) }
+                Tab.HELP -> HelpScreen(s, act, { open(HELP_SOUNDS) }, { open(HELP_PICK) }) { open(HELP + it) }
                 Tab.HOOD -> HoodScreen(s, act, { open(JOIN) }, { open(WIFI) }) { open(CHAT + it) }
-                Tab.SETTINGS -> SettingsScreen(s, lang, act, db, ::open)
+                Tab.SETTINGS -> SettingsScreen(s, lock, lang, act, db, stop, ::open)
             }
         }
-        Signs(s, { open(RECORD) }) { tab = Tab.SETTINGS }
+        Signs(s, { open(DEVICES) }, { open(RECORD) }, { open(TECH) }) { tab = Tab.SETTINGS }
         HorizontalDivider(color = LocalBrand.current.divider)
         Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = 6.dp)) {
             Tab.entries.forEach { t ->
                 val c = if (t == tab) LocalBrand.current.accent else LocalBrand.current.inkSoft
                 Column(Modifier.weight(1f).heightIn(min = 64.dp).clickable(role = androidx.compose.ui.semantics.Role.Tab) { tab = t }.padding(vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                    BadgedBox({ if (t == Tab.CHATS && unread > 0) Badge(containerColor = LocalBrand.current.lamp, contentColor = LocalBrand.current.onLamp) { Text(if (unread > 99) "99+" else "$unread") } }) { Glyph(t.icon, color = c) }
+                    BadgedBox({ if (t == Tab.HELP && calls > 0) Badge(containerColor = LocalBrand.current.dangerFill, contentColor = LocalBrand.current.onDangerFill) { Text(if (calls > 99) "99+" else "$calls") } else if (t == Tab.CHATS && unread > 0) Badge(containerColor = LocalBrand.current.lamp, contentColor = LocalBrand.current.onLamp) { Text(if (unread > 99) "99+" else "$unread") } }) { Glyph(t.icon, color = c) }
                     Text(str(t.title), style = MaterialTheme.typography.labelSmall, color = c, fontWeight = if (t == tab) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -126,9 +160,12 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
 
 @Composable
 private fun Onboarding(s: NodeState, lang: String, act: Actions, busy: (Boolean) -> Unit) {
-    var step by rememberSaveable { mutableIntStateOf(if (s.myName == null) 0 else 2) }
+    var step by rememberSaveable { mutableIntStateOf(if (s.myName != null) 2 else if (s.back) 1 else 0) }
+    if (step == LINKING) return LinkScreen(Linking.LINK, true, s, act, { step = 0 }) { busy(true); step = 2 }
+    if (step == RECOVERING) return RecoverScreen(act) { step = 0 }
     var name by rememberSaveable { mutableStateOf("") }
-    BackHandler(step > 0 && s.myName == null) { step-- }
+    BackHandler(step > 0 && s.myName == null && !s.back) { step-- }
+    if (step == 0) TopSigns(light = true)
     when (step) {
         0 -> Column(Modifier.fillMaxSize().background(Field.sky).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.End) { LanguagePick(lang, true, act::language) }
@@ -142,13 +179,17 @@ private fun Onboarding(s: NodeState, lang: String, act: Actions, busy: (Boolean)
             Text(str(R.string.welcome_log), color = Field.soft, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button({ step = 1 }, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(Field.text, Field.ink)) { Text(str(R.string.start)) }
+            // Whoever has an account already must not begin a second one by mistake
+            TextButton({ step = LINKING }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(str(R.string.link_mine), color = Field.text, textAlign = TextAlign.Center) }
+            TextButton({ step = RECOVERING }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(str(R.string.rec_have), color = Field.text, textAlign = TextAlign.Center) }
             ByLine(Field.soft)
         }
-        1 -> Page(str(R.string.name_title), { step = 0 }) {
+        1 -> Page(str(R.string.name_title), if (s.back) null else ({ step = 0 })) {
+            if (s.back) Text(str(R.string.rec_back), style = MaterialTheme.typography.bodyMedium)
             Text(str(R.string.name_label), style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
             Text(str(R.string.name_hint), style = MaterialTheme.typography.bodyMedium, color = LocalBrand.current.inkSoft)
-            Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_on else R.string.visible_off), s.visible, act::visible)
+            Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_new else R.string.visible_off), s.visible, act::visible)
             Spacer(Modifier.height(24.dp))
             Primary(str(R.string.next), enabled = Card.validName(name.trim())) { busy(true); act.setName(name); step = 2 }
         }
@@ -161,6 +202,8 @@ private fun Onboarding(s: NodeState, lang: String, act: Actions, busy: (Boolean)
         }
     }
 }
+
+private const val LINKING = 10; private const val RECOVERING = 11
 
 @Composable private fun Perm(i: Icon, t: Int, b: Int) = Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(16.dp)) {
     Glyph(i, color = LocalBrand.current.accent)
@@ -195,7 +238,7 @@ fun reach(id: String, s: NodeState): String = str(when {
 private fun ChatsScreen(s: NodeState, db: Db, requests: () -> Unit, calls: () -> Unit, open: (String) -> Unit) {
     val b = LocalBrand.current
     val chats by dbState(emptyList<ChatRow>(), s.revision) { db.chats() }
-    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && !db.isBlocked(it.id) && !db.isRequest(it.id) } }
+    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && it.id != s.device && !db.isBlocked(it.id) && !db.isRequest(it.id) } }
     val waiting by dbState(0, s.revision) { db.requests().size }
     val room by dbState<Pair<ChatMessage?, Int>>(null to 0, s.revision) { db.messages(ROOM_CHAT).lastOrNull() to db.unread(ROOM_CHAT) }
     val roomName by dbState<String?>(null, s.revision, room) { room.first?.let { db.card(it.senderId)?.name } }
@@ -210,7 +253,7 @@ private fun ChatsScreen(s: NodeState, db: Db, requests: () -> Unit, calls: () ->
                     Text(str(R.string.room_title), Modifier.weight(1f), style = head(20, 30), color = Field.text)
                     if (room.second > 0) Box(Modifier.defaultMinSize(28.dp, 28.dp).clip(RoundedCornerShape(12.dp)).background(Field.server).padding(horizontal = 8.dp), Alignment.Center) { Text("${room.second}", color = Field.ink, fontWeight = FontWeight.Bold) }
                 }
-                room.first?.let { Text((if (it.mine) str(R.string.you_prefix, it.text) else "${roomName ?: str(R.string.no_card)}: ${it.text}"), color = Field.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                room.first?.let { val t = shownText(it.text, it.mine) { id -> str(id) }; Text((if (it.mine) str(R.string.you_prefix, t) else "${roomName ?: str(R.string.no_card)}: $t"), color = Field.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Text(str(R.string.room_public), style = MaterialTheme.typography.bodySmall, color = Field.soft)
             }
         }
@@ -265,13 +308,27 @@ private fun Composer(hint: String, enabled: Boolean, note: String?, voice: Pair<
     }
 }
 
+@Composable
+private fun NoCall(fix: Pair<String, () -> Unit>?, why: String, close: () -> Unit, talk: (() -> Unit)?, again: (() -> Unit)?) {
+    val t = LocalTints.current
+    Column(Modifier.fillMaxWidth().background(t.warnBg).padding(16.dp, 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp)) {
+        Text(str(R.string.nocall), style = MaterialTheme.typography.titleSmall, color = t.warnText)
+        Text(why, style = MaterialTheme.typography.bodyMedium, color = t.warnText)
+        if (fix != null) Primary(fix.first, onClick = fix.second) else if (talk != null) Primary(str(R.string.ptt_title), onClick = talk)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            if (again != null) TextButton(again, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(str(R.string.nocall_try), color = t.warnText) }
+            TextButton(close, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(str(R.string.nocall_close), color = t.warnText) }
+        }
+    }
+}
+
 /** Only radios that carry text are left. */
 private fun slowOnly(s: NodeState, id: String?) = noFast(s, id) && s.links.slow.isNotEmpty()
 private fun noRoute(s: NodeState, id: String?) = noFast(s, id) && s.links.slow.isEmpty()
 private fun noFast(s: NodeState, id: String?) = s.phase != ServerPhase.ONLINE && if (id == null) s.nearby.isEmpty() else id !in s.nearby
 
 @Composable
-private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Node?, back: () -> Unit, safety: () -> Unit, open: (String) -> Unit, where: (String) -> Unit) {
+private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Node?, talk: Boolean, back: () -> Unit, safety: () -> Unit, open: (String) -> Unit, where: (String) -> Unit) {
     val b = LocalBrand.current
     val list by dbState(emptyList<ChatMessage>(), id, s.revision) { db.messages(id) }
     val card by dbState<Card?>(null, id, s.revision) { db.card(id) }
@@ -281,8 +338,14 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
     if (asks == true) return RequestScreen(id, s, act, db, back) {}
     val unheard by dbState(emptySet<String>(), id, s.revision) { db.unheard(id).toSet() }
     val attach = rememberAttach(act)
-    if (attach.chosen.value != null) return AttachScreen(attach, id, card?.name ?: "", s.phase == ServerPhase.ONLINE, node?.maxFile ?: 0, act)
+    if (attach.chosen.value != null) return AttachScreen(attach, id, card?.name ?: "", s.phase == ServerPhase.ONLINE || id in s.links.able, node?.maxFile ?: 0, act)
     val scroll = rememberLazyListState()
+    var talking by rememberSaveable(id) { mutableStateOf(talk) }
+    /** The person asked for a call that cannot begin now. true for one with video. */
+    var noCall by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
+    val may = mayCall(id, s)
+    LaunchedEffect(may) { if (may) noCall = null }
+    fun call(video: Boolean) { if (may) act.call(id, video) else noCall = video }
     LaunchedEffect(list.size) { if (list.isNotEmpty()) { scroll.scrollToItem(list.size); act.read(id) } }
     Column(Modifier.fillMaxSize().background(b.bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(8.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,24 +355,26 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
                 Text(reach(id, s), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
             }
             if (!slowOnly(s, id) && s.canCall && card != null && !blocked && s.call == null) {
-                RoundButton(Icon.PHONE, str(R.string.voice_call), b.accent) { act.call(id, false) }
-                RoundButton(Icon.VIDEO, str(R.string.video_call), b.accent) { act.call(id, true) }
+                RoundButton(Icon.PHONE, str(R.string.voice_call), if (may) b.accent else b.outline) { call(false) }
+                RoundButton(Icon.VIDEO, str(R.string.video_call), if (may) b.accent else b.outline) { call(true) }
             }
             RoundButton(Icon.LOCK, str(R.string.safety), b.accent, safety)
         }
-        if (noRoute(s, id)) Alert(str(R.string.no_route), str(R.string.no_route_b), null) {}
+        noCall?.let { video -> NoCall(when { s.paused -> str(R.string.turn_on) to { act.pause(false) }; !s.serverOn -> str(R.string.ways_server_on) to { act.serverWay(true) }; else -> null }, whyNoCall(id, card?.name ?: str(R.string.unknown_person), s), { noCall = null }, if (s.canRecord) ({ noCall = null; talking = true }) else null,
+            // The server may not have told us yet that the person came
+            if (s.phase == ServerPhase.ONLINE) ({ noCall = null; act.call(id, video) }) else null) }
+        if (noCall == null && !s.paused && noRoute(s, id)) Alert(str(R.string.no_route), str(R.string.no_route_b), null) {}
         if (slowOnly(s, id)) SlowBar(s)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), scroll, contentPadding = PaddingValues(16.dp, 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Glyph(Icon.LOCK, size = 16.dp, color = b.inkSoft); Text(str(R.string.encrypted), style = MaterialTheme.typography.bodySmall, color = b.inkSoft) } }
             items(list, key = { it.key }) { m ->
                 Bubble(m, where, node, m.key in unheard, act, open, s.links.slow.firstOrNull().takeIf { slowOnly(s, id) })
                 if (m.key == list.last().key && m.mine && m.status != Status.DELIVERED && list.none { !it.mine || it.status == Status.DELIVERED }) Text(str(R.string.first_hint), Modifier.fillMaxWidth().padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
-                if (m.text == Engine.MISSED && !m.mine && s.canCall && s.call == null && !blocked) TextButton({ act.call(id, false) }) { Text(str(R.string.call)) }
+                if (m.text == Engine.MISSED && !m.mine && s.canCall && s.call == null && !blocked) TextButton({ call(false) }) { Text(str(R.string.call)) }
             }
         }
-        var talking by rememberSaveable(id) { mutableStateOf(false) }
         // The panel stays while a press lasts, even if a call or a block arrives
-        if (s.talk.to == id || talking && s.canRecord && !slowOnly(s, id) && card != null && !blocked) TalkPanel(s.talk, id, s.phase == ServerPhase.ONLINE && id in s.online, micAllowed(), { p -> db.card(p)?.name },
+        if (s.talk.to == id || talking && s.canRecord && !slowOnly(s, id) && card != null && !blocked) TalkPanel(s.talk, id, mayCall(id, s), micAllowed(), { p -> db.card(p)?.name },
             PttActions({ act.talk { press(id) } }, { act.talk { letGo(it) } }, { act.talk { cancelling(it) } }, act::allowMic, { talking = false }))
         else Composer(str(if (blocked) R.string.blocked_hint else R.string.write), card != null && !blocked, null, null, id, attach.takeIf { !slowOnly(s, id) }, { open("$WIFI:$id") }, if (s.canRecord && !slowOnly(s, id)) ({ talking = true }) else null) { act.send(id, it) }
     }
@@ -330,16 +395,19 @@ private fun Bubble(m: ChatMessage, where: (String) -> Unit, node: Node?, fresh: 
         }
         val time = clock(m.timeMs)
         if (m.mine) Text(if (saved && slow != null && !m.text.startsWith(Engine.VOICE) && !m.text.startsWith(Engine.FILE)) str(R.string.st_slow, str(viaName(slow))) else status(m), Modifier.clip(RoundedCornerShape(8.dp)).clickable { where(m.key) }.heightIn(min = 32.dp).padding(6.dp, 6.dp), style = MaterialTheme.typography.labelSmall, color = if (m.status == Status.ON_WAY) b.accent else if (m.status == Status.EXPIRED) b.danger else b.inkSoft)
-        else Text(if (m.via == ServerClient.VIA) time else "$time · ${str(R.string.via, str(viaName(m.via)))}", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
+        else Text(if (plain(m.via)) time else "$time · ${str(R.string.via, str(viaName(m.via)))}", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
     }
 }
+
+/** Whether there is nothing to say of the way: the server is the usual one, and of what another device of mine told, this phone knows no way. */
+private fun plain(via: String) = via.isEmpty() || via == ServerClient.VIA || via == Family.MAIN || via == Family.DEVICE
 
 @Composable
 fun status(m: ChatMessage) = when (m.status) {
     Status.SAVED -> str(R.string.st_saved)
     Status.EXPIRED -> str(R.string.st_expired)
-    Status.ON_WAY -> str(if (m.via == ServerClient.VIA) R.string.st_server else R.string.st_way)
-    else -> str(if (m.via == ServerClient.VIA) R.string.st_delivered else R.string.st_delivered_via, str(viaName(m.via)))
+    Status.ON_WAY -> str(if (m.via == ServerClient.VIA) R.string.st_server else if (plain(m.via)) R.string.st_sent else R.string.st_way)
+    else -> if (plain(m.via)) str(R.string.st_delivered) else str(R.string.st_delivered_via, str(viaName(m.via)))
 }
 
 @Composable
@@ -367,7 +435,7 @@ private fun RoomScreen(s: NodeState, act: Actions, db: Db, node: Node?, back: ()
                         }
                         val ms = Engine.voiceMs(m.text)
                         val file = chat.lockdown.core.FileNote.fromText(m.text)
-                        if (file != null) FileCard(m, file, node, act) { open(FILE + m.text) } else if (ms != null) VoiceRow(m.key, ms, false, node, act) else Text(shownText(m.text, m.mine) { str(it) })
+                        if (m.text.startsWith(Engine.HELP)) HelpLine(m.text.removePrefix(Engine.HELP), s) { open(HELP + it) } else if (file != null) FileCard(m, file, node, act) { open(FILE + m.text) } else if (ms != null) VoiceRow(m.key, ms, false, node, act) else Text(shownText(m.text, m.mine) { str(it) })
                         if (m.mine && m.status == Status.SAVED) Text(str(R.string.st_saved), style = MaterialTheme.typography.labelSmall, color = b.inkSoft)
                     }
                 }
@@ -386,8 +454,9 @@ private fun WhereScreen(key: String, s: NodeState, act: Actions, db: Db, back: (
         Text(shownText(msg.text, true) { str(it) }, Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LocalBrand.current.bubbleMine).padding(15.dp, 10.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         Step(true, str(R.string.w_phone), clock(msg.timeMs))
-        if (msg.status == Status.ON_WAY || msg.via == ServerClient.VIA) Step(true, str(if (msg.via == ServerClient.VIA) R.string.w_server else R.string.w_near), "")
+        if (msg.via == ServerClient.VIA || msg.status == Status.ON_WAY && !plain(msg.via)) Step(true, str(if (msg.via == ServerClient.VIA) R.string.w_server else R.string.w_near), "")
         Step(msg.status == Status.DELIVERED, status(msg).takeIf { msg.status == Status.DELIVERED } ?: str(R.string.w_not_yet), "")
+        if (msg.via == Family.MAIN) Text(str(R.string.dev_via_main))
         if (msg.status == Status.EXPIRED) { Text(str(R.string.w_expired)); Primary(str(R.string.resend)) { act.resend(key); back() } }
         else if (msg.status != Status.DELIVERED) Text(str(R.string.w_keep, "${s.keepDays}"), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalBrand.current.surfaceRaised).padding(16.dp, 14.dp), style = MaterialTheme.typography.bodyMedium)
         Text(str(R.string.w_read), style = MaterialTheme.typography.bodySmall, color = LocalBrand.current.inkSoft)
@@ -426,6 +495,7 @@ private fun SafetyScreen(id: String, s: NodeState, act: Actions, db: Db, back: (
 
 @Composable
 fun phaseText(s: NodeState) = when (s.phase) {
+    ServerPhase.OFF -> str(if (s.paused) R.string.stopped else R.string.ph_off)
     ServerPhase.NONE -> str(R.string.ph_none)
     ServerPhase.NO_WIFI -> str(R.string.ph_nowifi)
     ServerPhase.SEARCHING -> str(R.string.ph_search)
@@ -486,7 +556,7 @@ fun manualAddress(t: String): ServerInfo? {
 // ---- Settings and technologies ----
 
 @Composable
-private fun SettingsScreen(s: NodeState, lang: String, act: Actions, db: Db, open: (String) -> Unit) {
+private fun SettingsScreen(s: NodeState, lock: LockView, lang: String, act: Actions, db: Db, stop: () -> Unit, open: (String) -> Unit) {
     val b = LocalBrand.current
     var name by rememberSaveable(s.myName) { mutableStateOf(s.myName.orEmpty()) }
     val carried by dbState(0, s.revision) { db.carriedForOthers() }
@@ -496,11 +566,14 @@ private fun SettingsScreen(s: NodeState, lang: String, act: Actions, db: Db, ope
             s.update?.let { UpdateCard(it, act) }
             OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(str(R.string.name)) }, singleLine = true, shape = RoundedCornerShape(12.dp))
             if (name.trim() != s.myName) Primary(str(R.string.save_name), enabled = Card.validName(name.trim())) { act.setName(name) }
+            Toggle(str(R.string.flow), str(if (s.paused) R.string.stopped_b else R.string.flow_on), !s.paused) { if (it) act.pause(false) else stop() }
             OpenToPick(s.openTo, act::openTo)
+            Quiet(str(if (lock.on) R.string.lock_is_on else R.string.lock)) { open(LOCK) }
+            Quiet(str(R.string.dev_title)) { open(DEVICES) }
             Quiet(str(R.string.shut_out)) { open(SHUT) }
             Quiet(str(R.string.call_log)) { open(CALLS) }
             Toggle(str(R.string.hide_mode), str(if (s.hidden) R.string.hidden_is_on else R.string.hidden_is_off), s.hidden) { if (it) open(HIDDEN) else act.hidden(false) }
-            if (!s.hidden) Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_on else R.string.visible_off), s.visible, act::visible)
+            if (!s.hidden) Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_new else R.string.visible_off), s.visible, act::visible)
             s.bluetoothProblem?.let { Text(str(it), style = MaterialTheme.typography.bodyMedium, color = b.danger) }
             if (!s.hidden) Toggle(str(R.string.relay), str(R.string.relay_b), s.relay, act::relay)
             if (carried > 0) Text(str(R.string.carrying, "$carried"), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
@@ -547,7 +620,7 @@ private fun LegalScreen(which: String, lang: String, back: () -> Unit) {
 }
 
 /** Words for messages that carry a mark instead of text. */
-inline fun shownText(text: String, mine: Boolean = false, str: (Int) -> String) = Engine.voiceMs(text)?.let { str(R.string.voice_msg).replace("%1\$s", clockOf(it)) } ?: if (text.startsWith(Engine.WIFI)) str(R.string.wifi_net) else if (text.startsWith(Engine.FILE)) chat.lockdown.core.FileNote.fromText(text).let { n -> if (n?.isPicture == true) str(R.string.photo) else if (n?.isVideo == true) str(R.string.video) else n?.name ?: str(R.string.a_file) } else when (text) {
+inline fun shownText(text: String, mine: Boolean = false, str: (Int) -> String) = Engine.voiceMs(text)?.let { str(R.string.voice_msg).replace("%1\$s", clockOf(it)) } ?: if (text.startsWith(Engine.HELP)) str(R.string.help_line) else if (text.startsWith(Engine.WIFI)) str(R.string.wifi_net) else if (text.startsWith(Engine.FILE)) chat.lockdown.core.FileNote.fromText(text).let { n -> if (n?.isPicture == true) str(R.string.photo) else if (n?.isVideo == true) str(R.string.video) else n?.name ?: str(R.string.a_file) } else when (text) {
     "" -> str(R.string.unreadable)
     Engine.MISSED -> str(if (mine) R.string.missed_mine else R.string.missed)
     Engine.UNSUPPORTED -> str(R.string.unsupported)

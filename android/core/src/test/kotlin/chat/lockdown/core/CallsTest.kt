@@ -156,4 +156,61 @@ class CallsTest {
         // A weak link still has to prove itself
         assertEquals(Level.CHAT, p.update(.5, 50, 100, 13_000)); assertEquals(Level.CHAT, p.update(0.0, 50, 100, 14_000))
     }
+
+    // ---- Several devices of one person ----
+
+    /** The phones a and b2 have what a real pair would have after linking: b is the person, b2 a further device. */
+    private inner class Two : Calls.Host {
+        val w = World(); val new = Phone(w, "b2")
+        val a = Dev(w.a); val b = Dev(w.b); val b2 = Dev(new); val c = Dev(w.c); val all = listOf(a, b, b2, c)
+        inner class Dev(val p: Phone) : Calls.Host by p {
+            val engine = Engine(p.me, p.store, { w.clock }); val f get() = engine.family
+            var view: CallView? = null; var ended: CallView? = null; var online = true
+            val calls = Calls(p.me, p.store, { w.clock }, w::later, this, f)
+            init { f.host = object : Family.Host { override fun card() = p.card } }
+            override fun live(to: String, priority: Int, data: ByteArray): Boolean { val y = all.first { it.p.me.id == to }; if (!y.online) w.later(10) { calls.onNotOnline(to) } else w.later(40) { y.calls.onLive(p.me.id, data) }; return true }
+            override fun askPath(to: String) {}
+            override fun changed(v: CallView?) { view = v }
+            override fun finished(v: CallView) { ended = v }
+        }
+        init {
+            for (x in all) for (y in all) if (y !== b2) x.p.store.putCard(y.p.card)
+            b.f.add(DeviceEntry.consent(b.p.me.id, b2.p.me, w.clock), b2.p.card); b2.f.join(b.f.list!!, listOf(b.p.card))
+            a.f.learn(b.f.list!!, listOf(b.p.card, b2.p.card)); c.f.learn(b.f.list!!, listOf(b.p.card, b2.p.card))
+        }
+        override fun live(to: String, priority: Int, data: ByteArray) = true
+        override fun askPath(to: String) {}; override fun videoBacklog() = 0L; override fun best() = Level.VIDEO; override fun changed(v: CallView?) {}
+        override fun audio(opus: ByteArray, seq: Long) {}; override fun picture(h264: ByteArray) {}; override fun wantWholePicture() {}; override fun finished(v: CallView) {}
+    }
+
+    @Test fun everyDeviceRingsAndOneTakesTheCall() = with(Two()) {
+        a.calls.dial(b.p.me.id, true); w.run(500)
+        for (x in listOf(b, b2)) { assertEquals(CallPhase.INCOMING, x.view?.phase); assertEquals(a.p.me.id, x.view?.peerId) }
+        b2.calls.accept(false); w.run(500)
+        assertEquals(CallPhase.ACTIVE, a.view?.phase); assertEquals(b.p.me.id, a.view?.peerId); assertEquals(b2.p.me.id, a.view?.device); assertEquals(CallEnd.ELSEWHERE, b.ended?.end); assertNull(b.view)
+        val heard = b2.p.heard; a.calls.sendAudio(ByteArray(60)); w.run(100); assertEquals(heard + 1, b2.p.heard); assertEquals(0, b.p.heard)
+        // The other device cannot end it
+        w.run(12_000); assertEquals(CallPhase.ACTIVE, a.view?.phase); b2.calls.hangUp(); w.run(200); assertEquals(CallEnd.HUNG_UP, a.ended?.end)
+    }
+
+    @Test fun aDeviceThatIsAwayOrRefuses() = with(Two()) {
+        b.online = false; a.calls.dial(b.p.me.id, false); w.run(500); assertEquals(CallPhase.RINGING, a.view?.phase); assertEquals(CallPhase.INCOMING, b2.view?.phase)
+        b.online = true; w.run(3000); assertEquals(CallPhase.INCOMING, b.view?.phase, "it comes back while the other one rings")
+        b.calls.hangUp(); w.run(500); assertEquals(CallEnd.REJECTED, a.ended?.end); assertEquals(CallEnd.ELSEWHERE, b2.ended?.end)
+        for (x in listOf(b, b2)) x.online = false; a.ended = null; a.calls.dial(b.p.me.id, false); w.run(500); assertEquals(CallEnd.OFFLINE, a.ended?.end)
+        for (x in listOf(b, b2)) x.online = true; a.ended = null; b.ended = null; a.calls.dial(b.p.me.id, false); w.run(500); a.calls.hangUp(); w.run(200); assertNull(b.view); assertNull(b2.view); assertEquals(CallEnd.NO_ANSWER, b2.ended?.end)
+        // One is in a call already, and the other still rings
+        c.calls.dial(b.p.me.id, false); w.run(300); b.calls.accept(false); w.run(300); a.ended = null; a.calls.dial(b.p.me.id, false); w.run(500)
+        assertNull(a.ended); b2.calls.accept(false); w.run(300); assertEquals(CallPhase.ACTIVE, a.view?.phase); assertEquals(CallPhase.ACTIVE, c.view?.phase)
+    }
+
+    @Test fun aLinkedDeviceCallsAsThePerson() = with(Two()) {
+        // C's app has no list of its own, but A's has
+        a.f.connected(); a.f.unknown(); b2.calls.dial(a.p.me.id, false); w.run(300); assertNull(b2.view, "without a list of theirs it says so"); assertTrue(b2.calls.cannot(a.p.me.id))
+        b2.f.learn(a.f.list!!, listOf(a.p.card)); b2.calls.dial(a.p.me.id, false); w.run(300)
+        assertEquals(b.p.me.id, a.view?.peerId); a.calls.accept(false); w.run(300); assertEquals(CallPhase.ACTIVE, b2.view?.phase); b2.calls.hangUp(); w.run(200); assertNull(a.view)
+        // Both call at once: the smaller account decides, whichever device it is
+        a.calls.dial(b.p.me.id, false); b2.calls.dial(a.p.me.id, false); w.run(3000)
+        assertEquals(CallPhase.ACTIVE, a.view?.phase); assertEquals(CallPhase.ACTIVE, b2.view?.phase); assertEquals(a.view?.id, b2.view?.id); assertNull(b.view)
+    }
 }

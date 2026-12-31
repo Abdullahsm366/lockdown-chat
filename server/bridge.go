@@ -187,6 +187,8 @@ type radioNews struct {
 	State   string `json:"state"`
 	Near    int    `json:"near"`
 	Waiting int    `json:"waiting"`
+
+	List []nearSeen `json:"list,omitempty"` // for a person's radar
 }
 
 type pipe struct {

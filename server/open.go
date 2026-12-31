@@ -26,7 +26,7 @@ const (
 	oldCert   = "tls.pem"
 )
 
-var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices, bReqs, bReqHide}
+var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices, bReqs, bReqHide, bDevs, bDevSeq, bDevOf, bMerge}
 
 func isFile(path string) bool { fi, err := os.Stat(path); return err == nil && fi.Mode().IsRegular() }
 
@@ -68,7 +68,7 @@ func openStore(dir string, keep time.Duration) (_ *Store, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.db = &DB{raw, v}
+	s.db, s.pageSize = &DB{raw, v}, raw.Info().PageSize
 	err = s.db.Update(func(tx *Tx) error {
 		fresh := tx.Tx.Bucket(bMeta) == nil
 		for _, b := range allBuckets {
@@ -89,12 +89,18 @@ func openStore(dir string, keep time.Duration) (_ *Store, err error) {
 			if err := leap(tx); err != nil {
 				return err
 			}
-			return repairVec(tx, s.set.Seed)
+			if err := repairVec(tx, s.set.Seed); err != nil {
+				return err
+			}
+			return s.readDevs(tx)
 		}
 		if !fresh { // never start over as a new server on top of data that is there
 			return errDataKey
 		}
 		if err := meta.Put([]byte("vec"), []byte("2")); err != nil {
+			return err
+		}
+		if err := meta.Put([]byte("devs"), []byte("1")); err != nil {
 			return err
 		}
 		s.set = Settings{Seed: randomBytes(32), JoinCode: newCode(12), Join: "open", NetKey: newCode(16)}

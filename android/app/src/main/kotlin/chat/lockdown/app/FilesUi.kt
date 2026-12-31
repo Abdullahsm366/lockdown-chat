@@ -136,10 +136,10 @@ fun FileCard(m: ChatMessage, n: FileNote, node: Node?, act: Actions, sample: Map
             RoundButton(Icon.CLOSE, str(R.string.cancel), b.inkSoft) { act.stopFile(m.key) }
         } else {
             val word = when (p?.state) {
-                Transfers.State.WAITING -> if (p.done > 0) str(R.string.stopped_at, sizeOf(p.done), sizeOf(p.size)) else if (out) str(R.string.file_turn) else str(R.string.file_later)
+                Transfers.State.WAITING -> if (p.done > 0) str(R.string.stopped_at, sizeOf(p.done), sizeOf(p.size)) else if (out) str(R.string.file_turn) else str(if (n.phone) R.string.file_near else R.string.file_later)
                 Transfers.State.LIMIT -> str(R.string.day_limit)
                 Transfers.State.TOO_BIG -> str(R.string.too_big_here)
-                Transfers.State.GONE -> str(R.string.file_gone)
+                Transfers.State.GONE -> str(if (n.phone) R.string.file_near_gone else R.string.file_gone)
                 Transfers.State.FAILED -> str(if (out) R.string.cannot_open else R.string.file_failed)
                 else -> null
             }

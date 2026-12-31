@@ -22,7 +22,7 @@ data class Beacon(
         fun isIpv4(s: String) = IP.matchEntire(s)?.groupValues?.drop(1)?.all { it.toInt() <= 255 } == true
 
         fun fromJson(raw: ByteArray): Beacon? = try {
-            val o = JSONObject(String(raw)); val a = o.getJSONArray("ips")
+            val o = Outside.obj(String(raw)); val a = o.getJSONArray("ips")
             if (o.optString("app") != "lockdownchat") null
             else Beacon(o.getString("id"), o.optString("name"), List(minOf(a.length(), 9)) { a.getString(it) }, o.getInt("tls"), o.optInt("http"), o.getString("fp"), o.optString("join"), o.optString("host"), o.optString("n"), o.getString("sig")).takeIf { it.valid() }
         } catch (_: JSONException) { null }

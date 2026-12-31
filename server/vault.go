@@ -307,16 +307,7 @@ func dataKey(dir string, fresh bool) (key []byte, done func() error, err error) 
 	done = func() error { return nil }
 	raw, err := os.ReadFile(path)
 	if err == nil {
-		how, rest, _ := strings.Cut(strings.TrimSpace(string(raw)), " ")
-		key, err = hex.DecodeString(rest)
-		switch {
-		case err != nil || how == "plain":
-		case how == keyGuard:
-			key, err = unguard(key)
-		default:
-			err = errors.New("the key belongs to another kind of system")
-		}
-		if err == nil && len(key) == 32 {
+		if key, err = parseKey(raw); err == nil {
 			return key, done, nil
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -327,6 +318,23 @@ func dataKey(dir string, fresh bool) (key []byte, done func() error, err error) 
 	}
 	key = randomBytes(32)
 	return key, done, saveKey(path, key)
+}
+
+// parseKey reads the content of a key file.
+func parseKey(raw []byte) ([]byte, error) {
+	how, rest, _ := strings.Cut(strings.TrimSpace(string(raw)), " ")
+	key, err := hex.DecodeString(rest)
+	switch {
+	case err != nil || how == "plain":
+	case how == keyGuard:
+		key, err = unguard(key)
+	default:
+		err = errors.New("the key belongs to another kind of system")
+	}
+	if err == nil && len(key) != 32 {
+		err = errors.New("the key has the wrong length")
+	}
+	return key, err
 }
 
 // keyHelp tells the owner what to do when the data does not open.

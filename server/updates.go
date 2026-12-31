@@ -46,12 +46,13 @@ var (
 	errSlow    = errors.New("another server is faster")
 )
 
-// Updates keeps the newest signed release of the phone app and of this program, and passes them on.
+// Updates keeps the newest signed release of the phone app and of the two programs for computers, and passes them on.
 // It never installs anything by itself. What arrives is trusted for its signature, not for who sent it.
 type Updates struct {
 	dir     string
 	keys    []ed25519.PublicKey
 	edition string
+	self    string // the product that this program is; it never installs another one
 	mesh    *Mesh
 	wake    map[string]chan struct{} // by product
 
@@ -80,10 +81,10 @@ type target struct {
 
 const untried = math.MaxInt64
 
-var products = []string{releases.Android, releases.Server}
+var products = []string{releases.Android, releases.Server, releases.Messages}
 
 func newUpdates(dir string, mesh *Mesh) *Updates {
-	u := &Updates{dir: dir, keys: releases.Keys(), edition: edition, mesh: mesh, wake: map[string]chan struct{}{},
+	u := &Updates{dir: dir, keys: releases.Keys(), edition: edition, self: product, mesh: mesh, wake: map[string]chan struct{}{},
 		held: map[string]releases.Item{}, target: map[string]*target{}, drop: map[string]context.CancelFunc{}, puts: map[string]*sending{}, owner: map[string]string{}, said: map[string]time.Time{}}
 	for _, p := range products {
 		u.wake[p] = make(chan struct{}, 1)
@@ -564,7 +565,7 @@ func (u *Updates) Import(path string) (out []releases.Release, err error) {
 
 // ImportBeside takes update files that were put next to the program.
 func (u *Updates) ImportBeside(dir string) {
-	list, _ := filepath.Glob(filepath.Join(dir, "lockdown-update*.zip"))
+	list, _ := filepath.Glob(filepath.Join(dir, "lockdown*update*.zip"))
 	for _, f := range list {
 		if _, err := u.Import(f); err != nil && err != errOld {
 			log.Printf("updates: %s: %v", filepath.Base(f), err)
@@ -798,7 +799,7 @@ func (u *Updates) View() obj {
 	defer u.mu.Unlock()
 	out := obj{}
 	for p, h := range u.held {
-		out[p] = obj{"version": h.Release.Version, "at": h.Release.At, "notes": h.Release.Notes, "newer": p == releases.Server && h.Release.Code > releases.CodeOf(version)}
+		out[p] = obj{"version": h.Release.Version, "at": h.Release.At, "notes": h.Release.Notes, "newer": p == u.self && h.Release.Code > releases.CodeOf(version)}
 	}
 	coming := []obj{}
 	for p, t := range u.target {

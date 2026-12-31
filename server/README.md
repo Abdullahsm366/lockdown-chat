@@ -1,6 +1,8 @@
 # Lockdown Chat server
 
-One program for Windows, macOS and Linux. It stores and delivers messages for nearby phones without internet, and joins the other servers of a neighbourhood into one network. Its control page opens in the computer's own browser.
+This source builds two programs. **Lockdown Server** is the server of a house, for Windows, macOS and Linux. **Lockdown Chat** is the app for writing from a computer, for Windows only so far; it has [its own section](#lockdown-chat-for-windows). Either one works without the other.
+
+The server stores and delivers messages for nearby phones without internet, and joins the other servers of a neighbourhood into one network. Its control page opens in the computer's own browser.
 
 ## Start
 
@@ -99,10 +101,23 @@ Reserve the computer's address in the router's settings (DHCP). If the address c
 
 The data folder is `%AppData%\LockdownChatServer` on Windows, `~/Library/Application Support/LockdownChatServer` on macOS and `~/.config/LockdownChatServer` on Linux. It holds the server's keys. Do not send it to anyone.
 
+## Lockdown Chat for Windows
+
+This is a program of its own: `lockdown-chat-windows.zip`, or `lockdown-chat-windows-arm.zip` for Windows on ARM. Extract it to a folder that stays, then open the program. It has an account on this computer, opens in the browser on this computer only, and keeps its data in `%AppData%\LockdownChat`, apart from the server's.
+
+- **On the same computer as Lockdown Server** both run at once, and either one can be closed or deleted without the other. The computer has one Bluetooth and one hotspot. While the server runs they belong to it, and it passes the messages on. When it is closed, Lockdown Chat uses them itself.
+- **From 0.11.0 or earlier**, where one program did both: start Lockdown Chat once. It closes the messages in the earlier program and takes over the account and the messages. Nothing is copied or lost. If the messages are locked, unlock and close them first. Until you do this, the server program still opens them.
+- **Updates** come from the server it is connected to. Or close it and put the new file in place of the old one. Each program takes only its own updates.
+
+- **Calls and voice messages** need a browser that can encode sound and pictures itself, such as Chrome or Edge, and a server. They do not go over Bluetooth.
+- **Several devices:** "My account" links up to four more devices to an account. Messages arrive on all of them. A phone can be linked when its app offers it.
+- **Joining two accounts** of one person counts after at least three days, and until then either device can stop it.
+
 ## Security
 
-The "Security" page of the control page has three things, for this computer only:
+The "Security" page of the control page has these things, for this computer only:
 
+- **The lock of the control page** is off until you turn it on. Choose a PIN or a password, and add face or fingerprint if you like; either one opens the page. The page locks by itself when it is not used, and while it is locked the server keeps running. Face and fingerprint work through Windows Hello or Touch ID, at the address `http://localhost`, not on Linux. After five wrong attempts you have to wait, longer each time. If you forget the PIN, the recovery code opens the page and turns the lock off. The lock keeps other people at this computer out of the page. It does not stop someone who uses your own account and changes the program's files.
 - **The security log** is always on: who joined, blocks, refused logins, changed rules, linked computers and updates. Entries are erased after 30 days.
 - **Calls and devices** is off until you turn it on: who called whom, when, for how long, voice or video, and the IP address, MAC address, model, system and app version of each login. Members are told in the app and must agree before they connect. Apps from before this version connect without being recorded, so the list is never complete. Calls and messages themselves are never recorded, and the server cannot read them.
 - **Stored data** is encrypted. On Windows the key is tied to your Windows account. **Write the recovery code down**: you need it after Windows is installed again, or on another computer. On macOS and Linux the key is a file in the data folder, so use the system's own disk encryption against theft.
@@ -133,7 +148,7 @@ go test ./...
 
 ## Updates
 
-A server passes new versions of itself and of the Android app to linked servers and to phones, without internet. To bring one in, download `lockdown-update-….zip` anywhere, then use **Add an update file** under "Settings", or put it next to the program before starting it. One house is enough for the whole neighbourhood. Installing always needs the owner's click.
+A server passes new versions of itself, of Lockdown Chat for Windows and of the Android app to linked servers and to phones, without internet. To bring one in, download `lockdown-update-….zip` anywhere, then use **Add an update file** under "Settings", or put it next to the program before starting it. One house is enough for the whole neighbourhood. Installing always needs the owner's click.
 
 The program never looks for updates on the internet.
 
@@ -142,10 +157,13 @@ Making an update (the private key is not in this repository):
 ```
 sh build.sh
 go run ./tools/release sign -key release.key -product server -version 1.2.3 -notes "What is new" -out server.release.json dist/lockdown-server-*
+go run ./tools/release sign -key release.key -product messages -version 1.2.3 -notes "What is new" -out messages.release.json dist/lockdown-chat-windows*.zip
 go run ./tools/release sign -key release.key -product android -version 1.2.3 -code 7 -out android.release.json lockdown-chat-1.2.3.apk
 go run ./tools/release bundle -out lockdown-update-1.2.3.zip -dir FOLDER_WITH_THE_FILES server.release.json android.release.json
 go run ./tools/release check lockdown-update-1.2.3.zip
 ```
+
+Put the release of Lockdown Chat in a file of its own, such as `lockdown-chat-update-1.2.3.zip`: servers up to 0.11 refuse a file with a product that they do not know.
 
 A fork has to put its own public key in `releases/keys.go`: `go run ./tools/release keygen -out FOLDER` makes a pair.
 

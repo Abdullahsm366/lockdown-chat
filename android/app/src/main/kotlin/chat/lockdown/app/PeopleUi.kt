@@ -126,10 +126,15 @@ private fun fullTime(ms: Long): String {
 // ---- Hidden mode and servers that need an answer ----
 
 @Composable
-fun HiddenScreen(act: Actions, back: () -> Unit) = Page(str(R.string.hide_mode), back) {
+fun HiddenScreen(s: NodeState, act: Actions, back: () -> Unit) = Page(str(R.string.hide_mode), back) {
+    val mine = s.help.list.filter { it.from == s.device && !it.ended }
     Text(str(R.string.hidden_1)); Text(str(R.string.hidden_2)); Text(str(R.string.hidden_3)); Text(str(R.string.hidden_4))
     Spacer(Modifier.height(8.dp))
-    Primary(str(R.string.hidden_on)) { act.hidden(true); back() }
+    if (mine.isNotEmpty()) {
+        Text(str(R.string.hidden_help), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalTints.current.warnBg).padding(16.dp, 12.dp), color = LocalTints.current.warnText)
+        Primary(str(R.string.hidden_help_go)) { mine.forEach { act.changeHelp(it.key, HelpState.DONE) }; act.hidden(true); back() }
+        Quiet(str(R.string.hidden_on)) { act.hidden(true); back() }
+    } else Primary(str(R.string.hidden_on)) { act.hidden(true); back() }
     Quiet(str(R.string.cancel), onClick = back)
 }
 
@@ -158,12 +163,16 @@ fun RecordScreen(s: NodeState, back: () -> Unit) = Page(str(R.string.record_sign
 
 /** Lasting signs above the tabs. */
 @Composable
-fun Signs(s: NodeState, record: () -> Unit, hidden: () -> Unit) {
-    @Composable fun sign(i: Icon, t: Int, go: () -> Unit) = Row(Modifier.fillMaxWidth().background(LocalTints.current.warnBg).clickable(role = Role.Button, onClick = go).heightIn(min = 40.dp).padding(16.dp, 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Glyph(i, size = 20.dp, color = LocalTints.current.warnText); Text(str(t), style = MaterialTheme.typography.bodyMedium, color = LocalTints.current.warnText)
+fun Signs(s: NodeState, devices: () -> Unit, record: () -> Unit, ways: () -> Unit, hidden: () -> Unit) {
+    @Composable fun sign(i: Icon, t: String, go: () -> Unit) = Row(Modifier.fillMaxWidth().background(LocalTints.current.warnBg).clickable(role = Role.Button, onClick = go).heightIn(min = 40.dp).padding(16.dp, 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Glyph(i, size = 20.dp, color = LocalTints.current.warnText); Text(t, style = MaterialTheme.typography.bodyMedium, color = LocalTints.current.warnText)
     }
-    if (s.record != null) sign(Icon.WARN, R.string.record_sign, record)
-    if (s.hidden) sign(Icon.LOCK, R.string.hidden_sign, hidden)
+    if (s.devices.gone) sign(Icon.WARN, str(R.string.dev_gone), devices)
+    s.devices.news.firstOrNull()?.let { (d, _) -> sign(Icon.WARN, str(R.string.dev_new, "\u2068${d.name.ifEmpty { str(R.string.dev_unnamed) }}\u2069"), devices) }
+    if (s.devices.joining.isNotEmpty()) sign(Icon.WARN, str(R.string.join_title), devices)
+    if (s.record != null) sign(Icon.WARN, str(R.string.record_sign), record)
+    if (!s.paused && !s.anyWay) sign(Icon.WARN, str(R.string.no_way_sign), ways)
+    if (s.hidden) sign(Icon.LOCK, str(R.string.hidden_sign), hidden)
 }
 
 @Composable

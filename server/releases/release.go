@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	Android = "android"
-	Server  = "server"
+	Android  = "android"
+	Server   = "server"
+	Messages = "messages" // the program for the person at a computer
 
 	context     = "LDC1-release\n" // so that this key's signature can never be taken for anything else
 	manifestExt = ".release.json"
@@ -41,7 +42,7 @@ var (
 
 type File struct {
 	Name   string `json:"name"`
-	System string `json:"system,omitempty"` // Go's names, for server programs
+	System string `json:"system,omitempty"` // Go's names, for programs of computers
 	Arch   string `json:"arch,omitempty"`
 	Size   int64  `json:"size"`
 	SHA256 string `json:"sha256"`
@@ -51,7 +52,7 @@ type Release struct {
 	Product string `json:"product"`
 	Edition string `json:"edition"` // a build takes updates of its own edition only
 	Version string `json:"version"`
-	Code    int64  `json:"code"` // grows with every release; Android's versionCode, or CodeOf(version) for the server
+	Code    int64  `json:"code"` // grows with every release; Android's versionCode, or CodeOf(version) for the programs of computers
 	At      int64  `json:"at"`   // for display only
 	Notes   string `json:"notes,omitempty"`
 	Files   []File `json:"files"`
@@ -88,8 +89,8 @@ func CodeOf(version string) int64 {
 }
 
 func (r Release) check() error {
-	if r.Product != Android && r.Product != Server || !editionRe.MatchString(r.Edition) || r.Code < 1 || CodeOf(r.Version) == 0 ||
-		r.Product == Server && r.Code != CodeOf(r.Version) || len(r.Notes) > maxNotes || !utf8.ValidString(r.Notes) ||
+	if r.Product != Android && r.Product != Server && r.Product != Messages || !editionRe.MatchString(r.Edition) || r.Code < 1 || CodeOf(r.Version) == 0 ||
+		r.Product != Android && r.Code != CodeOf(r.Version) || len(r.Notes) > maxNotes || !utf8.ValidString(r.Notes) ||
 		len(r.Files) < 1 || len(r.Files) > maxFiles || r.Product == Android && len(r.Files) != 1 {
 		return ErrFormat
 	}

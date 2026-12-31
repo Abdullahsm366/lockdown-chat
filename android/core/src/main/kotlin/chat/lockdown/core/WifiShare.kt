@@ -18,7 +18,7 @@ data class WifiShare(val ssid: String, val pass: String, val sec: String) {
         private fun escape(s: String) = s.replace(Regex("([\\\\;,:\"])"), "\\\\$1")
 
         fun fromJson(o: JSONObject) = WifiShare(o.optString("ssid"), o.optString("pass"), o.optString("sec")).takeIf { it.isValid }
-        fun fromText(text: String) = if (!text.startsWith(Engine.WIFI)) null else try { fromJson(JSONObject(text.removePrefix(Engine.WIFI))) } catch (_: JSONException) { null }
+        fun fromText(text: String) = if (!text.startsWith(Engine.WIFI)) null else try { fromJson(Outside.obj(text.removePrefix(Engine.WIFI))) } catch (_: JSONException) { null }
 
         /** Reads a code made by this app, by Android's Wi-Fi settings or by a router's label. */
         fun fromQr(text: String): WifiShare? {

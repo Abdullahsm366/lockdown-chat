@@ -183,6 +183,6 @@ class AfterUpdate : BroadcastReceiver() {
         if (i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val wait = goAsync()
         // The first use after an update may encrypt the old database, which takes a while
-        kotlin.concurrent.thread { try { if (Node.of(c).db["name"] != null) NodeService.start(c) } catch (_: IllegalStateException) { /* Android refused; it starts with the app */ } finally { wait.finish() } }
+        kotlin.concurrent.thread { try { if (Node.of(c).db["name"] != null && Node.of(c).db["paused"] != "1") NodeService.start(c) } catch (_: IllegalStateException) { /* Android refused; it starts with the app */ } finally { wait.finish() } }
     }
 }

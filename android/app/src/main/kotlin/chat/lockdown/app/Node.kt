@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import androidx.core.content.ContextCompat
 import chat.lockdown.core.*
+import chat.lockdown.links.glue.FastGlue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -21,15 +22,26 @@ class App : Application() {
     val node by lazy { Node(this) }
 }
 
-enum class ServerPhase { NONE, NO_WIFI, SEARCHING, CONNECTING, ONLINE, STOPPED }
+enum class ServerPhase { /** The owner of the phone turned this way off, or stopped everything. */ OFF, NONE, NO_WIFI, SEARCHING, CONNECTING, ONLINE, STOPPED }
 
 /** Everything the UI needs. Screens know nothing about transports. */
 data class NodeState(
     val loaded: Boolean = false,
-    val myId: String = "", val myName: String? = null,
+    /** The person, whom others know by this. */ val myId: String = "", val myName: String? = null,
+    /** This phone. The same as [myId], unless it was linked to an account elsewhere. */ val device: String = myId,
+    val devices: DevicesView = DevicesView(),
+    /** The recovery code brought this account back, and only the name is missing. */ val back: Boolean = false,
     val visible: Boolean = true,
     val phase: ServerPhase = ServerPhase.NONE, val serverName: String = "", val serverId: String? = null,
     val problem: Int? = null,
+    /** The person stopped all sending and receiving. */
+    val paused: Boolean = false,
+    /** Ask once whether people on the same Wi-Fi may find this phone. */
+    val askLan: Boolean = false,
+    /** Whether the way through a server is on. The one over Bluetooth Low Energy is [visible]. */
+    val serverOn: Boolean = true,
+    /** Who is connected over Bluetooth Low Energy now. */
+    val overBle: Set<String> = emptySet(),
     val servers: List<ServerInfo> = emptyList(), val nearbyServers: List<NearServer> = emptyList(),
     /** Other servers running in the neighbourhood, and how many the network ever knew. */
     val area: List<AreaServer> = emptyList(), val areaKnown: Int = 0,
@@ -57,6 +69,7 @@ data class NodeState(
     /** Every way to connect besides the server and normal Bluetooth. */
     val links: LinksView = LinksView(),
     val openTo: OpenTo = OpenTo.ASK, val hidden: Boolean = false,
+    val help: HelpView = HelpView(),
     /** A server that needs my answer before I join or stay. */
     val serverAsk: ServerAsk? = null,
     /** The record that the connected server keeps, if any. */
@@ -65,7 +78,21 @@ data class NodeState(
     val sealed: Boolean = true,
     /** The phone lost the key of the store, so nothing in it can be read any more. */
     val broken: Boolean = false,
-)
+) {
+    /** At least one way to connect is turned on. */
+    val anyWay get() = serverOn || visible && !hidden || !hidden && (links.ways.any { it.wanted } || links.slow.isNotEmpty() || links.hotspot == chat.lockdown.links.radio.CarrierState.ON)
+}
+
+/** The requests for help in the order in which they are shown, and the people in them. */
+data class HelpView(val list: List<HelpRequest> = emptyList(), val people: Map<String, HelpPerson> = emptyMap(), val sounds: Set<HelpKind> = HelpKind.entries.filter { it.urgent }.toSet(),
+    /** This phone's date is before the day the app was made, and nothing corrected it. */ val lost: Boolean = false,
+    /** The time that a request would carry, if it is not this phone's own. */ val borrowed: Long? = null,
+    /** A server refused my request for its time and got a copy under its own. */ val redated: Long? = null, /** Other devices of mine that asked for help or offered it. */ val own: Set<String> = emptySet()) {
+    operator fun get(key: String) = list.firstOrNull { it.key == key }
+    fun name(id: String) = people[id]?.name
+    fun isNew(id: String) = (people[id]?.knows ?: Knows.NEW) == Knows.NEW
+    fun isBlocked(id: String) = people[id]?.blocked == true
+}
 
 /** [record] is what its owner records. Null: the server is too old for hidden mode and would list me. */
 data class ServerAsk(val server: ServerInfo, val name: String, val record: Record?)
@@ -96,6 +123,7 @@ class Node(private val ctx: Context) {
     @Volatile private var canRecord = false
     private var recorder: VoiceRecorder? = null
     private lateinit var desk: PttDesk
+    private lateinit var devices: DeviceDesk
     private var recording: String? = null
     private var recordingSince = 0L
 
@@ -103,7 +131,15 @@ class Node(private val ctx: Context) {
     private var phase = ServerPhase.NONE
     private var current: ServerInfo? = null
     private var problem: Int? = null
+    /** People who are connected to the server, whichever of their devices it is. */
     private var online = emptySet<String>()
+    private fun person(id: String) = engine.family.person(id)
+    private fun nameOf(id: String) = (db.card(person(id)) ?: engine.family.card(id))?.name
+    private fun devicesOf(id: String) = if (engine.family.isMine(id)) engine.family.rest() else listOf(id) + engine.family.devicesOf(id)
+    /** Is any device of this person on a direct link? */
+    private fun near(id: String) = devicesOf(id).any(links.near::reaches)
+    /** People by Bluetooth, without devices of my own. */
+    private fun overBle() = ble.peers().map { person(it.id) }.filterNot(engine.family::isMine).toSet()
     private var area = emptyList<AreaServer>()
     private var areaKnown = 0
     private var attempts = 0
@@ -111,9 +147,15 @@ class Node(private val ctx: Context) {
     /** Servers we stopped retrying until the user asks. */
     private val halted = HashSet<String>()
     private var running = false
+    /** Stopped by the person, and kept so through a restart of the phone or an update of the app. */
+    @Volatile private var paused = false
+    private var serverOn = true
+    private val mayServer get() = running && !paused && serverOn
     private var radar = false
     @Volatile var openChat: String? = null
     @Volatile var foreground = false
+    /** Null until the store is open. */
+    @Volatile var gate: Gate? = null; private set
 
     init { post { try { boot() } catch (e: Exception) {
         // Anything else may pass, and starting again with nothing would lose what is there
@@ -151,25 +193,61 @@ class Node(private val ctx: Context) {
 
     private fun boot() {
         if (clock() > BORN) db.cleanup(clock())
+        gate = Gate(ctx, db)
         me = Keys.loadOrCreate(db)
         // Videos that were being made smaller when the app was closed
         db.outgoing().forEach { m -> if (FileNote.fromText(m.text)?.let(files.shelf::has) != true) db.deleteMessage(m.key) }
         clearOpen(0)
         val mine = db.files(mine = true)
         db.files().let { all -> files.sweep(all.map { it.blob }.toSet()); sealing.execute { files.shelf.upgrade(all, mine) } }
-        engine = Engine(me, db, ::now) { m -> touch(); FileNote.fromText(m.text)?.let { if (m.chatId != ROOM_CHAT && it.isPicture && it.size <= AUTO && db.isAccepted(m.senderId)) files.fetch(it) }; if (m.chatId != ROOM_CHAT && !(foreground && openChat == m.chatId)) Notices.message(ctx, m, db.card(m.senderId)?.name) }
+        engine = Engine(me, db, ::now, ::arrived)
+        devices = DeviceDesk(ctx, object : DeviceDesk.Host {
+            override val db = this@Node.db; override val me = this@Node.me; override val engine = this@Node.engine
+            override fun myCard() = if (::card.isInitialized) card else null
+            override val isHidden get() = hidden
+            override fun now() = this@Node.now()
+            override fun post(b: () -> Unit) = this@Node.post(b)
+            override fun later(ms: Long, b: () -> Unit) = this@Node.later(ms, b)
+            override fun server() = client.takeIf { phase == ServerPhase.ONLINE }
+            override fun here() = current
+            override fun near() = nearServers()
+            override fun open(s: ServerInfo, f: LinkFlow) = ServerClient(engine, db, db, s, { if (::card.isInitialized) card else me.card("New", clock()) }, this@Node::now, this@Node::post, this@Node::later, object : ServerClient.Listener {
+                override fun onReady(serverId: String, name: String, fp: String, keepDays: Int) {}
+                override fun onPresence(online: Set<String>) {}
+                override fun onNotice(code: String) {}
+                override fun onServerTime(ms: Long) = setGap(ms)
+                // It keeps nothing of this connection. The question comes when this phone joins
+                override fun agreed(serverId: String, name: String, r: Record) = true
+                override fun onClosed(code: String?, retry: Boolean) {}
+            }, lan.network?.socketFactory, link = f).also { it.connect() }
+            override fun rename(name: String) = publishCard(name)
+            override fun take(c: Common) { if (c.name != card.name) publishCard(c.name); if (c.openTo != db.openTo) openTo(c.openTo); if (c.hidden) hide(true) }
+            override fun arrived(m: ChatMessage) = this@Node.arrived(m)
+            override fun again(s: ServerInfo?) { if (s != null) asked = s; dropServer(); attempts = 0; reconnectSoon(200); if (!running) start() }
+            override fun touch() = this@Node.touch()
+            override fun erase() = startOver()
+        })
+        engine.family.host = devices
+        val sounds = db["help_sounds"]?.split(' ')?.mapNotNull { n -> HelpKind.entries.firstOrNull { it.name == n } }?.toSet()
+        if (sounds != null) helpSounds = sounds
+        engine.help.sound = { it in helpSounds }
+        engine.helpNow = { if (clock() > BORN) clock() else now() }
+        engine.onHelp = { h, alarm -> helpChanged(); if (h.ended) Notices.helpOver(ctx, h.key) else if (alarm != Alarm.NONE) Notices.help(ctx, h, nameOf(h.from), alarm == Alarm.RING) }
+        engine.onHelper = { h, id, alarm -> helpChanged(); if (alarm != Alarm.NONE) Notices.helper(ctx, h, nameOf(id), id, alarm == Alarm.RING) }
         engine.onRequest = { m -> touch(); if (db.firstNotice(m.senderId)) Notices.request(ctx) }
         engine.onMissed = { m, id -> db.logCall("${m.senderId}:$id", m.senderId, false, false, m.timeMs, 0) }
         engine.hiddenCard = { if (hidden && ::card.isInitialized) card else null }
+        paused = db["paused"] == "1"; serverOn = db["way.server"] != "0"
         hidden = db["hide"] == "1"; engine.relay = db["relay"] != "0" && !hidden
         desk = PttDesk(ctx, object : PttDesk.Host {
             override val db = this@Node.db; override val me = this@Node.me; override val engine = this@Node.engine; override val player = this@Node.player
             override fun exactNow() = clock() + exactGap
             override fun post(b: () -> Unit) = this@Node.post(b)
             override fun later(ms: Long, b: () -> Unit) = this@Node.later(ms, b)
-            override fun live(to: String, priority: Int, data: ByteArray) = phase == ServerPhase.ONLINE && client?.live(to, priority, data) == true
+            override fun live(to: String, priority: Int, data: ByteArray) = route.live(to, priority, data)
             override fun inCall() = calls.view != null
             override fun soundTaken() = this@Node.soundTaken()
+            override fun hushed() = gate?.hushed == true
             override fun notify(m: ChatMessage) { if (!(foreground && openChat == m.chatId)) Notices.message(ctx, m, this@Node.db.card(m.senderId)?.name) }
             override fun touch() = this@Node.touch()
             override fun micFailed() { problem = R.string.e_mic }
@@ -183,43 +261,60 @@ class Node(private val ctx: Context) {
             override fun heard(hint: BleHint, rssi: Int) { lan.book.bluetooth(hint, rssi, System.currentTimeMillis()); publish() }
             override fun changed() = publish()
         })
-        links = Links(ctx, handler, db, engine, { card }, ::now, ::mayJoin, { id -> id in online || ble.peers().any { it.id == id } }, ::touch, ::publish).also { it.bar(hidden) }
+        links = Links(ctx, handler, db, engine, { card }, ::now, ::mayJoin, { id -> person(id) in online || ble.peers().any { it.id == id } }, { touch(); linksChanged() }, ::publish).also { it.bar(hidden || paused) }
+        links.direct(object : FastGlue.Direct {
+            override fun onLive(from: String, data: ByteArray) { if (!desk.onLive(from, data)) calls.onLive(from, data) }
+            override fun onAsk(from: String, blob: String, at: Long, n: Int) = nearFiles.onAsk(from, blob, at, n)
+            override fun onPart(from: String, blob: String, at: Long, bytes: ByteArray) = nearFiles.onPart(from, blob, at, bytes)
+            override fun onNone(from: String, blob: String, why: Int) = nearFiles.onNone(from, blob, why)
+        })
         calls = Calls(me, db, ::now, ::later, object : Calls.Host {
-            override fun live(to: String, priority: Int, data: ByteArray) = phase == ServerPhase.ONLINE && client?.live(to, priority, data) == true
+            override fun live(to: String, priority: Int, data: ByteArray) = route.live(to, priority, data)
             override fun learn(card: Card) { engine.learnCard(card, nearby = true) }
             override fun hiddenCard() = engine.hiddenCard()
-            override fun askPath(to: String) { client?.askPath(to) }
+            override fun askPath(to: String) { if (route.direct(to)) calls.onPath(to, emptyList()) else client?.askPath(to) }
             override fun doubt(to: String) {
                 val c = client ?: return
                 if (phase != ServerPhase.ONLINE) return
                 if (c.dead(to, DEAD_MS)) { dropServer(); attempts = 0; reconnectSoon(0) }
             }
-            override fun videoBacklog() = client?.videoBacklog ?: 0
+            override fun videoBacklog() = calls.view?.device?.takeIf(route::direct)?.let(links.near::backlog) ?: client?.videoBacklog ?: 0
             override fun best() = gear.best
             override fun changed(v: CallView?) { if (v != null) { player.stop(); recorder?.stop(false); desk.callBegan() }; soundTaken(); gear.follow(v); if (v == null || v.phase == CallPhase.ACTIVE) files.next(); Notices.call(ctx, v, v?.let { db.card(it.peerId)?.name }); publish() }
             override fun audio(opus: ByteArray, seq: Long) = gear.play(opus, seq)
             override fun picture(h264: ByteArray) = gear.view.picture(h264)
             override fun wantWholePicture() = gear.whole()
             override fun finished(v: CallView) {
+                // Another device of mine took it, and knows how long it lasted
+                if (v.end == CallEnd.ELSEWHERE) return touch()
                 val unanswered = v.startedMs == 0L
                 db.logCall("${v.peerId}:${v.id}", v.peerId, v.outgoing, v.video, if (unanswered) now() else v.startedMs, if (!unanswered) ((now() - v.startedMs) / 1000).toInt().coerceAtLeast(1) else if (!v.outgoing && v.end == CallEnd.HUNG_UP) -1 else 0)
                 if (v.outgoing && unanswered && v.end in setOf(CallEnd.NO_ANSWER, CallEnd.OFFLINE, CallEnd.HUNG_UP)) engine.sendMissed(v.peerId, v.id)
                 ended = v.takeIf { it.outgoing && unanswered && it.end != CallEnd.HUNG_UP && it.end != CallEnd.REJECTED }
                 touch()
             }
-        })
+        }, engine.family)
         db["name"]?.let { card = me.card(it, db["nameTs"]!!.toLong()); db.putCard(card) }
         ContextCompat.registerReceiver(ctx, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) { post { refreshBluetooth() } }
         }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
-        _state.update { it.copy(loaded = true, myId = me.id) }
+        _state.update { it.copy(loaded = true, myId = engine.family.account, device = me.id, paused = paused) }
         publish()
         rotateKeys()
-        housekeeping()
+        housekeeping(); askAboutHelp(); lookAfterDevices()
         kotlin.concurrent.thread { gear.look(); canRecord = VoiceEncoder.available; post(::publish) }
     }
 
-    private fun housekeeping() { later(3_600_000) { if (packing.isEmpty()) clearOpen(3_600_000); if (clock() > BORN) db.cleanup(clock()); rotateKeys(); updater.check(); housekeeping() } }
+    private fun housekeeping() { later(3_600_000) { if (packing.isEmpty()) clearOpen(3_600_000); if (clock() > BORN) { db.cleanup(clock()); engine.help.clean() }; rotateKeys(); updater.check(); housekeeping() } }
+
+    private fun lookAfterDevices() { if (::card.isInitialized) { devices.stay(); devices.sweep() }; later(600_000) { lookAfterDevices() } }
+
+    /** A message for me, straight or through another device of mine. */
+    private fun arrived(m: ChatMessage) {
+        touch()
+        FileNote.fromText(m.text)?.let { if (m.chatId != ROOM_CHAT && (if (it.phone) mayTake(it, m.senderId) else it.isPicture && it.size <= AUTO && db.isAccepted(m.senderId))) files.fetch(it, m.senderId) }
+        if (m.chatId != ROOM_CHAT && !(foreground && openChat == m.chatId)) Notices.message(ctx, m, nameOf(m.senderId))
+    }
 
     private fun rotateKeys() {
         // With the clock years behind, keys would look long expired once it is right again
@@ -245,14 +340,17 @@ class Node(private val ctx: Context) {
     fun setName(name: String) = post {
         val clean = name.trim()
         if (!Card.validName(clean)) return@post
-        publishCard(clean)
+        // New here, and told so on the page of the name. Who had an earlier version is asked
+        if (!::card.isInitialized && db["lan.auto"] == null) db["lan.auto"] = "1"
+        publishCard(clean); devices.changedCommon()
     }
 
     /** Starts with the foreground service and is called again after any permission is granted. */
     fun start() = post {
         if (!::card.isInitialized) return@post
         running = true
-        if (lanAllowed()) lan.start()
+        if (paused) { phase = ServerPhase.OFF; NodeService.off(ctx); return@post publish() }
+        if (lanAllowed() && serverOn) lan.start()
         refreshBluetooth()
         if (!hidden) links.start()
         reconnectSoon(0)
@@ -261,19 +359,55 @@ class Node(private val ctx: Context) {
 
     fun stop() = post { running = false; ble.stop(); links.stop(); dropServer(); lan.stop(); publish() }
 
+    /** Stops or starts all sending and receiving, over every technology. Reading and writing go on, and what is written waits. */
+    fun setPaused(on: Boolean) = post {
+        if (!::card.isInitialized || on == paused) return@post
+        paused = on; db["paused"] = if (on) "1" else "0"
+        if (on) afterCall {
+            if (!paused) return@afterCall
+            desk.letGo(true); links.bar(true); ble.stop(); wifi.stop(); dropServer(); lan.stop(); updater.server(null)
+            Notices.stopped(ctx, true); NodeService.off(ctx)
+        } else {
+            links.bar(hidden); Notices.stopped(ctx, false); halted.clear(); attempts = 0
+            NodeService.startIfAllowed(ctx); start()
+            if (radar) wifi.start()
+        }
+        publish()
+    }
+    /** Ends a call first, and leaves the other phone the moment it takes to hear of it. */
+    private fun afterCall(go: () -> Unit) { if (calls.view == null) go() else { calls.hangUp(); later(500, go) } }
+
+    fun setServerWay(on: Boolean) = post { serverWay(on); publish() }
+    private fun serverWay(on: Boolean) {
+        if (on == serverOn) return
+        serverOn = on; db["way.server"] = if (on) "1" else "0"
+        if (!on) afterCall { if (!serverOn) { dropServer(); lan.stop(); publish() } }
+        else if (running && !paused) { attempts = 0; if (lanAllowed()) lan.start(); reconnectSoon(300) } else dropServer()
+    }
+    /** Leaves one way on and turns all others off. Null: the two that a new phone starts with. */
+    fun onlyWay(via: String?) = post {
+        serverWay(via == null || via == ServerClient.VIA)
+        db["hidden"] = if (via == null || via == BLE) "0" else "1"; refreshBluetooth()
+        links.only(via); links.follow(); publish()
+    }
+
     /** Anything the screens ask of the other technologies. */
     fun link(go: (Links) -> Unit) = post { if (::links.isInitialized && ::card.isInitialized) { go(links); publish() } }
 
-    fun setVisible(on: Boolean) = post { db["hidden"] = if (on) "0" else "1"; refreshBluetooth(); publish() }
+    /** The answer to whether people on the same Wi-Fi may find this phone. */
+    fun answerLan(yes: Boolean) = post { db["lan.auto"] = "1"; db["link.${chat.lockdown.links.Via.LAN}"] = if (yes) "" else "0"; links.follow(); publish() }
+
+    fun setVisible(on: Boolean) = post { db["hidden"] = if (on) "0" else "1"; refreshBluetooth(); links.follow(); publish() }
 
     fun setRelay(on: Boolean) = post { db["relay"] = if (on) "1" else "0"; engine.relay = on && !hidden; publish() }
 
     /** Hidden mode, see PROTOCOL.md: nobody discovers this phone, and it opens and accepts no direct links. */
     @Volatile private var hidden = false
-    fun setHidden(on: Boolean) = post {
-        if (on == hidden) return@post
+    fun setHidden(on: Boolean) = post { hide(on); devices.changedCommon() }
+    private fun hide(on: Boolean) {
+        if (on == hidden) return
         hidden = on; db["hide"] = if (on) "1" else "0"; engine.relay = db["relay"] != "0" && !on
-        links.bar(on); if (!on && running) links.start()
+        links.bar(on || paused); if (!on && running && !paused) links.start()
         refreshBluetooth()
         if (serverAsk?.record == null) serverAsk = null
         // An older server lists whoever is connected, so ask before staying
@@ -284,36 +418,39 @@ class Node(private val ctx: Context) {
 
     // ---- Who may write to me ----
 
-    fun setOpenTo(to: OpenTo) = post { db.openTo = to; if (to == OpenTo.EVERYONE) db.requests().forEach { engine.release(it.id) }; touch() }
+    fun setOpenTo(to: OpenTo) = post { openTo(to); devices.changedCommon() }
+    private fun openTo(to: OpenTo) { db.openTo = to; if (to == OpenTo.EVERYONE) db.requests().forEach { engine.release(it.id) }; touch() }
     fun accept(id: String) = post { engine.accept(id); touch() }
-    fun refuse(id: String) = post { db.refuse(id); touch() }
-    fun undoRefusal(id: String) = post { db.undoRefusal(id); touch() }
+    fun refuse(id: String) = post { db.refuse(id); engine.family.decided(id); touch() }
+    fun undoRefusal(id: String) = post { db.undoRefusal(id); engine.family.decided(id); touch() }
     fun requestsSeen() = post { if (db.lost > 0) { db.lost = 0; touch() } }
     fun forgetCalls(id: String?) = post { db.forgetCalls(id); touch() }
 
     fun setRadar(on: Boolean) = post {
         radar = on
         ble.setWide(on)
-        if (on) wifi.start() else wifi.stop()
+        if (on && !paused) wifi.start() else wifi.stop()
         publish()
     }
 
     fun send(chat: String, text: String) = post { if (::card.isInitialized && text.isNotBlank() && !(hidden && chat == ROOM_CHAT)) { engine.sendText(chat, text.trim().take(Engine.MAX_TEXT)); touch() } }
     fun resend(key: String) = post { db.message(key)?.takeIf { it.mine && !(hidden && it.chatId == ROOM_CHAT) }?.let { m ->
         val ms = Engine.voiceMs(m.text)
-        val again = if (ms != null) db.media(key)?.let { engine.sendVoice(m.chatId, ms, it) } else if (m.text == Engine.MISSED) null else if (m.text.startsWith(Engine.FILE)) FileNote.fromText(m.text)?.also { files.shelf.upgrade(listOf(it), listOf(it)) }?.takeIf(files.shelf::has)?.let { n ->
+        val again = if (ms != null) db.media(key)?.let { sendVoice(m.chatId, ms, it); m } else if (m.text == Engine.MISSED || m.text.startsWith(Engine.HELP)) null else if (m.text.startsWith(Engine.FILE)) FileNote.fromText(m.text)?.also { files.shelf.upgrade(listOf(it), listOf(it)) }?.takeIf(files.shelf::has)?.let { n ->
             val name = Bytes.hex(Crypto.randomBytes(16)); files.shelf.sealed(n.blob).renameTo(files.shelf.sealed(name))
             // Its copy on the server is gone by now, so it goes up again
-            m.also { db.addMessage(it.copy(key = OUT + name, text = n.copy(blob = name).toText(), timeMs = now(), status = Status.SAVED, via = "")); files.next() }
+            m.also { db.addMessage(it.copy(key = OUT + name, text = n.copy(blob = name, phone = false).toText(), timeMs = now(), status = Status.SAVED, via = "")); files.next() }
         } else if (m.text.startsWith(Engine.WIFI)) WifiShare.fromText(m.text)?.let { engine.sendWifi(m.chatId, it) } else engine.sendText(m.chatId, m.text)
         if (again != null) { db.deleteMessage(key); touch() }
     } }
-    fun markRead(chat: String) = post { if (db.unread(chat) > 0) { db.markRead(chat); Notices.cancel(ctx, chat); touch() } }
-    fun setBlocked(id: String, on: Boolean) = post { db.setBlocked(id, on); Notices.cancel(ctx, id); touch() }
+    fun markRead(chat: String) = post { if (db.unread(chat) > 0) { db.markRead(chat); engine.family.read(chat); Notices.cancel(ctx, chat); touch() } }
+    fun setBlocked(id: String, on: Boolean) = post { db.setBlocked(id, on); engine.family.decided(id); if (on) devicesOf(id).forEach(links::drop); Notices.cancel(ctx, id); touch() }
     fun deleteChat(id: String) = post { db.files(id).forEach { packing.remove(it.blob)?.invoke(); files.delete(it.blob) }; db.deleteChat(id); touch() }
 
     fun connect(s: ServerInfo) = post {
         s.serverId?.let(halted::remove)
+        // Whoever asks for a server wants this way on. While all is stopped it waits
+        if (!serverOn) serverWay(true)
         dropServer(); attempts = 0; asked = s
         dial(s)
     }
@@ -322,6 +459,45 @@ class Node(private val ctx: Context) {
     fun sendWifi(chat: String, w: WifiShare) = post { engine.sendWifi(chat, w); touch() }
     fun keepWifi(w: WifiShare) = post { db["wifi"] = Engine.WIFI + w.toJson() }
     fun forgetWifi() = post { db["wifi"] = "" }
+
+    // ---- Requests for help ----
+
+    private var helpSounds = HelpKind.entries.filter { it.urgent }.toSet()
+    private var helpDirty = true; private var helpList = emptyList<HelpRequest>(); private var helpPeople = emptyMap<String, HelpPerson>(); private var redated: Long? = null
+    private fun helpChanged() = touch()
+    private fun helpView(): HelpView {
+        if (helpDirty) { helpDirty = false; helpPeople = db.helpPeople().mapValues { (id, p) -> if (engine.family.isMine(id)) HelpPerson(card.name, Knows.ACCEPTED, false) else person(id).let { who -> if (who == id) p else HelpPerson(nameOf(id), if (db.isAccepted(who)) Knows.ACCEPTED else if (db.isFamiliar(who)) Knows.KNOWN else Knows.NEW, db.isBlocked(who)) } }; helpList = engine.help.list().sortedWith(engine.help.order(now()) { helpPeople[it]?.knows ?: Knows.NEW }) }
+        return HelpView(helpList, helpPeople, helpSounds, now() < BORN, engine.helpNow().takeIf { clock() < BORN && now() > BORN }, redated, engine.family.rest().toSet())
+    }
+    /** The heading that apps without this section show. */
+    private fun heading(n: Need) = if (n.state.ended) tr(R.string.help_over_line, tr(helpName(n.kind))) else headOf(n, { tr(it) }) { id, count -> words!!.second.resources.getQuantityString(id, count, count) }
+    fun publishHelp(kind: HelpKind, people: Int?, place: String, details: String, position: String?, done: (String?) -> Unit) = post {
+        // A request shows who I am, so there is no way to publish one while hidden
+        val h = if (hidden || !::card.isInitialized) null else Need(Need.newId(), 1, kind, HelpState.OPEN, Need.plain(place), Need.plain(details), null, people, position)
+            // Its later states are a little longer and must fit too
+            .takeIf { it.copy(v = Need.MAX_V, state = HelpState.HELPED, eta = Need.ETA).body("") != null }?.let { engine.publish(it, heading(it)) }
+        redated = null; helpChanged(); done(h?.key)
+    }
+    /** The next state of a request of mine. */
+    fun changeHelp(key: String, state: HelpState, eta: Int? = null) = post {
+        val n = engine.help[key]?.need ?: return@post
+        // Whoever changes it that often starts over with a new one
+        val v = (n.v + 1).coerceAtMost(Need.MAX_V)
+        val next = if (state.ended) Need(n.r, v, n.kind, state, people = n.people) else n.copy(v = v, state = state, eta = eta.takeIf { state == HelpState.HELPED })
+        engine.publish(next, heading(next)); if (state.ended) Notices.helpOver(ctx, key); helpChanged()
+    }
+    fun offerHelp(key: String, on: Boolean, eta: Int?, text: String) = post { engine.help[key]?.let { engine.offerHelp(key, Offering(it.need.r, on, eta, Offering.clip(Need.plain(text)))) }; Notices.helpOver(ctx, key); helpChanged() }
+    fun hideHelp(key: String) = post { engine.help.change(key) { it.copy(hidden = true) }; Notices.helpOver(ctx, key); helpChanged() }
+    fun keepHelpers(key: String, ids: Set<String>) = post { db.atomically { engine.help.keep(key, ids) }; helpChanged() }
+    fun helpSound(k: HelpKind, on: Boolean) = post { helpSounds = if (on) helpSounds + k else helpSounds - k; db["help_sounds"] = helpSounds.joinToString(" ") { it.name }; publish() }
+    /** The person said what time it is. A server that knows better corrects it later. */
+    fun setTime(ms: Long) = post { if (clock() < BORN) { clockGap = ms - clock(); exactGap = clockGap }; publish() }
+    private fun askAboutHelp() {
+        engine.help.list().forEach { h -> val q = engine.help.question(h); if (q > h.asked) { engine.help.change(h.key) { it.copy(asked = q) }; Notices.helpAsk(ctx, h, q) } }
+        // The order and what each line says change with time
+        if (engine.help.list().isNotEmpty()) { helpDirty = true; publish() }
+        later(60_000) { askAboutHelp() }
+    }
 
     // ---- Files ----
 
@@ -334,7 +510,38 @@ class Node(private val ctx: Context) {
         override fun waiting() = db.outgoing().filter { !(hidden && it.chatId == ROOM_CHAT) }.mapNotNull { FileNote.fromText(it.text) }.filter { it.blob !in packing && files.shelf.has(it) }
         override fun uploaded(local: String, note: FileNote) { db.message(OUT + local)?.takeIf { !(hidden && it.chatId == ROOM_CHAT) }?.let { m -> db.atomically { if (engine.sendFile(m.chatId, note) != null) db.deleteMessage(m.key) }; touch() } }
         override fun changed() { _transfers.value = files.snapshot() }
+        // With a server the file stays there for later, also when this phone is gone
+        override fun straight(n: FileNote) = db.message(OUT + n.blob)?.chatId?.let { it != ROOM_CHAT && near(it) && !(phase == ServerPhase.ONLINE && it in online) } == true
+        override fun near() = nearFiles
     })
+    /** Live traffic by the direct link or the server. */
+    private val route by lazy { LiveRoute(links.near, ::now, { phase == ServerPhase.ONLINE }) { to, p, data -> phase == ServerPhase.ONLINE && client?.live(to, p, data) == true } }
+    private val nearFiles by lazy { NearFiles(links.near, files.shelf, ::now, ::post, ::later, worker("files-near"), object : NearFiles.Host {
+        // My own devices may have whatever I sent
+        override fun named(to: String, blob: String) = person(to).let { if (db.isBlocked(it)) null else db.fileTo(it.takeIf { !engine.family.isMine(to) }, blob) }
+        override fun devices(who: String) = devicesOf(who)
+        override fun busy() = calls.view != null || desk.usesSound
+    }) }
+    private var ableBefore = emptySet<String>()
+    /** Someone came near who can take what waits, or give what I wait for. */
+    private fun linksChanged() { val a = links.able().map(::person).toSet(); val new = a - ableBefore; ableBefore = a; if (new.isNotEmpty()) { files.next(); new.filter(db::isAccepted).forEach(::resume) }; publish() }
+    /**
+     * By itself only from someone I accepted for good, and so much a day that nobody fills this phone. The rest waits for a tap.
+     * Counted once for each file.
+     */
+    private fun mayTake(n: FileNote, from: String): Boolean {
+        if (!db.isAccepted(from) && !engine.family.isMine(from) || engine.help.isGuest(from) || n.size > NEAR_MAX || dir.usableSpace < n.size * 2 + FREE) return false
+        val day = "${clock() / Engine.DAY}"
+        val o = try { org.json.JSONObject(db["near.taken"].orEmpty()).takeIf { it.optString("day") == day } } catch (_: org.json.JSONException) { null } ?: org.json.JSONObject().put("day", day)
+        // The sender chooses name and size, so a larger file under a name that was counted costs the difference, and a tiny one costs something too
+        val size = maxOf(n.size, LEAST); val more = size - o.optLong("f:${n.blob}")
+        if (more <= 0) return true
+        if (o.optLong(from) + more > EACH_DAY || o.optLong("all") + more > ALL_DAY) return false
+        db["near.taken"] = o.put(from, o.optLong(from) + more).put("all", o.optLong("all") + more).put("f:${n.blob}", size).toString()
+        return true
+    }
+    /** What did not arrive the last time, also before the app was closed. */
+    private fun resume(id: String) = db.messages(id).filter { !it.mine }.forEach { m -> FileNote.fromText(m.text)?.takeIf { it.phone && files.of(it.blob) == null && !files.halted(it.blob) && !shelf.has(it) && mayTake(it, id) }?.let { files.fetch(it, id) } }
     private fun worker(name: String) = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, name) }
     private val _transfers = MutableStateFlow(emptyMap<String, Transfers.Progress>())
     /** By the file's name in the message. */
@@ -352,7 +559,7 @@ class Node(private val ctx: Context) {
         engine.accept(chat)
         val name = Bytes.hex(Crypto.randomBytes(16)); val to = Media.fresh(ctx, ".mp4")
         val note = FileNote(p.name, p.mime, p.file.length(), name, Crypto.randomBytes(32).b64(), p.ms, p.w, p.h, p.thumb?.let(Media::thumb).orEmpty())
-        db.addMessage(ChatMessage(OUT + name, chat, me.id, true, note.toText(), now(), Status.SAVED, ""))
+        db.addMessage(ChatMessage(OUT + name, chat, engine.family.account, true, note.toText(), now(), Status.SAVED, ""))
         if (p.isVideo) {
             files.show(name, Transfers.Progress(Transfers.State.PACKING, 0, 100))
             packing[name] = Media.shrink(ctx, p, to, maxFile, Media.fits(p, maxFile), { files.show(name, Transfers.Progress(Transfers.State.PACKING, it.toLong(), 100)) }) { ok -> post {
@@ -371,8 +578,9 @@ class Node(private val ctx: Context) {
     }
     /** Fetches a file that came, or tries one that failed again. */
     fun fetchFile(key: String) = post {
-        val n = FileNote.fromText(db.message(key)?.text ?: return@post) ?: return@post
-        if (dir.usableSpace < n.size * 2 + 20_000_000) { problem = R.string.e_space; publish() } else files.fetch(n)
+        val m = db.message(key) ?: return@post
+        val n = FileNote.fromText(m.text) ?: return@post
+        if (dir.usableSpace < n.size * 2 + SPARE) { problem = R.string.e_space; publish() } else files.fetch(n, m.senderId)
     }
     /** Stops a download, or takes back a file that is not on a server yet. */
     fun stopFile(key: String) = post {
@@ -390,12 +598,13 @@ class Node(private val ctx: Context) {
         recorder = VoiceRecorder({ post { recordingSince = android.os.SystemClock.elapsedRealtime(); buzz(); publish() } }, { clip, ms -> post {
             recorder = null; recording = null; recordingSince = 0; soundTaken()
             // Shorter than half a second is a slip of the finger
-            if (clip != null && ms >= 500) engine.sendVoice(chat, ms, clip)
+            if (clip != null && ms >= 500) sendVoice(chat, ms, clip)
             if (ms < 0) problem = R.string.e_mic
             touch()
         } }).also { it.start() }
         publish()
     }
+    private fun sendVoice(chat: String, ms: Int, clip: ByteArray) = devices.voice(chat, clip) { engine.sendVoice(chat, ms, clip, file = it); touch() }
     fun endVoice(send: Boolean) = post { recorder?.stop(send) }
     /** Runs [what] on push-to-talk, on the engine thread. */
     fun talk(what: PttDesk.() -> Unit) = post { if (::card.isInitialized) desk.what() }
@@ -416,12 +625,35 @@ class Node(private val ctx: Context) {
         v.vibrate(android.os.VibrationEffect.createOneShot(40, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    // ---- My devices ----
+
+    /** Runs [what] on the devices of this account, on the engine thread. */
+    fun onDevices(what: DeviceDesk.() -> Unit) = post { if (::devices.isInitialized) devices.what() }
+    fun removeDevice(id: String) = post { engine.family.remove(id); touch() }
+    fun closeNews() = post { engine.family.closeNews(); touch() }
+    fun stopJoining(from: String) = post { engine.family.stop(from); touch() }
+    /** Looks for servers before this phone has a name, to link it. */
+    fun seek() = post { if (lanAllowed()) lan.start(); publish() }
+    /** The words that bring this account back on another phone. They are only shown, and never kept or sent. */
+    fun recoveryCode(done: (String?) -> Unit) = post { done(if (engine.family.linked) null else Recovery.code(me.signSeed)) }
+    /** Brings an account back on a phone that has none yet. The app begins again with it. */
+    fun recover(text: String, done: (Boolean) -> Unit) = post {
+        val seed = Recovery.read(text)
+        if (seed == null || ::card.isInitialized) return@post done(false)
+        db.atomically { Keys.save(db, Identity(seed, listOf(BoxKey(Crypto.randomBytes(32), System.currentTimeMillis())))); engine.family.recovered = true }
+        done(true); later(300) { restart() }
+    }
+    private fun restart() {
+        ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.component?.let { ctx.startActivity(Intent.makeRestartActivityTask(it)) }
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
     // ---- Calls ----
 
     fun call(id: String, video: Boolean) = post {
         ended = null
         engine.accept(id)
-        if (phase == ServerPhase.ONLINE) calls.dial(id, video) else ended = CallView(id, true, CallPhase.ENDED, video, end = CallEnd.OFFLINE)
+        if ((phase == ServerPhase.ONLINE || near(id)) && !calls.cannot(id)) calls.dial(id, video) else ended = CallView(id, true, CallPhase.ENDED, video, end = if (calls.cannot(id)) CallEnd.MAIN_ONLY else CallEnd.OFFLINE)
         publish()
     }
     fun acceptCall(voiceOnly: Boolean) = post { calls.accept(voiceOnly) }
@@ -449,6 +681,7 @@ class Node(private val ctx: Context) {
     /** A known server visible on the network now comes first, then the last saved addresses. */
     private fun choose() {
         if (!running || !::card.isInitialized) return
+        if (!mayServer) { phase = ServerPhase.OFF; return publish() }
         if (client != null) {
             // Still knocking at an address of the network I left, while a known server is here
             val to = current ?: return
@@ -474,6 +707,7 @@ class Node(private val ctx: Context) {
     private fun here(s: ServerInfo) = nearServers().any { it.id == s.serverId }
 
     private fun dial(s: ServerInfo) {
+        if (paused || !serverOn) { phase = ServerPhase.OFF; return publish() }
         val net = lan.network
         if (net == null) { phase = ServerPhase.NO_WIFI; problem = null; if (s.serverId != null && s.fp != null && s.trusted) save(s); return publish() }
         current = s; phase = ServerPhase.CONNECTING
@@ -485,9 +719,9 @@ class Node(private val ctx: Context) {
                 phase = ServerPhase.ONLINE; problem = null; attempts = 0; nextServer = 0
                 maxFile = (client?.maxBlob ?: 0) - 16; files.next()
                 updater.server(client?.releases)
-                touch()
+                devices.online(); touch()
             }
-            override fun onPresence(online: Set<String>) { this@Node.online = online; touch() }
+            override fun onPresence(online: Set<String>) { this@Node.online = online.map(::person).filterNot(engine.family::isMine).toSet(); touch() }
             override fun agreed(serverId: String, name: String, r: Record): Boolean = agreement(serverId)?.covers(r) == true ||
                 false.also { serverAsk = ServerAsk(s.copy(serverId = serverId), name, r) }
             override fun onRecord(r: Record?) {
@@ -497,13 +731,15 @@ class Node(private val ctx: Context) {
             }
             override fun mayShow(serverId: String, name: String) = db["show:$serverId"] == "1" || false.also { serverAsk = ServerAsk(s.copy(serverId = serverId), name, null) }
             override fun onServerTime(ms: Long) = setGap(ms)
+            override fun onReach(envKey: String, servers: Int) = engine.reach(envKey, servers)
+            override fun onRedated(ms: Long) { redated = ms; problem = null; publish() }
             override fun onArea(servers: List<AreaServer>, known: Int) {
                 area = servers; areaKnown = known
                 servers.forEach { a -> a.fp?.let { db["hood:${a.id}"] = it } }
                 publish()
             }
             override fun onLive(from: String, data: ByteArray) { if (!desk.onLive(from, data)) calls.onLive(from, data) }
-            override fun onNotOnline(to: String?) { desk.onNotOnline(to); calls.onNotOnline(to) }
+            override fun onNotOnline(to: String?) { if ((to ?: calls.view?.device ?: desk.state.to)?.let(::near) == true) return; desk.onNotOnline(to); calls.onNotOnline(to) }
             override fun onPath(to: String, links: List<PathLink>) = calls.onPath(to, links)
             override fun onNotice(code: String) { problem = explain(code) ?: problem; publish() }
             override fun onClosed(code: String?, retry: Boolean) {
@@ -542,13 +778,14 @@ class Node(private val ctx: Context) {
     }
 
     private fun save(s: ServerInfo) = db.putServer(s, now())
-    private fun dropServer() { updater.server(null); client?.close(); client = null; online = emptySet(); area = emptyList(); areaKnown = 0; if (phase != ServerPhase.NONE) phase = ServerPhase.SEARCHING }
+    private fun dropServer() { updater.server(null); client?.close(); client = null; online = emptySet(); area = emptyList(); areaKnown = 0; phase = if (paused || !serverOn) ServerPhase.OFF else if (phase == ServerPhase.NONE) phase else ServerPhase.SEARCHING }
 
     private fun explain(code: String?): Int? = when (code) {
         "unreachable", "timeout" -> R.string.e_unreach
         "bad_code" -> R.string.e_code
         "join_closed" -> R.string.e_closed
         "blocked" -> R.string.e_blocked
+        "blocked_sender" -> R.string.e_blocked_help
         "server_full" -> R.string.e_full
         "rate_limited", "slow_down" -> R.string.e_rate
         "replaced" -> R.string.e_replaced
@@ -580,13 +817,13 @@ class Node(private val ctx: Context) {
     private fun adapter() = ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
 
     private fun refreshBluetooth() {
-        if (running && bleAllowed() && adapter()?.isEnabled == true && db["hidden"] != "1" && !hidden) ble.start() else ble.stop()
+        if (running && !paused && bleAllowed() && adapter()?.isEnabled == true && db["hidden"] != "1" && !hidden) ble.start() else ble.stop()
         publish()
     }
 
     // ---- Publishing to the UI ----
 
-    private fun touch() { _state.update { it.copy(revision = it.revision + 1) }; publish() }
+    private fun touch() { helpDirty = true; _state.update { it.copy(revision = it.revision + 1) }; publish() }
 
     private var publishing = false
     /** Many small changes close together are shown once. */
@@ -596,19 +833,21 @@ class Node(private val ctx: Context) {
         if (!::calls.isInitialized) return
         lan.seeking = radar || phase != ServerPhase.ONLINE
         val peers = ble.peers(); val near = nearServers()
-        val more = links.view()
+        // The screens know people, not their devices
+        val more = links.view().let { v -> v.copy(peers = v.peers.entries.groupBy({ person(it.key) }, { it.value }).filterKeys { !engine.family.isMine(it) }.mapValues { it.value.flatten().distinct() }, able = v.able.map(::person).toSet()) }
         _state.update {
             it.copy(
-                myName = if (::card.isInitialized) card.name else null, visible = db["hidden"] != "1",
-                phase = phase, serverName = current?.name.orEmpty(), serverId = current?.serverId, problem = problem,
+                myName = if (::card.isInitialized) card.name else null, myId = engine.family.account, devices = devices.view, back = engine.family.recovered, visible = db["hidden"] != "1",
+                askLan = !hidden && db["lan.auto"] == null && db["link.${chat.lockdown.links.Via.LAN}"].isNullOrEmpty(),
+                paused = paused, serverOn = serverOn, overBle = overBle(), phase = phase, serverName = current?.name.orEmpty(), serverId = current?.serverId, problem = problem,
                 servers = db.servers(), nearbyServers = near,
-                area = area, areaKnown = areaKnown, online = online, nearby = peers.map(Card::id).toSet() + more.peers.keys, links = more,
+                area = area, areaKnown = areaKnown, online = online, nearby = overBle() + more.peers.keys, links = more,
                 bluetoothOn = adapter()?.isEnabled == true, bluetoothAllowed = bleAllowed(), bluetoothProblem = ble.advertiseProblem,
                 wifiListAllowed = granted(Manifest.permission.ACCESS_FINE_LOCATION), locationOn = WifiScanner.locationOn(ctx),
                 talk = desk.state, canCall = gear.best != null, canRecord = canRecord, recording = recording, recordingSince = recordingSince, call = calls.view, ended = ended, callSince = gear.since, muted = gear.muted, speaker = gear.speaker,
-                openTo = db.openTo, hidden = hidden, serverAsk = serverAsk, record = client?.record.takeIf { phase == ServerPhase.ONLINE }, sealed = vault.sealed,
+                openTo = db.openTo, hidden = hidden, help = helpView(), serverAsk = serverAsk, record = client?.record.takeIf { phase == ServerPhase.ONLINE }, sealed = vault.sealed,
                 invite = invite, update = updater.view, relay = engine.relay, keepDays = db["keepDays"]?.toInt() ?: 7,
-                blips = if (radar) blips(peers, near) else emptyList(),
+                blips = if (radar && !paused) blips(peers, near) else emptyList(),
             )
         }
     }
@@ -616,8 +855,9 @@ class Node(private val ctx: Context) {
     private fun nearServers() = lan.book.list(db.servers(), lan.nets, System.currentTimeMillis())
 
     private fun blips(peers: List<Card>, near: List<NearServer>): List<Blip> = buildList {
-        peers.forEach { add(Blip("p:${it.id}", Kind.PERSON, it.name, ble.rssiOf(it.id), tr(R.string.d_ble), it.id)) }
-        links.peers().filterKeys { id -> peers.none { it.id == id } }.forEach { (id, vias) -> db.card(id)?.let { add(Blip("p:$id", Kind.PERSON, it.name, null, tr(R.string.via, tr(viaName(vias.first()))), id)) } }
+        val people = peers.filterNot { engine.family.isMine(it.id) }.distinctBy { person(it.id) }
+        people.forEach { c -> person(c.id).let { id -> add(Blip("p:$id", Kind.PERSON, nameOf(id) ?: c.name, ble.rssiOf(c.id), tr(R.string.d_ble), id)) } }
+        links.peers().entries.distinctBy { person(it.key) }.map { person(it.key) to it.value }.filter { (id, _) -> !engine.family.isMine(id) && people.none { person(it.id) == id } }.forEach { (id, vias) -> db.card(id)?.let { add(Blip("p:$id", Kind.PERSON, it.name, null, tr(R.string.via, tr(viaName(vias.first()))), id)) } }
         val computers = ble.computers()
         computers.filter { c -> near.none { it.id == c.id } }.forEach { add(Blip("s:${it.id}", Kind.SERVER, it.name, ble.rssiOf(it.id), tr(R.string.d_srv_ble))) }
         near.forEach { add(Blip(it.key, Kind.SERVER, it.name.ifEmpty { null }, it.rssi ?: lan.rssi, serverLine(it, tr(serverWord(it, it.id != null && it.id == current?.serverId && phase == ServerPhase.ONLINE))), server = it)) }
@@ -632,5 +872,5 @@ class Node(private val ctx: Context) {
         }
     }
 
-    companion object { const val BLE = "ble"; private const val OUT = "out:"; /** 1 December 2026. No phone running this app has an earlier date. */ private const val BORN = 1_796_083_200_000L; private const val AUTO = 1L shl 20; private const val DEAD_MS = 5000L; fun of(c: Context) = (c.applicationContext as App).node }
+    companion object { const val BLE = "ble"; private const val OUT = "out:"; /** 31 December 2026. No phone running this version has an earlier date. */ const val BORN = 1_798_675_200_000L; private const val AUTO = 1L shl 20; private const val NEAR_MAX = 25L shl 20; private const val SPARE = 20_000_000L; private const val FREE = 1L shl 30; private const val LEAST = 65_536L; private const val EACH_DAY = 100L shl 20; private const val ALL_DAY = 500L shl 20; private const val DEAD_MS = 5000L; fun of(c: Context) = (c.applicationContext as App).node }
 }

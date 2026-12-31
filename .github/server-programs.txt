@@ -1,0 +1,9 @@
+b07c39c5c8daf7267ab3e0a803474ece6908f0086623455282b497c1c40c55b7  lockdown-chat-windows-arm.zip  lockdown-chat-windows-arm.exe
+7f6fbc5841703778647ed745ba5dee219dbcaaaead46d762129ae4bb3925e1ad  lockdown-chat-windows.zip  lockdown-chat-windows.exe
+fd5abf664781ed0248de916bf68464a44444f1e9f41135a03f60e6a9e0f893a4  lockdown-server-linux.tar.gz  lockdown-server-linux
+ea08b46d0bfd23692e3fe344901ae1f299787c68d3b3efe15cbef00152d49077  lockdown-server-mac-apple.tar.gz  lockdown-server-mac-apple
+ecb41a312169e0f6e89a554e157e0aca52de8c4898eb44009d0ad6e74ba53a97  lockdown-server-mac-intel.tar.gz  lockdown-server-mac-intel
+4288fc4260f531c2860bd587106413af6e3a560c8a328cc15124d176c0341614  lockdown-server-raspberry32.tar.gz  lockdown-server-raspberry32
+1f76983af40e069db470fe92a0d9872ab844c333ff0b3cbf4cd123dea5464034  lockdown-server-raspberry64.tar.gz  lockdown-server-raspberry64
+528ca16649484da8a6b995a2b1c18e9b0201b44563f512519edfbdb3e800df0f  lockdown-server-windows-arm.zip  lockdown-server-windows-arm.exe
+f2aa60fb226b9067395fe02ff29b90835d423a6a3b90fd477d6cab16fd19abee  lockdown-server-windows.zip  lockdown-server-windows.exe

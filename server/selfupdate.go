@@ -38,7 +38,7 @@ type swap struct {
 // Prepare unpacks the new program next to the present one and runs it once, before anything is replaced.
 func (u *Updates) Prepare(ctx context.Context, exe string) (*swap, error) {
 	u.mu.Lock()
-	h, ok := u.held[releases.Server]
+	h, ok := u.held[u.self]
 	u.mu.Unlock()
 	if !ok || h.Release.Code <= releases.CodeOf(version) {
 		return nil, errOld
@@ -70,7 +70,7 @@ func (u *Updates) Prepare(ctx context.Context, exe string) (*swap, error) {
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		var said []byte
-		if said, err = exec.CommandContext(ctx, fresh, "-version").Output(); err != nil || strings.TrimSpace(string(said)) != h.Release.Version+" "+edition {
+		if said, err = exec.CommandContext(ctx, fresh, "-version").Output(); err != nil || strings.TrimSpace(string(said)) != about(u.self, h.Release.Version) {
 			log.Printf("updates: the new program answered %q: %v", said, err)
 			err = errBroken
 		}

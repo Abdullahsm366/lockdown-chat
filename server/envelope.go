@@ -31,6 +31,8 @@ type Envelope struct {
 	Created uint64   // sender clock, milliseconds
 	TTL     uint32   // seconds
 	Body    []byte   // HPKE output, or plain JSON for the public room
+
+	raw []byte // the whole envelope, when it was read from the network
 }
 
 func (e *Envelope) signed() []byte {
@@ -51,7 +53,7 @@ func parseEnvelope(b []byte) (*Envelope, error) {
 	if len(b) < envHeader+envSig+1 || len(b) > envMax || string(b[:4]) != "LDC2" {
 		return nil, errEnvelope
 	}
-	e := &Envelope{Type: b[4], Created: binary.BigEndian.Uint64(b[85:]), TTL: binary.BigEndian.Uint32(b[93:])}
+	e := &Envelope{raw: b, Type: b[4], Created: binary.BigEndian.Uint64(b[85:]), TTL: binary.BigEndian.Uint32(b[93:])}
 	copy(e.ID[:], b[5:])
 	copy(e.From[:], b[21:])
 	copy(e.To[:], b[53:])

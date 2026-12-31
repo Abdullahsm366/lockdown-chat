@@ -4,6 +4,8 @@ By Abdullah sm.
 
 Neighbourhood chat without internet: through a home server over Wi-Fi, and phone to phone over Bluetooth and the other radios of the phone. Native Kotlin and Jetpack Compose. No Google Play services.
 
+Anyone can publish a request for rescue, medical help, water, food or other help to everyone on the network, and others can offer to come.
+
 - `core/`: protocol, crypto, relay engine and server client. Plain Kotlin, no Android.
 - `app/`: Bluetooth, Wi-Fi, storage and UI.
 - `links/`: the other ways to connect, all off until the user turns them on. `links/links` is plain Kotlin (streams, slow radios, sound modem, codes), `links/links-android` drives the radios, `links/glue` joins them to the engine.
@@ -37,4 +39,4 @@ The repository is English. Another language can be added in `local/`, which is i
 
 ## Status
 
-Tested on real phones: not yet. The radios of `links/` were only tried in simulation and on emulators, not on real LoRa, NFC, Wi-Fi Direct or two-way radio hardware. See the release notes for what was checked.
+Tested on real phones: an earlier version worked directly between two Android phones, as its owner reports. Later versions were tried on emulators only. The radios of `links/` were only tried in simulation and on emulators, not on real LoRa, NFC, Wi-Fi Direct or two-way radio hardware. See the release notes for what was checked.

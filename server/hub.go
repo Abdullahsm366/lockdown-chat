@@ -8,11 +8,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log"
+	"maps"
 	"math"
 	"net"
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,8 +75,19 @@ type clientMsg struct {
 	Hide   bool            `json:"hide"`
 	On     bool            `json:"on"`
 
-	List []proxyFor `json:"list"`
-	Key  string     `json:"key"`
+	Dev       int             `json:"dev"` // knows people with several devices
+	Devs      json.RawMessage `json:"devs"`
+	DevsAfter uint64          `json:"devsAfter"`
+	Link      int             `json:"link"` // connects only to be linked
+	R         reqField        `json:"r"`
+	W         string          `json:"w"`
+	Why       string          `json:"why"`
+	ID        string          `json:"id"`
+	Merge     *mergeStmt      `json:"merge"`
+	Stop      *mergeStop      `json:"stop"`
+
+	List json.RawMessage `json:"list"` // of "proxy" or "devs.put"
+	Key  string          `json:"key"`
 }
 
 // reqField is "req":1 in auth and a text of the phone's choice in blob.new.
@@ -91,11 +104,18 @@ func (r *reqField) UnmarshalJSON(b []byte) error {
 
 type conn struct {
 	id           string
-	ip           string          // what limits are counted for
-	addr         string          // the full address
-	told         bool            // may be recorded; guarded by Hub.mu
-	saw          bool            // hello spoke of the record
-	hidden       bool            // guarded by Hub.mu
+	ip           string // what limits are counted for
+	addr         string // the full address
+	told         bool   // may be recorded; guarded by Hub.mu
+	saw          bool   // hello spoke of the record
+	hidden       bool   // whether the person is; guarded by Hub.mu
+	acct         atomic.Pointer[string]
+	many         atomic.Bool // the person has several devices
+	merged       atomic.Bool // this was an account of its own
+	dev          bool        // knows about them
+	link         bool        // may only use the meeting place
+	want         string      // the person it logged in for
+	devsAfter    uint64
 	req          bool            // knows help requests
 	needV        uint64          // the state of the requests that it was last sent
 	urgent       map[string]bool // urgent requests it was sent, by envelope
@@ -192,11 +212,15 @@ type Hub struct {
 	sizes  map[string]*bucket // bytes of new envelopes, per sender
 	needs  map[string]*bucket // states of help requests, per sender and address
 	reach  chan struct{}      // a neighbour may have got a request from here
-	clock  map[string]bool    // recent senders: does their clock run more than a day ahead of ours?
+	lists  map[string]*bucket // changes of lists of devices, per account
+	links  map[string]*bucket // tries at the meeting place, per address
+	meet   *meeting
+	shown  map[string]bool // the people whom the apps here know to be connected
+	clock  map[string]bool // recent senders: does their clock run more than a day ahead of ours?
 }
 
 func newHub(st *Store) *Hub {
-	return &Hub{st: st, record: newRecord(st), ways: map[string]map[string]wayOf{}, conns: map[string]*conn{}, door: map[*knock]bool{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, needs: map[string]*bucket{}, reach: make(chan struct{}, 1), clock: map[string]bool{}}
+	return &Hub{st: st, record: newRecord(st), ways: map[string]map[string]wayOf{}, conns: map[string]*conn{}, door: map[*knock]bool{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, needs: map[string]*bucket{}, reach: make(chan struct{}, 1), lists: map[string]*bucket{}, links: map[string]*bucket{}, meet: newMeeting(), shown: map[string]bool{}, clock: map[string]bool{}}
 }
 
 // knock is a connection that has not yet said who it is.
@@ -322,12 +346,13 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	}
 	c.cancel = cancel
 	enter()
+	if c.link {
+		h.serveLink(ctx, cancel, c)
+		return
+	}
 
 	h.mu.Lock()
-	old, gone := h.conns[c.id], "" // gone: who has to leave the lists of the others
-	if old != nil && !old.hidden && c.hidden {
-		gone = c.id
-	}
+	old := h.conns[c.id]
 	if old == nil && len(h.conns) >= maxConns { // whoever joined last gives way
 		last := c
 		for _, x := range h.conns {
@@ -343,27 +368,19 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 		}
 		delete(h.conns, last.id)
 		last.cancel()
-		if !last.hidden {
-			gone = last.id
-		}
 	}
 	h.conns[c.id] = c
-	online := make([]string, 0, len(h.conns))
-	for id, x := range h.conns {
-		if !x.hidden || x == c {
-			online = append(online, id)
-		}
-	}
-	hidden := c.hidden
 	h.mu.Unlock()
 	if old != nil {
 		old.push(errMsg("replaced"))
 	}
-	if gone != "" {
-		h.broadcast(gone, obj{"t": "presence", "id": gone, "on": false})
-	}
 	defer h.drop(c)
 	if h.st.Blocked(c.id) { // the block may have come during the handshake
+		return
+	}
+	h.regroup(c.want)
+	if c.want != c.person() { // or it left the list
+		writeJSON(ctx, ws, errMsg("device_removed"))
 		return
 	}
 	// Written directly, so that nothing else can reach the phone before it.
@@ -373,10 +390,12 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	if on := h.st.Settings().Record; on != c.saw { // switched during the handshake
 		c.push(obj{"t": "log", "log": recordTerms(on)})
 	}
-	c.push(obj{"t": "presence", "online": online})
-	if !hidden {
-		h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": true})
-	}
+	h.showPresence()
+	h.mu.Lock() // nobody comes or goes between the look and the sending
+	online := h.visible()
+	online[c.person()] = true
+	c.push(obj{"t": "presence", "online": slices.Collect(maps.Keys(online))})
+	h.mu.Unlock()
 	c.poke()
 	h.mesh.PeopleChanged()
 	signal1(h.mesh.area)
@@ -388,17 +407,15 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 
 func (h *Hub) drop(c *conn) {
 	h.mu.Lock()
-	mine, hidden := h.conns[c.id] == c, c.hidden
+	mine := h.conns[c.id] == c
 	if mine {
 		delete(h.conns, c.id)
 	}
 	h.mu.Unlock()
+	h.meet.leave(c, "left")
 	if mine {
-		h.st.Seen(c.id)
-		if !hidden {
-			h.mesh.PeopleChanged()
-			h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": false})
-		}
+		h.st.Seen(c.person())
+		h.showPresence()
 	}
 }
 
@@ -412,7 +429,7 @@ func (h *Hub) handshake(ctx context.Context, ws *websocket.Conn, r *http.Request
 	case "bad_code", "join_closed", "rate_limited", "bad_signature":
 		h.record.Add(Line{Kind: code, Name: who.Name, IP: ip})
 	}
-	if c != nil {
+	if c != nil && !c.link {
 		c.addr, _, _ = net.SplitHostPort(r.RemoteAddr)
 		h.noteDevice(c, who.Device)
 	}
@@ -428,8 +445,8 @@ func (h *Hub) noteDevice(c *conn, d Device) {
 		return
 	}
 	go func() {
-		m, _ := h.st.Member(c.id)
-		h.record.Add(Line{Kind: "device", ID: c.id, Name: m.Name, IP: c.addr, MAC: macFor(c.addr), Device: d.clean()})
+		m, _ := h.st.Person(c.id)
+		h.record.Add(Line{Kind: "device", ID: c.person(), Name: m.Name, IP: c.addr, MAC: macFor(c.addr), Device: d.clean()})
 	}()
 }
 
@@ -460,22 +477,22 @@ func (h *Hub) SetRecord(on bool) error {
 // setHidden changes whether others can find a connected person.
 func (h *Hub) setHidden(c *conn, on bool) {
 	h.mu.Lock()
-	same := c.hidden == on || h.conns[c.id] != c // or replaced by a newer connection
-	if !same {
-		c.hidden = on
-	}
+	same := c.hidden == on && !c.many.Load() || h.conns[c.id] != c // or replaced by a newer connection
 	h.mu.Unlock()
 	if same {
 		return
 	}
-	m, _ := h.st.Member(c.id)
-	fx, err := h.st.LoginAs(c.id, m.Card, on)
+	card, _, ok := h.st.CardOf(c.id)
+	if !ok {
+		return
+	}
+	fx, err := h.st.LoginAs(c.id, card, on)
 	if err != nil {
 		log.Print("hidden: ", err)
 	}
 	h.Notify(fx)
-	h.broadcast(c.id, obj{"t": "presence", "id": c.id, "on": !on})
-	h.mesh.PeopleChanged()
+	h.regroup(c.person())
+	h.showPresence()
 }
 
 func (h *Hub) login(ctx context.Context, ws *websocket.Conn, ip, fp string) (_ *conn, who Line, code string) {
@@ -484,7 +501,7 @@ func (h *Hub) login(ctx context.Context, ws *websocket.Conn, ip, fp string) (_ *
 	set := h.st.Settings()
 	nonce := randomHex(32)
 	saw := set.Record
-	hello := obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now(), "auth": 2, "hide": 1, "req": 1}
+	hello := obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now(), "auth": 2, "hide": 1, "req": 1, "dev": 1}
 	if saw {
 		hello["log"] = terms
 	}
@@ -518,7 +535,29 @@ func (h *Hub) login(ctx context.Context, ws *websocket.Conn, ip, fp string) (_ *
 	if h.st.Blocked(id) {
 		return nil, who, "blocked"
 	}
-	old, _ := h.st.Member(id)
+	c := &conn{id: id, ip: ip, ws: ws, out: make(chan any, 1024), wake: make(chan struct{}, 1)}
+	c.rtt.Store(-1)
+	if m.Link == 1 { // nothing else is open to it, so it needs no code
+		c.link = true
+		return c, who, ""
+	}
+	var devs *devsEntry
+	if len(m.Devs) > 0 {
+		if devs = parseDevs(m.Devs); devs == nil {
+			return nil, who, "bad_devs"
+		}
+	}
+	acct, code := h.personOf(id, devs)
+	if code != "" {
+		return nil, who, code
+	}
+	if h.st.Removed(acct) || devs == nil && !h.st.Listed(id) || devs != nil && acct != id && !devs.List.has(id) {
+		return nil, who, "device_removed"
+	}
+	if who.ID = acct; h.st.Blocked(acct) {
+		return nil, who, "blocked"
+	}
+	old, _ := h.st.Member(acct)
 	if !old.Admitted {
 		set = h.st.Settings() // the owner may have changed the rules during the handshake
 		switch set.Join {
@@ -538,25 +577,20 @@ func (h *Hub) login(ctx context.Context, ws *websocket.Conn, ip, fp string) (_ *
 			return nil, who, "rate_limited"
 		}
 	}
-	fx, err := h.st.LoginAs(id, m.Card, m.Hide)
-	if err == nil {
-		err = h.st.Admit(id)
+	if code := h.enter(id, acct, m, devs); code != "" {
+		return nil, who, code
 	}
-	if err == errFull {
-		return nil, who, err.Error()
-	}
-	if err != nil {
-		log.Print("login: ", err)
-		return nil, who, "server_error"
-	}
-	h.Notify(fx)
+	m2, _ := h.st.Member(acct)
 	if !old.Admitted {
-		h.record.Add(Line{Kind: "joined", ID: id, Name: m.Card.Name, IP: ip})
+		h.record.Add(Line{Kind: "joined", ID: acct, Name: m2.Name, IP: ip})
 	}
-	m2, _ := h.st.Member(id)
-	c := &conn{id: id, ip: ip, hidden: m.Hide, req: m.Req == "1", needV: math.MaxUint64, urgent: map[string]bool{}, reach: map[string]int{}, saw: saw, told: saw && told(m.Log), since: m2.Joined, ws: ws, out: make(chan any, 1024), wake: make(chan struct{}, 1), roomAfter: m.RoomAfter, membersAfter: m.MembersAfter, bucket: newBucket(120, 1),
-		live: newLiveQueue(), flow: newFlow(), bytes: newBucket(2*liveBytesSec, liveBytesSec)}
-	c.rtt.Store(-1)
+	c.acct.Store(&acct)
+	c.want, c.hidden, c.req, c.dev, c.since = acct, m2.Hidden, m.Req == "1", m.Dev == 1, m2.Joined
+	c.needV, c.urgent, c.reach = math.MaxUint64, map[string]bool{}, map[string]int{}
+	c.saw, c.told = saw, saw && told(m.Log)
+	c.roomAfter, c.membersAfter, c.devsAfter = m.RoomAfter, m.MembersAfter, m.DevsAfter
+	c.bucket, c.bytes = newBucket(120, 1), newBucket(2*liveBytesSec, liveBytesSec)
+	c.live, c.flow = newLiveQueue(), newFlow()
 	return c, who, ""
 }
 
@@ -586,7 +620,7 @@ func (h *Hub) writeLoop(ctx context.Context, c *conn) {
 		if writeJSON(ctx, c.ws, v) != nil {
 			return false
 		}
-		if m := v.(obj); m["code"] == "replaced" || m["code"] == "blocked" {
+		if m := v.(obj); m["code"] == "replaced" || m["code"] == "blocked" || m["code"] == "device_removed" {
 			c.ws.Close(websocket.StatusPolicyViolation, m["code"].(string))
 			return false
 		}
@@ -642,7 +676,12 @@ func (h *Hub) sendNews(ctx context.Context, c *conn, inbox map[string]uint64) bo
 	if !h.sendUrgent(ctx, c) {
 		return false
 	}
-	members := h.st.Members(c.membersAfter)
+	members := []Member{}
+	if c.dev {
+		members = h.st.Members(c.membersAfter)
+	} else {
+		members = h.st.MembersOld(c.membersAfter)
+	}
 	for len(members) > 0 {
 		n := min(len(members), 50)
 		cards := make([]Card, n)
@@ -658,6 +697,9 @@ func (h *Hub) sendNews(ctx context.Context, c *conn, inbox map[string]uint64) bo
 		if writeJSON(ctx, c.ws, page) != nil {
 			return false
 		}
+	}
+	if !h.sendDevs(ctx, c) {
+		return false
 	}
 	send := func(t, id string, cursor uint64) (uint64, bool) {
 		items, last := h.st.Pending(id, cursor, 50)
@@ -717,7 +759,11 @@ func (h *Hub) setProxy(c *conn, list []proxyFor, ip string) {
 			refuse("blocked_sender")
 			continue
 		}
-		if _, known := h.st.Member(id); !known {
+		if h.st.Removed(id) {
+			refuse("device_removed")
+			continue
+		}
+		if _, _, known := h.st.CardOf(id); !known {
 			if h.st.Settings().Join != "open" {
 				refuse("join_closed")
 				continue
@@ -773,9 +819,29 @@ func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
 		if json.Unmarshal(raw, &m) != nil {
 			return
 		}
+		if h.onLink(c, m) {
+			continue
+		}
 		switch m.T {
 		case "send":
+			if c.many.Load() && c.bucket.max < 600 { // one message goes to every device of both people
+				c.bucket = newBucket(600, 5)
+			} else if !c.many.Load() && c.bucket.max > 120 {
+				c.bucket = newBucket(120, 1)
+			}
 			h.send(c, m.Env)
+		case "devs.get":
+			if c.bucket.take() && personRe.MatchString(m.ID) {
+				h.getDevs(c, m.ID)
+			}
+		case "merge.put", "merge.stop":
+			if c.bucket.take() {
+				h.onMerge(c, &mergeItem{m.Merge, m.Stop})
+			}
+		case "devs.put":
+			if c.bucket.take() {
+				h.onDevs(c, raw)
+			}
 		case "ack":
 			fx, err := h.st.Ack(c.id, m.Seq)
 			if err != nil {
@@ -805,8 +871,12 @@ func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
 				h.onPath(c, m.To)
 			}
 		case "proxy":
+			var list []proxyFor
+			if json.Unmarshal(m.List, &list) != nil {
+				return
+			}
 			if c.bucket.take() {
-				h.setProxy(c, m.List, ip)
+				h.setProxy(c, list, ip)
 			}
 		case "ack.for":
 			h.carriedAck(c, m)
@@ -816,7 +886,7 @@ func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
 				reply["error"] = "too_large"
 			} else if !c.bucket.take() {
 				reply["error"] = "slow_down"
-			} else if id, err := h.st.NewBlob(c.id, m.Size); err != nil {
+			} else if id, err := h.st.NewBlob(c.person(), c.id, m.Size); err != nil {
 				reply["error"] = publicErr(err)
 			} else {
 				reply["id"] = id
@@ -899,6 +969,7 @@ func (h *Hub) clockOdd() int {
 // src is the address or the radio that brought it.
 func (h *Hub) accept(raw []byte, env *Envelope, src string, rate func() bool) (Effects, string) {
 	from := hex.EncodeToString(env.From[:])
+	acct := h.st.Account(from)
 	n := uint64(now())
 	const day = 86400000
 	known := h.st.Known(env)
@@ -915,7 +986,7 @@ func (h *Hub) accept(raw []byte, env *Envelope, src string, rate func() bool) (E
 	case h.st.Blocked(from):
 		return Effects{}, "blocked_sender"
 	case need: // has an allowance of its own
-	case !rate(), env.Type == envRoom && !h.take(h.rooms, from, 10, 10.0/60):
+	case !rate(), env.Type == envRoom && !h.takeAll(h.rooms, both(from, acct), 1, 10, 10.0/60):
 		return Effects{}, "slow_down"
 	}
 	fresh := !known && !need && h.st.Newcomer(from)
@@ -927,7 +998,7 @@ func (h *Hub) accept(raw []byte, env *Envelope, src string, rate func() bool) (E
 	}
 	// Every server of the neighbourhood keeps a copy for days, so size matters more than count.
 	// A repeat costs nothing: it is not stored again, and a carrier must not use up the sender's share.
-	if !known && !need && !h.takeN(h.sizes, from, float64(len(raw)), sizeBurst, sizePerSec) {
+	if !known && !need && !h.takeAll(h.sizes, both(from, acct), float64(len(raw)), sizeBurst, sizePerSec) {
 		return Effects{}, "slow_down"
 	}
 	fx, err := h.st.Submit(raw, env, nearBy(src))
@@ -939,9 +1010,17 @@ func (h *Hub) accept(raw []byte, env *Envelope, src string, rate func() bool) (E
 
 // Notify wakes the phones and neighbouring servers that a write concerns.
 func (h *Hub) Notify(fx Effects) {
+	if fx.Devs {
+		h.regroup("")
+	}
 	h.mu.Lock()
+	for _, id := range fx.Gone {
+		if c := h.conns[id]; c != nil {
+			c.push(errMsg("device_removed"))
+		}
+	}
 	for id, c := range h.conns {
-		wake := fx.Room || len(fx.Urgent) > 0 || fx.Members || fx.Inbox[id]
+		wake := fx.Room || fx.Devs && c.dev || len(fx.Urgent) > 0 || fx.Members || fx.Inbox[id]
 		for who := range c.proxy {
 			wake = wake || fx.Inbox[who]
 		}
@@ -950,6 +1029,9 @@ func (h *Hub) Notify(fx Effects) {
 		}
 	}
 	h.mu.Unlock()
+	if fx.Devs {
+		h.showPresence()
+	}
 	if h.bridge != nil {
 		h.bridge.Notify(fx)
 	}
@@ -981,11 +1063,16 @@ func (h *Hub) broadcast(except string, v any) {
 func (h *Hub) Visible() map[string]bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.visible()
+}
+
+// People is everyone who is connected with some device.
+func (h *Hub) People() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	out := map[string]bool{}
-	for id, c := range h.conns {
-		if !c.hidden {
-			out[id] = true
-		}
+	for _, c := range h.conns {
+		out[c.person()] = true
 	}
 	return out
 }
@@ -1002,6 +1089,7 @@ func (h *Hub) Online() map[string]bool {
 
 // Block stops a person on this server only, and replaces the join code they knew.
 func (h *Hub) Block(id string) error {
+	id = h.st.Root(id)
 	if err := h.st.SetBlocked(id, true); err != nil {
 		return err
 	}
@@ -1011,10 +1099,11 @@ func (h *Hub) Block(id string) error {
 	m, _ := h.st.Member(id)
 	h.record.Add(Line{Kind: "blocked", ID: id, Name: m.Name})
 	h.mu.Lock()
-	c := h.conns[id]
-	h.mu.Unlock()
-	if c != nil {
-		c.push(errMsg("blocked"))
+	defer h.mu.Unlock()
+	for _, c := range h.conns {
+		if c.person() == id {
+			c.push(errMsg("blocked"))
+		}
 	}
 	return nil
 }

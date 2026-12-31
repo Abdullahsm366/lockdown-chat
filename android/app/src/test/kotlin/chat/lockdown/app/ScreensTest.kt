@@ -58,6 +58,9 @@ open class ScreensTest {
         override fun sendWifi(chat: String, w: WifiShare) = onWifi(chat, w)
         override fun takeUpdate() { done += "update" }
         override fun fetchFile(key: String) { done += "fetch $key" }
+        override fun pause(on: Boolean) { done += "pause $on"; flow.value = flow.value.copy(paused = on, phase = if (on) ServerPhase.OFF else ServerPhase.SEARCHING) }
+        override fun serverWay(on: Boolean) { done += "server $on" }; override fun onlyWay(via: String?) { done += "only $via" }
+        override fun call(id: String, video: Boolean) { done += "call $id $video" }
         override fun accept(voiceOnly: Boolean) { done += "accept $voiceOnly" }; override fun hangUp() { done += "end" }
         override fun playVoice(key: String) { done += "play $key" }; override fun endVoice(send: Boolean) { done += "voice $send" } }
     private fun again() { flow.value = flow.value.copy(revision = flow.value.revision + 1) }
@@ -123,6 +126,52 @@ open class ScreensTest {
     }
     @Test fun safety() { start(state()); open.value = maryam.id; settle(); rule.onNodeWithContentDescription(r(R.string.safety)).performClick(); shot("50-safety") }
 
+    /** Two phones with Bluetooth between them and no server: no call is offered that cannot begin, and push to talk is. */
+    @Test fun callWithoutServer() {
+        val alone = state().copy(canCall = true, phase = ServerPhase.SEARCHING, online = emptySet())
+        fun lightTop() = androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).isAppearanceLightStatusBars
+        start(alone); open.value = maryam.id; settle(); assertTrue("dark signs on a light page", lightTop())
+        rule.onNodeWithContentDescription(r(R.string.voice_call)).performClick(); shot("68-no-call-direct")
+        assertTrue(done.none { it.startsWith("call") })
+        rule.onNodeWithText(r(R.string.nocall)).assertExists(); rule.onNodeWithText(r(R.string.nocall_try)).assertDoesNotExist()
+        rule.onNodeWithText(r(R.string.ptt_title)).performClick(); settle(); rule.onNodeWithText(r(R.string.nocall)).assertDoesNotExist(); rule.onNodeWithContentDescription(r(R.string.ptt_keyboard)).assertExists(); shot("68-talk-instead")
+        // My phone is on a server and theirs is not. The server may be late with the news, so a try stays possible
+        flow.value = alone.copy(phase = ServerPhase.ONLINE); settle(); rule.onNodeWithContentDescription(r(R.string.video_call)).performClick(); shot("68-no-call-theirs")
+        rule.onNodeWithText(r(R.string.nocall_try)).performClick(); settle(); assertTrue("call ${maryam.id} true" in done)
+        // Both are there: the call begins at once
+        done.clear(); flow.value = alone.copy(phase = ServerPhase.ONLINE, online = setOf(maryam.id)); settle(); rule.onNodeWithContentDescription(r(R.string.voice_call)).performClick(); settle(); assertEquals(listOf("call ${maryam.id} false"), done.filter { it.startsWith("call") })
+        // It failed all the same: the page says which phone is missing, and leads to push to talk
+        flow.value = alone.copy(ended = CallView(maryam.id, true, CallPhase.ENDED, false, end = CallEnd.OFFLINE)); shot("68-failed"); assertFalse("light signs on a dark page", lightTop())
+        rule.onNodeWithContentDescription(r(R.string.call_again)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(r(R.string.ptt_title)).performClick(); flow.value = alone; settle(); rule.onNodeWithContentDescription(r(R.string.ptt_keyboard)).assertExists()
+    }
+
+    @Test fun stopAll() {
+        start(state().copy(canCall = true)); shot("110-radar")
+        rule.onNodeWithText(r(R.string.stop_all)).performClick(); shot("111-stop-question"); assertTrue("asks first", "pause true" !in done)
+        rule.onNodeWithText(r(R.string.cancel)).performClick(); settle(); assertFalse(flow.value.paused)
+        rule.onNodeWithText(r(R.string.stop_all)).performClick(); settle(); rule.onAllNodesWithText(r(R.string.stop_all)).onLast().performClick(); settle(); assertTrue("pause true" in done)
+        flow.value = flow.value.copy(online = emptySet(), nearby = emptySet(), blips = emptyList()); shot("112-stopped"); rule.onNodeWithText(r(R.string.stop_all)).assertDoesNotExist()
+        // Reading and writing go on, a call says why it cannot start
+        open.value = maryam.id; settle(); rule.onNodeWithText(r(R.string.stopped)).assertExists(); rule.onNodeWithContentDescription(r(R.string.voice_call)).performClick(); shot("113-stopped-chat"); rule.onNodeWithText(r(R.string.nocall_stopped)).assertExists()
+        rule.onAllNodesWithText(r(R.string.turn_on)).onFirst().performClick(); settle(); assertTrue("pause false" in done); rule.onNodeWithText(r(R.string.stopped)).assertDoesNotExist()
+        // The notice's button leads to the same question, and not to a chat
+        open.value = Notices.STOP; settle(); rule.onNodeWithText(r(R.string.stop_q)).assertExists(); assertNull(open.value)
+    }
+    @Test fun stoppedRequest() {
+        start(state().copy(paused = true, phase = ServerPhase.OFF)); tap(r(R.string.help_list)); tap(r(R.string.help_ask)); tap(r(R.string.k_rescue)); rule.onNodeWithText(r(R.string.help_publish)).assertDoesNotExist(); shot("114-stopped-request")
+        rule.onNodeWithText(r(R.string.on_publish)).performClick(); settle(); assertTrue("pause false" in done)
+    }
+    @Test fun chooseWay() {
+        val direct = Way(chat.lockdown.links.Via.WIFI_DIRECT, CarrierState.ON, true)
+        val ways = LinksView(ways = listOf(Way(chat.lockdown.links.Via.LAN), direct), peers = mapOf(yousef.id to listOf(chat.lockdown.links.Via.WIFI_DIRECT)))
+        start(state().copy(links = ways, nearby = setOf(maryam.id, yousef.id), overBle = setOf(maryam.id))); tap(r(R.string.tab_settings)); shot("115-settings"); tap(r(R.string.your_tech)); shot("116-ways")
+        rule.onNodeWithText(r(R.string.way_with).replace("%1\$s", "\u2068Yousef\u2069")).assertExists()
+        rule.onNodeWithContentDescription(r(R.string.way_only) + ": " + r(R.string.w_direct)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(); assertTrue("only ${chat.lockdown.links.Via.WIFI_DIRECT}" in done)
+        flow.value = state().copy(serverOn = false, visible = false, phase = ServerPhase.OFF, nearby = emptySet(), online = emptySet(), links = LinksView(ways = listOf(Way(chat.lockdown.links.Via.LAN), direct))); shot("117-only-direct")
+        rule.onNodeWithContentDescription(r(R.string.way_only) + ": " + r(R.string.w_direct)).assertDoesNotExist(); rule.onNodeWithText(r(R.string.ways_usual)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(); assertTrue("only null" in done)
+        rule.onNodeWithContentDescription(r(R.string.back)).performClick(); flow.value = flow.value.copy(links = LinksView()); settle(); rule.onNodeWithText(r(R.string.no_way_sign)).assertExists()
+    }
     @Test fun calls() {
         val v = CallView(maryam.id, true, CallPhase.DIALING, true, id = "1")
         start(state().copy(canCall = true)); open.value = maryam.id; settle(); rule.onNodeWithContentDescription(r(R.string.video_call)).assertExists(); shot("60-chat-call")

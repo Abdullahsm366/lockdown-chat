@@ -52,8 +52,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /** An incoming call may light the locked screen, as any phone call does. Nothing else does. */
-    private fun overLock(on: Boolean) { if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) } }
-    private fun answerFrom(i: Intent) { if (i.getBooleanExtra(Notices.EXTRA_ACCEPT, false)) { i.removeExtra(Notices.EXTRA_ACCEPT); actions.accept(node.state.value.call?.video != true) } }
+    fun overLock(on: Boolean) { if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) } }
+    /** Over the phone's own lock only a call shows. */
+    private var phoneLocked by mutableStateOf(false)
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); phoneLocked = actions.phoneLocked() }
+    private fun answerFrom(i: Intent) { if (i.getStringExtra(Notices.EXTRA_ACCEPT) == Notices.OWN) { i.removeExtra(Notices.EXTRA_ACCEPT); actions.accept(node.state.value.call?.video != true) } }
+
+    private var afterOwner: ((OwnerAnswer) -> Unit)? = null
+    private val askPhone = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> afterOwner?.also { afterOwner = null }?.invoke(if (r.resultCode == RESULT_OK) OwnerAnswer.YES else OwnerAnswer.NO) }
+    fun askOwner(done: (OwnerAnswer) -> Unit) {
+        val k = getSystemService(android.app.KeyguardManager::class.java)
+        @Suppress("DEPRECATION") val i = if (k.isDeviceSecure) k.createConfirmDeviceCredentialIntent(null, null) else null
+        if (i == null) done(OwnerAnswer.NO_LOCK) else { afterOwner = done; askPhone.launch(i) }
+    }
+    private var secret = false; private var covered = false
+    fun secret(on: Boolean) { secret = on; cover(covered) }
+    /** With the lock on, the list of recent apps shows nothing of this one. Before Android 13 that also stops screenshots. */
+    private fun cover(on: Boolean) {
+        covered = on
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on)
+        if (secret || on && Build.VERSION.SDK_INT < 33) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -61,10 +80,14 @@ class MainActivity : ComponentActivity() {
         if (b == null) { chatRequest.value = intent.getStringExtra(Notices.EXTRA_CHAT); answerFrom(intent) }
         setContent {
             val s by node.state.collectAsState()
-            LaunchedEffect(s.myName != null) { if (s.myName != null) NodeService.start(this@MainActivity) }
-            LaunchedEffect(s.call != null) { overLock(s.call != null); if (s.call != null) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            LaunchedEffect(s.myName != null, s.paused) { if (s.myName != null && !s.paused) NodeService.start(this@MainActivity) }
+            LaunchedEffect(s.call != null) { if (s.call != null) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val l by lang.collectAsState()
-            Localized(l) { LockdownTheme { Root(s, l, actions, node.db, chatRequest, node) } }
+            val lock = if (s.loaded) node.gate?.view ?: LockView() else LockView()
+            LaunchedEffect(lock.on) { cover(lock.on) }
+            // The phone's own lock may close while a call is shown
+            LaunchedEffect(s.call != null) { while (s.call != null) { kotlinx.coroutines.delay(300); phoneLocked = actions.phoneLocked() } }
+            Localized(l) { LockdownTheme { Root(s, l, actions, node.db, chatRequest, node, lock, phoneLocked) } }
         }
     }
 
@@ -81,6 +104,7 @@ class MainActivity : ComponentActivity() {
     fun askAll() = ask.launch((nearby() + location + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()).distinct().toTypedArray())
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra(Notices.EXTRA_CHAT)?.let { chatRequest.value = it }; answerFrom(i) }
-    override fun onStart() { super.onStart(); node.foreground = true }
-    override fun onStop() { super.onStop(); node.foreground = false; node.endVoice(false); node.talk { letGo(true) }; node.setRadar(false); node.link { it.hidden() } }
+    override fun onStart() { super.onStart(); node.foreground = true; phoneLocked = actions.phoneLocked(); node.gate?.back() }
+    override fun onResume() { super.onResume(); phoneLocked = actions.phoneLocked(); node.gate?.let { it.refresh(); if (node.state.value.call == null) it.ask(this) } }
+    override fun onStop() { super.onStop(); node.foreground = false; node.endVoice(false); node.talk { letGo(true) }; node.setRadar(false); node.link { it.hidden() }; if (!isChangingConfigurations) node.gate?.run { stopAsking(); away() } }
 }

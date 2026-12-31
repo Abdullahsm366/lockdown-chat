@@ -71,3 +71,97 @@ A private text is about 1.4 KB, because of its post-quantum encryption: 7 LoRa p
 File: `"LDX1"`, items `kind(1) || length(4) || bytes`, then the first 8 bytes of SHA-256 of everything before. In a file the kind byte is not repeated inside the item.
 
 QR codes: 500 bytes of that file each, as `"LDQ1" || tag(8 hex) || index(4 hex) || count(4 hex) || Base32 without padding`, upper case, in any order.
+
+## 5. Calls and files between two phones, without a server
+
+Adds to section 1. Numbers are big-endian. Nothing here changes an envelope, a card, a call or a file key: the same bytes that a server carries now also go straight from one app to the other.
+
+### Where it works
+
+Only on **sealed** links over IP: the same router, a hotspot, Wi-Fi Direct, Wi-Fi Aware. Not over Bluetooth, NFC or radio, and not through a third phone. The two must be linked directly.
+
+### Sealing the link
+
+Every fast link except NFC is sealed if both apps know how. With an older app it stays as it was, and carries messages only.
+
+After the two hellos, before any other record:
+
+| Kind | Name | Bytes |
+|---|---|---|
+| 8 | KEY | From the side that opened the connection: a new X-Wing public key, 1216 bytes, for this connection only |
+| 9 | ANSWER | From the other side: `enc`, 1120 bytes |
+| 10 | SEALED | Everything after that, in both directions: AES-256-GCM of `kind(1) || content` |
+
+```
+hellos  = hello of the caller (12 bytes) || hello of the other side (12 bytes)
+info    = "LDS1-seal" || hellos
+HPKE base mode, X-Wing, HKDF-SHA256, AES-256-GCM (as LDC2): SetupBaseS(KEY, info) gives enc
+channel = SHA-256(info || KEY || enc)
+key for what the caller writes = Export("caller" || channel, 32)
+key for what the other writes  = Export("host" || channel, 32)
+nonce   = 0x00000000 || counter(8), from 0 in each direction
+aad     = the five bytes before the ciphertext: 10 || length(4)
+```
+
+- Both hold back frames until this is settled. An app that knows nothing of it speaks at once: if the first record is not KEY (at the called side) or ANSWER (at the caller), the link goes on unsealed from that record.
+- On a sealed link only kind 10 is valid. A record that does not open ends the link.
+- AUTH then signs `"LDS1-sealed\n" + hex(channel) + "\n" + hex(the other side's random bytes)` instead of the text in `BLE-LINK.md`. Someone who seals a link of their own with each side has two channels, so the signature fits neither.
+- Check the length of every record before making room for it: 1: 4. 3: 2 to 16385. 4: 4. 5: 28. 6: 25 to 16408. 7: 17. 8: 1216. 9: 1120. Others, also a sealed one, up to 262144. A frame (record 0) is therefore at most 262127 bytes, sealed or not.
+- `direct-vector.json` has a KEY from a fixed seed, an ANSWER, the keys, the text that AUTH signs, and two sealed records from the caller.
+
+### Saying what this app can do
+
+New frame of the phone link protocol (`BLE-LINK.md`), sent right after AUTH, on a sealed link over IP only:
+
+| Frame | Body |
+|---|---|
+| 9 CAN | JSON `{"live":1,"blob":1}` |
+
+An app that does not know frame 9 ignores it. Never send the records below to a peer that has not sent CAN. CAN is a hint and not signed: it only decides which way is tried.
+
+### New records on the stream
+
+Accept them only after the other side proved who it is (AUTH). An unknown record kind is ignored, as before.
+
+| Kind | Name | Bytes |
+|---|---|---|
+| 3 | LIVE | `p(1) || data`. `p` and `data` are those of `live` in PROTOCOL.md section 4: 0 signal, 1 audio, 2 video, at most 16 KiB |
+| 4 | GOT | `n(4)`: bytes of `data` received with `p` = 2 since the link opened, modulo 2^32 |
+| 5 | ASK | `blob(16) || from(8) || n(4)`: send me this part, `n` at most 65536 |
+| 6 | PART | `blob(16) || from(8) || bytes`, at most 16 KiB of the sealed file |
+| 7 | NONE | `blob(16) || why(1)`: 1 not here, 2 not now (a call is on): ask again after 15 seconds |
+
+Ignore kinds 3 to 7 on a link that is not sealed. They are not counted by record 1 (frames taken) and can be lost with the link.
+
+**Order of writing:** records 1, 2, 4 and LIVE signals and audio; then frames (record 0); then video; then ASK, PART, NONE. Within one order nothing overtakes. Audio and video that waited 400 ms are dropped, signals are not. Keep the socket's send buffer small (64 KiB) and turn Nagle off, or sound waits behind a file.
+
+**Video:** answer every `p` = 2 record with GOT. The sender leaves no more than 32 KiB unconfirmed, as with a server.
+
+**Limit:** a receiver drops LIVE beyond 4 Mbit/s and signals beyond 10 a second for each link, counting 64 bytes more for every record. After 256 ASK and NONE in a second it stops reading until the next one.
+
+### Calls and push-to-talk
+
+Signals, keys, reports, levels and times are exactly those of PROTOCOL.md section 4. `from` is the identity proved in AUTH. The envelope of a signal is checked as always, so a link that somebody took over cannot start or answer a call.
+
+- **Which way:** signals (`p` = 0) go every way that is open, the direct link and the server. Repeats are harmless already. Audio and video go one way: the direct link, and after 3 seconds without any record from the other side the server if there is one, for at least 10 seconds. The link is sealed and proved, so nobody else can make it look alive. Reports go every way that is open, the same bytes: they show which way works, and a server with a call record counts the time rightly.
+- A frame of sound or video is never sealed twice. `seq` goes on when the way changes.
+- A server's `not_online` does not end a call while a direct link is open.
+- Blocking somebody ends every link to them at once.
+- Message requests, blocking, hidden mode and the missed call message stay as they are.
+
+### Files
+
+The sealed file is the one that would be uploaded: ChaCha20-Poly1305 with a key of its own, at most 25 MiB. Only its place is different.
+
+1. If a server is connected and the recipient is on its network, the file goes there as today, so that it can be fetched later too. Otherwise, if a direct link with `"blob":1` is open to the recipient, the sender names the file itself, 16 random bytes, and sends the usual `{"k":"file",...}` message at once with one more field: `"at":"phone"`. Without either it waits. The file is sealed **once**, and the sealed copy is kept and given out: never seal it again with the same key. If that copy is lost, the answer is NONE 1. Sending it again later through a server is a new message with the server's id. Only for messages of type 1, never the public room.
+2. The recipient asks **the sender** for the parts, in order, with at most four ASK open. It continues a broken transfer from what it has, also over another link later.
+3. The sender answers only for a file that it named in a message **to this person**, and only while it keeps that message. Anything else gets NONE 1, the same answer as for a file that never existed. This is checked **before** NONE 2, or anyone could learn that a call is on. A person takes one file at most three times over a day.
+4. The recipient begins by itself if it has accepted the sender for good (not only because of a help request), the file is at most 25 MiB, at most 100 MiB a day came from this person and 500 MiB from all, and 1 GiB stays free. Otherwise it waits for a tap. From someone who is still a request, nothing is fetched.
+5. The recipient keeps the file under the sender **and** the name, because the sender chose the name. It refuses parts it did not ask for, and bytes past `size + 16`. It checks the tag over the whole file before showing anything. If that fails it deletes everything and tries once more, then waits for a tap. It makes no room because of the written `size` before bytes arrive.
+6. If there is no link to the sender: "It is on the other phone. It arrives when the app is open on both phones on the same Wi-Fi." No server is asked for it.
+7. No PART while either is in a call or in push-to-talk. The sender stops with NONE 2 as soon as one begins.
+8. Reserved: `"on"`, the identity of the device that holds the file, for people with several devices. Missing means the sender.
+
+### What others on the same network can see
+
+On a sealed link: that two devices exchange data, when, and how much, and from the size and rhythm perhaps that it is a call. Not who they are, except that the broadcast in the same network and the radar show names as before. On a link with an older app, the identity keys in the envelopes can still be seen, as today.

@@ -109,7 +109,7 @@ class LanPeers(
 
     private fun take(s: Socket, weCalled: Boolean) {
         if (hub.connected(via) >= MAX_PEERS || !near(s.inetAddress)) return s.close()
-        try { s.tcpNoDelay = true; hub.adopt(via, s.getInputStream(), s.getOutputStream(), s, weCalled) } catch (_: IOException) { s.close() }
+        try { s.tcpNoDelay = true; s.sendBufferSize = 64 * 1024; hub.adopt(via, s.getInputStream(), s.getOutputStream(), s, weCalled) } catch (_: IOException) { s.close() }
     }
 
     companion object {
