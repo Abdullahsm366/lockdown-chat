@@ -5,6 +5,13 @@ import XCTest
 final class HelpTests: XCTestCase {
     private typealias Net = MeshTests.Net
 
+    private final class FromServer: Link {
+        let label = "server", isServerLink = true
+        func offer(_ c: Carried) {}
+        func offerAck(_ a: Ack) {}
+        func grantsChanged() {}
+    }
+
     private func list(_ p: Net.Phone, _ net: Net) -> [Help] { p.store.helps(net.clock, me: p.me.id) }
     /// A state as another app would write it.
     private func state(_ x: Identity, _ r: String, _ v: Int, _ s: String, at: Int64, c: String = "rescue", text: String = "Rescue\nHouse 1\nStairs", more: JSON = [:]) throws -> Envelope {
@@ -160,15 +167,19 @@ final class HelpTests: XCTestCase {
         let net = Net(1), b = net.phones[0], friend = try Identity.generate(now: net.clock), id = Bytes.hex(friend.signPub)
         b.store.meet(id, net.clock - 2 * Engine.day)
         var rang = 0
+        let server = FromServer()
         b.engine.onHelp = { if $1 == .sound { rang += 1 } }
         let early = try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock)
-        b.engine.receive(early.bytes, hops: 5, via: "server", from: nil)
-        for _ in 0..<1000 { b.engine.receive(try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock).bytes, hops: 5, via: "server", from: nil) }
+        b.engine.receive(early.bytes, hops: 5, via: "server", from: server)
+        for _ in 0..<1000 { b.engine.receive(try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock).bytes, hops: 5, via: "server", from: server) }
         XCTAssertEqual(rang, 5)
+        let last = b.store.messages(Engine.roomChat).last { $0.kind == .text }
+        XCTAssertEqual(last?.text, "Rescue\nHouse 1\nStairs", "without a place in the list it is still shown and passed on")
+        XCTAssertNotNil(last.flatMap { b.store.carried($0.key) })
         let real = try state(friend, r1, 1, "open", at: net.clock)
-        b.engine.receive(real.bytes, hops: 5, via: "server", from: nil)
+        b.engine.receive(real.bytes, hops: 5, via: "server", from: server)
         XCTAssertEqual(rang, 6, "somebody known still rings")
-        for i in 0..<2100 { b.engine.receive(try Envelope.make(Envelope.room, from: friend, to: nil, encode(["k": "text", "text": "\(i)"]), now: net.clock, ttl: 1000).bytes, hops: 5, via: "server", from: nil) }
+        for i in 0..<2100 { b.engine.receive(try Envelope.make(Envelope.room, from: friend, to: nil, encode(["k": "text", "text": "\(i)"]), now: net.clock, ttl: 1000).bytes, hops: 5, via: "server", from: server) }
         XCTAssertEqual(list(b, net).count, 500); XCTAssertEqual(list(b, net).first?.owner, id)
         XCTAssertTrue(list(b, net).contains { $0.key == early.key })
         XCTAssertTrue(b.store.carried().contains { $0.env.key == real.key }); XCTAssertEqual(b.engine.live().first?.env.key, real.key)
@@ -203,19 +214,64 @@ final class HelpTests: XCTestCase {
     }
 
     func testAWrongClock() {
-        let net = Net(1), a = net.phones[0], built = net.clock, right = net.clock + 5 * Engine.day
-        XCTAssertEqual(a.engine.clock(built: built), .fine)
+        let net = Net(1), a = net.phones[0], right = net.clock + 5 * Engine.day
+        a.engine.built = net.clock
+        XCTAssertEqual(a.engine.clock(), .fine)
         net.clock -= 30 * Engine.day
-        XCTAssertEqual(a.engine.clock(built: built), .unknown)
-        XCTAssertFalse(a.engine.serverTime(right)); XCTAssertEqual(a.engine.clock(built: built), .other(right))
+        XCTAssertEqual(a.engine.clock(), .unknown)
+        XCTAssertFalse(a.engine.serverTime(right)); XCTAssertEqual(a.engine.clock(), .other(right))
         var told: Int64 = 0
         a.engine.onHelpClock = { told = $0 }
         // Sent with the phone's own date, refused, and sent again with the server's
         let h = a.engine.ask(.rescue)!, first = a.engine.live()[0].env
         XCTAssertEqual(first.createdMs, net.clock)
-        XCTAssertTrue(a.engine.redate(first.key)); XCTAssertEqual(told, right)
-        XCTAssertEqual(a.engine.live().map(\.env.createdMs), [right]); XCTAssertEqual(a.store.help(h.id)?.v, 2)
-        XCTAssertFalse(a.engine.redate(a.engine.live()[0].env.key), "nothing better is known")
+        guard case .again = a.engine.redate(first.key) else { return XCTFail("sent again") }
+        XCTAssertEqual(told, right); XCTAssertEqual(a.engine.live().map(\.env.createdMs), [right]); XCTAssertEqual(a.store.help(h.id)?.v, 2)
+        guard case .keep = a.engine.redate(a.engine.live()[0].env.key) else { return XCTFail("nothing better is known") }
+    }
+
+    /// A server that lost its clock gets a copy of its own. Everybody else still hears the call.
+    func testAServerWithoutAClock() throws {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        a.engine.built = net.clock - Engine.day
+        a.engine.serverTime(1000)
+        let h = a.engine.ask(.rescue, place: "House 14")!, first = a.engine.live()[0].env
+        guard case .only(let copy) = a.engine.redate(first.key) else { return XCTFail("one copy") }
+        XCTAssertEqual(copy.createdMs, 1000); XCTAssertEqual(try Help.read(XCTUnwrap(decode(copy.plaintext(b.me))), copy, size: 10)?.place, "House 14")
+        XCTAssertEqual(a.engine.live().map(\.env.key), [first.key]); XCTAssertEqual(a.store.help(h.id)?.v, 1)
+        net.connect(a, b)
+        XCTAssertEqual(list(b, net).map(\.place), ["House 14"])
+        a.engine.helped(h.id, minutes: 5); net.run()
+        XCTAssertEqual(list(b, net).first?.phase(net.clock), .helped, "the next states keep the right time")
+    }
+
+    /// Many finished calls of new people do not take the place of an open one.
+    func testManyEndings() throws {
+        let net = Net(1), b = net.phones[0], real = try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock)
+        b.engine.receive(real.bytes, hops: 5, via: "server", from: nil)
+        for _ in 0..<12 {
+            let x = try Identity.generate(now: net.clock)
+            for n in 0..<20 { net.clock += 1; b.engine.receive(try state(x, "00000000000000\(10 + n)", 1, "done", at: net.clock, text: "Rescue: finished").bytes, hops: 5, via: "server", from: nil) }
+        }
+        XCTAssertEqual(b.store.urgentKeys(net.clock).count, 200); XCTAssertEqual(b.engine.live().first?.env.key, real.key)
+    }
+
+    func testADateAheadBringsNobodyToTheTop() throws {
+        let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock), y = try Identity.generate(now: net.clock)
+        b.engine.receive(try state(x, r1, 1, "open", at: net.clock + Engine.day / 2).bytes, hops: 1, via: "server", from: nil)
+        net.clock += 1000
+        b.engine.receive(try state(y, r1, 1, "open", at: net.clock).bytes, hops: 1, via: "server", from: nil)
+        XCTAssertEqual(list(b, net).map(\.owner), [Bytes.hex(y.signPub), Bytes.hex(x.signPub)])
+    }
+
+    /// Without an answer to who may stay, nobody does.
+    func testHelpersDoNotStayByThemselves() {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        net.connect(a, b)
+        let h = a.engine.ask(.medical)!; net.run(); b.engine.offer(h.id, minutes: nil); net.run()
+        a.engine.send(b.me.id, "thanks"); a.engine.finish(h.id); XCTAssertTrue(a.store.isAccepted(b.me.id))
+        net.clock += 9 * Engine.day; a.store.cleanup(net.clock)
+        XCTAssertFalse(a.store.isAccepted(b.me.id))
     }
 
     func testTheLongestRequestIsShort() {

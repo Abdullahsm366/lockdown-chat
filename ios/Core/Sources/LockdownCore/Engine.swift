@@ -91,6 +91,8 @@ public final class Engine {
     var bell = Bell(), offerRings: [String: Int] = [:]
     /// Added to the date of my requests, and the last known difference to a server, however large.
     var helpGap: Int64 = 0
+    /// When this app was built. A clock before that is wrong.
+    public var built: Int64 = 0
     private(set) var serverGap: Int64?
 
     /// Added to the date of what I send, when the server's clock differs from this phone's by up to a day.
@@ -282,7 +284,7 @@ public final class Engine {
         let chat = isRoom ? Self.roomChat : asks ? Store.request + env.senderId : env.senderId
         if forMe, welcome, let content { introduced(env.senderId, content, heard: !fromServer) }
         var first = false
-        var shown: Message?, sound: Data?, carry: Carried?, stale = false
+        var shown: Message?, sound: Data?, carry: Carried?, stale = false, lost = false
         func show(_ kind: Message.Kind, _ text: String, _ status: Status = .delivered) {
             shown = Message(key: key, chat: chat, sender: env.senderId, mine: false, kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
         }
@@ -302,6 +304,10 @@ public final class Engine {
                     case .newer(let old): store.dropCarried(old.key)
                     // Something newer is known, so this one is not passed on
                     case .stale: stale = true
+                    // It is still passed on, and shown as the text it also is
+                    case .full:
+                        lost = true
+                        if !request.isFinal, !store.isBlocked(env.senderId) { show(.text, Help.plain(content.str("text"))) }
                     }
                 case "text":
                     let text = String(content.str("text").prefix(Self.maxText))
@@ -335,7 +341,7 @@ public final class Engine {
                 carry = c
             }
         }
-        if let request, !stale, let h = store.help(request.id) { onHelp(h, alarm(for: h, first: shown != nil)) }
+        if let request, !stale, !lost, let h = store.help(request.id) { onHelp(h, alarm(for: h, first: shown != nil)) }
         if asks {
             if shown != nil {
                 if let content { introduced(env.senderId, content, heard: !fromServer) }

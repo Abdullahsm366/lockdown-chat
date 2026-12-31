@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.3), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.4), the local server program (version 0.8) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -18,6 +18,10 @@
      {
       "type": "li",
       "text": "Private messages are encrypted between you and the recipient. The neighborhood room is not secret: everyone on the network can read it."
+     },
+     {
+      "type": "li",
+      "text": "A request for help is public too, with your name and the place you write. It cannot be taken back."
      },
      {
       "type": "li",
@@ -63,7 +67,11 @@
      },
      {
       "type": "li",
-      "text": "Your messages, the names and public keys of people the app has learned about, and the people you blocked."
+      "text": "Your messages, the names and public keys of people the app has learned about, and the people you accepted, refused or blocked."
+     },
+     {
+      "type": "li",
+      "text": "A list of your last 1,000 calls: the person, the time, the length, the result, and whether it was voice or video. It is on your phone only. You can delete one line or all of them. Deleting a chat also deletes that person's calls from it."
      },
      {
       "type": "li",
@@ -95,7 +103,23 @@
      },
      {
       "type": "p",
-      "text": "Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically."
+      "text": "From version 0.4 on Android and version 0.3 on iPhone, the app encrypts what it keeps: its database with a random key that the phone's system protects, and each file with its own key."
+     },
+     {
+      "type": "li",
+      "text": "This does not help if someone gets into your unlocked phone and opens the app."
+     },
+     {
+      "type": "li",
+      "text": "When you open a file in another app or hand it to one, or prepare a file to send, a readable copy exists for a while. On Android, a copy handed to another app is deleted within about two hours while the app is running, or when the app next starts. What you save to your gallery or folders is no longer protected by the app."
+     },
+     {
+      "type": "li",
+      "text": "On Android, if the data of an earlier version cannot be encrypted when you update, it stays as it was and the settings tell you. After a successful update the old unencrypted data is deleted, but traces may remain in the phone's storage until they are overwritten."
+     },
+     {
+      "type": "p",
+      "text": "The app does not back up its data to the cloud, and does not delete your messages from your phone automatically, except message requests."
      }
     ]
    },
@@ -133,7 +157,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "Hidden mode needs server version 0.7 or later, and an app or chat page that offers it, such as the iPhone app from version 0.3. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous."
+      "text": "Hidden mode needs server version 0.7 or later, and an app or chat page that offers it, such as the Android app from version 0.4 and the iPhone app from version 0.3. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous. An older server would show you to everyone, so the app asks you before it connects to one."
      },
      {
       "type": "li",
@@ -153,7 +177,11 @@
      },
      {
       "type": "li",
-      "text": "While hidden, your phone does not pass on other people's messages. If you choose to connect directly to a particular phone or computer, that device sees who you are."
+      "text": "While hidden, the app does not use Bluetooth or any extra way to connect, does not pass on other people's messages, and does not let you write in the neighborhood room. Your name and public key travel inside your encrypted messages."
+     },
+     {
+      "type": "li",
+      "text": "Calls to you do not ring, and may appear as missed. You can still call others."
      }
     ]
    },
@@ -163,6 +191,55 @@
      {
       "type": "p",
       "text": "Room messages are signed by their sender but not encrypted. They can be read by every member, by everyone who runs a server on the network, by the phones that pass them on, and by people who join later while the messages are still kept. The same applies to files sent there. Do not post anything you would not want everyone to know."
+     }
+    ]
+   },
+   {
+    "heading": "Help and rescue requests",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The iPhone app from version 0.4 and the chat page of servers from version 0.8 let you publish a request: rescue, medical, water, food, help or general. The Android app 0.4 cannot publish one yet. It shows other people's requests as ordinary room messages."
+     },
+     {
+      "type": "li",
+      "text": "A request is public and not encrypted. Its type, the number of people, the place, the details and your name can be read by everyone on the network, by everyone who runs a server on it, and by the phones that pass it on. If a server or a phone sends by radio, anyone in range can read it too, and range can extend well beyond the neighborhood."
+     },
+     {
+      "type": "li",
+      "text": "It reaches everyone without asking them, including people who chose to receive no one new."
+     },
+     {
+      "type": "li",
+      "text": "It cannot be taken back once published. Write only what a helper needs to reach you."
+     },
+     {
+      "type": "li",
+      "text": "Your phone's position is never added by itself. The iPhone app reads it once, only when you press the location button in the form of a request, and adds it to that request alone, to about one meter, with its accuracy. If you publish, everyone who can read the request can read your position. The chat page cannot read it, and the Android app 0.4 does not offer it."
+     },
+     {
+      "type": "li",
+      "text": "When you end a request, the chat page and the apps that know requests delete its place and details. Earlier messages of that request stay on servers until their period ends, and stay in apps that show requests as ordinary messages."
+     },
+     {
+      "type": "li",
+      "text": "The iPhone app keeps requests and offers of help encrypted on your phone, for about 8 days after their last change. After a request ends, only its type, name and times remain there."
+     },
+     {
+      "type": "li",
+      "text": "If passing on messages is turned on, the iPhone app also passes on rescue and medical requests from people you blocked, and lists them without an alarm."
+     },
+     {
+      "type": "li",
+      "text": "An offer of help is private. It is encrypted to the person who asked, and holds your arrival time and a short text if you write them. Servers can see who wrote to whom and when, as with any private message."
+     },
+     {
+      "type": "li",
+      "text": "You see how many servers near you report a copy of your request, not who read it."
+     },
+     {
+      "type": "li",
+      "text": "A server owner sees the requests, and can hide one or block a person on their own server only. Neighboring servers still get the request."
      }
     ]
    },
@@ -188,11 +265,15 @@
     "blocks": [
      {
       "type": "p",
-      "text": "Message requests are in the iPhone app from version 0.3 and in the chat page of servers from version 0.7."
+      "text": "Message requests are in the Android app from version 0.4, in the iPhone app from version 0.3 and in the chat page of servers from version 0.7."
      },
      {
       "type": "li",
       "text": "If someone you have not written to, called or accepted writes to you, their message waits as a request. You accept, refuse or block, or choose to receive no one new. A request is deleted after 30 days."
+     },
+     {
+      "type": "li",
+      "text": "Until you accept, calls from that person do not ring and their files are not downloaded."
      },
      {
       "type": "li",
@@ -280,7 +361,7 @@
      },
      {
       "type": "li",
-      "text": "In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
+      "text": "In private chats, pictures of up to 1 MB from people you accepted, wrote to or called download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
      },
      {
       "type": "li",
@@ -326,6 +407,10 @@
      },
      {
       "type": "li",
+      "text": "Help requests: the server keeps the latest state of each one separately. Rescue and medical requests stay for 8 days from their last update, water, food and help for 48 hours, and general ones for 72 hours. An ended request stays for 8 days without its place and details. The messages that carried the request are also kept like any room message, 7 days by default. If the server owner shortens that period, the latest state still stays for the times given here."
+     },
+     {
+      "type": "li",
       "text": "Photos, videos and files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there."
      },
      {
@@ -346,7 +431,7 @@
      },
      {
       "type": "li",
-      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules and updates. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
+      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
      },
      {
       "type": "p",
@@ -387,7 +472,7 @@
      },
      {
       "type": "li",
-      "text": "Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server."
+      "text": "Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version."
      },
      {
       "type": "li",
@@ -479,7 +564,7 @@
      },
      {
       "type": "li",
-      "text": "The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
+      "text": "The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, help requests with their place and details, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio."
      },
      {
       "type": "li",
@@ -672,19 +757,7 @@
      },
      {
       "type": "li",
-      "text": "From version 0.3, the app encrypts everything it keeps on the phone: its database with a random key in the Keychain, and each file with its own key. When you pick a file to send, or hand one to another app, a readable copy exists for a while. While the phone is on and was unlocked once since it started, the system lets the app open its database even when the phone is locked."
-     },
-     {
-      "type": "li",
-      "text": "The app keeps a list of your last 1,000 calls: the person, the time, the length and the result. It is on your phone only. You can delete one line or all of them, and deleting a chat also deletes that person's calls from the list."
-     },
-     {
-      "type": "li",
-      "text": "If you agree to join a server that records calls and devices, the app sends it your iPhone's model, the iOS version and the app version. It sends them to no other server."
-     },
-     {
-      "type": "li",
-      "text": "In hidden mode the app does not use Bluetooth. Calls to you do not ring, and may appear as missed. Your name and public key travel inside your encrypted messages."
+      "text": "While the phone is on and was unlocked once since it started, the system lets the app open its encrypted database even when the phone is locked."
      },
      {
       "type": "li",
@@ -700,7 +773,15 @@
      },
      {
       "type": "li",
-      "text": "The app does not ask for your location, and does not use mobile data to reach a server."
+      "text": "Location: the app asks for it only when you press the location button in a request for help. It does not read it at any other time, and does not remember that you pressed the button."
+     },
+     {
+      "type": "li",
+      "text": "An alarm for a request for help may show its type, its place and the name of the person who asked, also on a locked screen if your settings allow it. The iPhone pauses the app soon after you leave it, and then a request that comes over Wi-Fi gives no alarm until you open the app again."
+     },
+     {
+      "type": "li",
+      "text": "The app does not use mobile data to reach a server."
      },
      {
       "type": "li",
@@ -726,6 +807,10 @@
      {
       "type": "li",
       "text": "The page keeps your keys and your last 1,500 messages, including voice messages you received, message requests and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device."
+     },
+     {
+      "type": "li",
+      "text": "It also keeps help requests, offers of help and your choice of sound for them, in the same way."
      },
      {
       "type": "li",
@@ -880,7 +965,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others."
+      "text": "You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others. Do not publish a false request for help: it can keep help away from someone in danger."
      },
      {
       "type": "p",
@@ -962,6 +1047,14 @@
      {
       "type": "li",
       "text": "The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers."
+     },
+     {
+      "type": "li",
+      "text": "A help or rescue request in the program reaches only people on the network. It does not reach an ambulance, the civil defense or any authority, and nobody guarantees that anyone will come."
+     },
+     {
+      "type": "li",
+      "text": "A request may be false, late or already over, and an offer of help may not be kept. The publisher does not check either. Look after your own safety before you go to help someone."
      },
      {
       "type": "li",

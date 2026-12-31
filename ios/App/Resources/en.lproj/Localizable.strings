@@ -109,7 +109,7 @@
 "help_details_hint" = "A few words";
 "help_dont_wait" = "If you can help, do not wait for others.";
 "help_ended" = "Finished";
-"help_ended_b" = "The place and details were deleted from the phones.";
+"help_ended_b" = "The place and details were deleted from this phone. Earlier copies may stay on servers and in older apps.";
 "help_ended_line" = "%1$@: finished";
 "help_everyone" = "Your request reaches everyone on the neighborhood network, without permission.";
 "help_finish" = "Finished";

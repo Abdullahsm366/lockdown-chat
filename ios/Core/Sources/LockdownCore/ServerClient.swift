@@ -214,14 +214,15 @@ public final class ServerClient: Link {
         case "relay", "urgent": receive(o)
         case "reach":
             guard Bytes.isHex(o.str("id"), 32), let n = o.int("servers"), (0...100_000).contains(n) else { return }
-            store.helpReached(o.str("id"), Int(n), me: engine.me.id)
+            let mine = "\(engine.me.id):\(o.str("id"))"
+            store.helpReached(copies[mine] ?? mine, Int(n))
             events.changed()
         case "stored":
             guard let key = match(o) else { return }
             unsent.removeAll { $0.key == key }
             inFlight.remove(key); backoff[key] = nil
             uploaded(key)
-            engine.handedOver(key, label)
+            engine.handedOver(copies[key] ?? key, label)
             events.changed()
         case "blob.ticket":
             let id = o.str("id"), good = Bytes.isHex(id, 32)
@@ -380,6 +381,20 @@ public final class ServerClient: Link {
     }
     private func refill() { later(1.2) { $0.tokens = min($0.tokens + 1, Self.burst); $0.pump(); $0.refill() } }
 
+    /// Copies of my requests with the date of this server, and the key of the real one.
+    private var copies: [String: String] = [:]
+    private func redate(_ key: String) {
+        switch engine.redate(key) {
+        // Only my own are given up. What I carry for others may be fine for the next server.
+        case .no: if key.hasPrefix(engine.me.id) && copies[key] == nil { engine.expired(key) }
+        case .keep, .again: break
+        case .only(let e):
+            copies[e.key] = key
+            queueUp(Carried(env: e, hops: Engine.maxHops, mine: true, expires: .max))
+            pump()
+        }
+    }
+
     private func uploaded(_ key: String) { store.setCursor(serverId, Self.up + key, engine.now()) }
 
     /// The server replies with id and to only, so match them with what we sent.
@@ -403,11 +418,11 @@ public final class ServerClient: Link {
             case "expired", "bad_envelope":
                 unsent.removeAll { $0.key == key }
                 uploaded(key)
-                // A request goes out again with the server's time
-                if code == "expired", !engine.redate(key) { engine.expired(key) }
-            case "bad_time" where engine.redate(key):
+                if code == "expired" { redate(key) }
+            case "bad_time" where engine.isMyRequest(key):
                 unsent.removeAll { $0.key == key }
                 uploaded(key)
+                redate(key)
             // Stays saved, to arrive another way
             default: refused.insert(key)
             }

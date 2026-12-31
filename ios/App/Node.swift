@@ -87,7 +87,7 @@ final class Node {
         engine.relay = store["relay"] != "0" && !engine.hidden
         engine.who = store["who"].flatMap(Engine.Who.init) ?? .ask
         engine.onMessage = { [unowned self] in self.arrived($0) }
-        engine.helpHeading = heading
+        engine.helpHeading = heading; engine.built = Self.built
         if let s = store["help:sounds"] { engine.helpSounds = Set(s.split(separator: ",").compactMap { Help.Kind(rawValue: String($0)) }) }
         engine.onHelp = { [unowned self] in self.called($0, $1) }
         engine.onOffer = { [unowned self] in self.offered($0, $1, $2) }
@@ -192,7 +192,7 @@ final class Node {
     private func ask<T>(_ fallback: T, _ block: @escaping (Node) -> T) async -> T {
         await withCheckedContinuation { c in queue.async { c.resume(returning: self.engine == nil ? fallback : block(self)) } }
     }
-    func helpClock() async -> Engine.Clock { await ask(.fine) { $0.engine.clock(built: Self.built) } }
+    func helpClock() async -> Engine.Clock { await ask(.fine) { $0.engine.clock() } }
     func fits(_ k: Help.Kind, _ place: String, _ details: String, _ people: Int?, _ spot: Bool) async -> Bool { await ask(true) { $0.engine.fits(k, place: place, details: details, people: people, spot: spot) } }
     /// The id of the new request. Nil with three open ones.
     func ask(_ k: Help.Kind, place: String, details: String, people: Int?, spot: String?, at: Int64?) async -> String? {

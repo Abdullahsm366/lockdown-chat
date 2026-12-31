@@ -39,11 +39,14 @@ public struct Help: Identifiable, Equatable {
 
     public static let maxPlace = 80, maxDetails = 240, maxBody = 500, maxOpen = 3
 
+    /// Its date, but never later than it came, so that a clock ahead of ours brings nobody to the top.
+    var at: Int64 { changed > 0 ? min(created, changed) : created }
+
     public func phase(_ now: Int64) -> Phase {
         if isFinal { return .ended }
-        if created + kind.window <= now { return kind.isUrgent && created + 7 * Engine.day > now ? .noNews : .gone }
+        if at + kind.window <= now { return kind.isUrgent && at + 7 * Engine.day > now ? .noNews : .gone }
         guard state == .helped else { return .open }
-        return created + Int64(minutes ?? 30) * 60_000 > now ? .helped : .unconfirmed
+        return at + Int64(minutes ?? 30) * 60_000 > now ? .helped : .unconfirmed
     }
     /// When its owner is asked whether it is still needed.
     public var askAgainAt: Int64 { created + kind.window / 4 * 3 }
@@ -87,6 +90,9 @@ public struct Help: Identifiable, Equatable {
         return ok.reduce(into: "") { $0.unicodeScalars.append(contentsOf: $1.unicodeScalars) }.trimmingCharacters(in: .whitespaces)
     }
 
+    /// The text for apps that do not know requests, cleaned line by line.
+    static func plain(_ s: String) -> String { s.components(separatedBy: "\n").prefix(3).map(clean).filter { !$0.isEmpty }.joined(separator: "\n") }
+
     static func spot(_ s: String) -> String? {
         let p = s.split(separator: ",", omittingEmptySubsequences: false)
         guard p.count == 3, s.utf8.count <= 40, s.utf8.allSatisfy({ (48...57).contains($0) || $0 == 44 || $0 == 45 || $0 == 46 }),
@@ -107,7 +113,7 @@ public struct Help: Identifiable, Equatable {
     }
     /// The most urgent first. Then those nobody is coming to, then people known for longer, then the latest.
     static func before(_ a: Help, _ b: Help, _ now: Int64) -> Bool {
-        func rank(_ h: Help) -> [Int64] { [Int64(h.kind.order), h.phase(now) == .helped ? 1 : 0, h.isNew ? 1 : 0, -h.created] }
+        func rank(_ h: Help) -> [Int64] { [Int64(h.kind.order), h.phase(now) == .helped ? 1 : 0, h.isNew ? 1 : 0, -h.at] }
         return rank(a).lexicographicallyPrecedes(rank(b))
     }
 }
@@ -173,8 +179,8 @@ extension Store {
     }
     func isNewcomer(_ id: String, _ now: Int64) -> Bool { newPeople(now)(id) }
 
-    enum HelpChange { case first, newer(old: Help), stale }
-    /// Stores a state if it is the newest.
+    enum HelpChange { case first, newer(old: Help), stale, full }
+    /// Stores a state if it is the newest. `full` means that there is no place for one more request.
     func putHelp(_ h: Help, _ now: Int64, me: String) -> HelpChange {
         let old = help(h.id)
         if let old, !h.replaces(old) { return .stale }
@@ -183,29 +189,36 @@ extension Store {
         ON CONFLICT(id) DO UPDATE SET v=excluded.v, kind=excluded.kind, urgent=excluded.urgent, state=excluded.state, people=excluded.people, minutes=excluded.minutes, spot=excluded.spot,
         place=excluded.place, details=excluded.details, created=excluded.created, k=excluded.k, changed=excluded.changed, sent=0, computers=0
         """, h.id, h.owner, h.r, h.v, h.kind.rawValue, h.kind.isUrgent, h.state.rawValue, h.people, h.minutes, h.spot, h.isFinal ? "" : h.place, h.isFinal ? "" : h.details, h.created, h.key, now) { _ in }
-        if h.owner != me { trimHelp(h.owner, now, me) }
+        if h.owner != me, trimHelp(h.owner, now, me).contains(h.id) { return .full }
         guard help(h.id) != nil else { return .stale }
         return old.map { .newer(old: $0) } ?? .first
     }
-    func dropHelp(_ id: String) { for t in ["help WHERE id", "offers WHERE help", "helpers WHERE help"] { q("DELETE FROM \(t)=?", id) { _ in } } }
+    func dropHelp(_ id: String) {
+        // Whoever was accepted only for this, and was not chosen to stay, has to ask again
+        helpers(id).forEach(unaccept)
+        for t in ["help WHERE id", "offers WHERE help", "helpers WHERE help"] { q("DELETE FROM \(t)=?", id) { _ in } }
+    }
 
-    private func trimHelp(_ owner: String, _ now: Int64, _ me: String) {
+    /// Returns what gave way because too many people ask.
+    private func trimHelp(_ owner: String, _ now: Int64, _ me: String) -> Set<String> {
         let own = helpOf(owner)
         // The newest of one person, and nothing urgent gives way to something that is not
-        let open = own.filter { !$0.isFinal }.sorted { $0.kind.isUrgent != $1.kind.isUrgent ? $0.kind.isUrgent : $0.created > $1.created }
+        let open = own.filter { !$0.isFinal }.sorted { $0.kind.isUrgent != $1.kind.isUrgent ? $0.kind.isUrgent : $0.at > $1.at }
         let ended = own.filter(\.isFinal).sorted { $0.changed > $1.changed }
         for h in open.dropFirst(Help.maxOpen) + ended.dropFirst(Self.helpEnded) { dropHelp(h.id) }
-        guard (q("SELECT COUNT(*) FROM help") { $0.int(0) }.first ?? 0) > Self.helpMost else { return }
+        guard (q("SELECT COUNT(*) FROM help") { $0.int(0) }.first ?? 0) > Self.helpMost else { return [] }
         // New people give way first, and among them the latest, so a flood pushes out only itself
         let new = newPeople(now), others = q("SELECT \(Self.fields) FROM help WHERE owner<>?", me, map: help)
         func worth(_ h: Help) -> [Int64] { let n = new(h.owner); return [n ? 0 : 1, h.isFinal ? 0 : 1, h.kind.isUrgent ? 1 : 0, n ? -h.changed : h.changed] }
         let sorted = others.enumerated().sorted { a, b in let x = worth(a.element), y = worth(b.element); return x == y ? a.offset > b.offset : x.lexicographicallyPrecedes(y) }
-        for h in sorted.prefix(max(0, others.count - Self.helpMost)) { dropHelp(h.element.id) }
+        let out = sorted.prefix(max(0, others.count - Self.helpMost)).map(\.element.id)
+        out.forEach(dropHelp)
+        return Set(out)
     }
 
     func setHelp(_ id: String, _ field: String, _ value: Any?) { q("UPDATE help SET \(field)=? WHERE id=?", value, id) { _ in } }
     func helpSent(_ key: String) { q("UPDATE help SET sent=1 WHERE k=?", key) { _ in }; q("UPDATE help SET offerSent=1 WHERE offerKey=?", key) { _ in } }
-    func helpReached(_ envelope: String, _ computers: Int, me: String) { q("UPDATE help SET computers=?, sent=1 WHERE k=?", computers, "\(me):\(envelope)") { _ in } }
+    func helpReached(_ key: String, _ computers: Int) { q("UPDATE help SET computers=?, sent=1 WHERE k=?", computers, key) { _ in } }
     func setOffered(_ id: String, _ minutes: Int?, _ key: String) -> String? {
         let old = q("SELECT offerKey FROM help WHERE id=?", id) { $0.text(0) }.first ?? nil
         q("UPDATE help SET offered=?, offerKey=?, offerSent=0 WHERE id=?", minutes, key, id) { _ in }
@@ -214,8 +227,9 @@ extension Store {
     /// Urgent states that go first on every link and stay when space runs out. Known people come before new ones.
     func urgentKeys(_ now: Int64) -> [String] {
         let new = newPeople(now)
-        let all = q("SELECT owner,k FROM help WHERE urgent=1 ORDER BY changed DESC") { ($0.str(0), $0.str(1)) }
-        return (all.filter { !new($0.0) } + all.filter { new($0.0) }).prefix(Self.helpCarried).map(\.1)
+        let all = q("SELECT owner,k,state IN ('done','cancelled') FROM help WHERE urgent=1 ORDER BY rowid") { (new: new($0.str(0)), key: $0.str(1), ended: $0.int(2) == 1) }
+        // An end never takes the place of an open call, and among new people the first to come stays
+        return [(false, false), (true, false), (false, true), (true, true)].flatMap { w in all.filter { $0.new == w.0 && $0.ended == w.1 } }.prefix(Self.helpCarried).map(\.key)
     }
     func cleanHelp(_ now: Int64) {
         // Eight days, until the last envelope of it has expired. An old copy cannot bring it back.
@@ -266,7 +280,7 @@ extension Engine {
 
     /// Whether there is a doubt about the date of this phone. Its own clock counts as long as it is later than the day the app was built.
     public enum Clock: Equatable { case fine, other(Int64), unknown }
-    public func clock(built: Int64) -> Clock {
+    public func clock() -> Clock {
         if now() >= built { return .fine }
         if let g = serverGap, now() + g >= built { return .other(now() + g) }
         return .unknown
@@ -321,14 +335,31 @@ extension Engine {
         return h
     }
 
-    /// A server refused my request for its date. It goes out again with that server's time. False if there is nothing more to try.
-    func redate(_ key: String) -> Bool {
-        guard let h = store.help(key: key), h.owner == me.id, let g = serverGap, (g - helpGap).magnitude > 60_000 else { return false }
+    func isMyRequest(_ key: String) -> Bool { store.help(key: key)?.owner == me.id }
+    /// What to do when a server refuses an envelope for its date.
+    enum Redated {
+        /// It is no request of mine.
+        case no
+        /// It stays as it is, for others whose clock is right.
+        case keep
+        /// It went out again to everyone with a better time.
+        case again
+        /// A copy for this one server, whose clock is wrong.
+        case only(Envelope)
+    }
+    /// The clock of a server counts for everyone only if this phone's own cannot be right.
+    func redate(_ key: String) -> Redated {
+        guard let h = store.help(key: key), h.owner == me.id else { return .no }
+        guard let g = serverGap, (g - helpGap).magnitude > 60_000 else { return .keep }
+        if now() >= built {
+            guard let e = try? Envelope.make(Envelope.room, from: me, to: nil, h.body(helpHeading(h)), now: max(0, now() + g), ttl: Self.ttl) else { return .keep }
+            return .only(e)
+        }
+        guard now() + g >= built else { return .keep }
         helpGap = g
         onHelpClock(now() + g)
-        change(h.id) { _ in }
-        if h.isFinal { publish(h) }
-        return true
+        if h.isFinal { publish(h) } else { change(h.id) { _ in } }
+        return .again
     }
 
     /// Offers help to the owner of a request, or takes it back. False if their card is not known yet.
