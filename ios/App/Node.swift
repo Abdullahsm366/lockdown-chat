@@ -21,6 +21,8 @@ final class Node {
     private var attempts = 0, nextServer = 0
     /// Servers we stopped retrying until the person asks.
     private var halted = Set<String>()
+    /// Those left only because they cannot hide me.
+    private var cannotHide = Set<String>()
     private var running = false, radar = false, failed = false
     private var foreground = true, leftAt = Date(), openChat: String?
     private var invite: Card?
@@ -146,6 +148,7 @@ final class Node {
         n.store["stealth"] = v ? "1" : "0"
         n.engine.hidden = v; n.engine.relay = n.store["relay"] != "0" && !v
         n.refreshBluetooth(); n.unhidden = nil
+        if !v { n.halted.subtract(n.cannotHide); n.cannotHide = [] }
         // A server that does not know the mode is left at once, and asked about when it is tried again
         if n.client?.hide(v) != true { n.dropServer(); n.attempts = 0; n.reconnect(0.2) }
         n.publish()
@@ -459,7 +462,7 @@ final class Node {
             if code == "closed_by_app" { return }
             if code == "cannot_hide" { self.unhidden = s }
             self.problem = Self.explain(code) ?? self.problem
-            if !again, let id = s.id { self.halted.insert(id) }
+            if !again, let id = s.id { self.halted.insert(id); if code == "cannot_hide" { self.cannotHide.insert(id) } }
             self.phase = again ? .searching : .stopped
             self.attempts += 1
             self.reconnect(min(2 * pow(2, Double(min(self.attempts, 5))), 60))

@@ -150,9 +150,12 @@ final class ServerFlowTests: XCTestCase {
         tap(app.switches["stealth"].firstMatch, "hidden mode")
         if app.buttons["Turn on"].waitForExistence(timeout: 5) { shot("16-hidden-ask"); app.buttons["Turn on"].tap() } else { shot("failure"); XCTFail("asked first") }
         Thread.sleep(forTimeInterval: 3); shot("17-hidden")
+        // A server too old to hide anyone is left, and joined again when the mode ends
+        if app.alerts.buttons["Stay away"].exists { app.alerts.buttons["Stay away"].tap(); Thread.sleep(forTimeInterval: 1) }
         app.switches["stealth"].firstMatch.tap()
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
+        XCTAssertTrue(app.staticTexts["On the neighborhood network"].waitForExistence(timeout: 40), "connected again after hidden mode")
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {
