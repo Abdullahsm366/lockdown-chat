@@ -47,10 +47,10 @@ public final class ServerClient: Link {
     }
 
     public static let via = "server"
-    private static let room = "room", members = "members", up = "up:"
+    private static let room = "room", members = "members", devs = "devs", up = "up:"
     private static let burst = 60, maxFrame = 1 << 20
-    private static let fatal: Set = ["bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced"]
-    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "old_server", "record", "cannot_hide", "closed_by_app"]
+    private static let fatal: Set = ["bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced", "device_removed"]
+    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "old_server", "record", "cannot_hide", "closed_by_app", "device_removed", "old_login"]
 
     public let label = ServerClient.via
     public let isServerLink = true
@@ -71,7 +71,10 @@ public final class ServerClient: Link {
     private var tokens = ServerClient.burst
     private var backoff: [String: Double] = [:]
     private var hadGrants = false
-    private var canHide = false
+    private var canHide = false, knowsDevices = false
+    /// An attempt to link two devices. On its own connection, or on the ordinary one of the device that has the account.
+    private weak var linking: Linking?
+    private let linksOnly: Bool
     /// Hidden mode was turned on or off. False if this server does not know it.
     public func hide(_ on: Bool) -> Bool {
         guard canHide, ready, !closed else { return false }
@@ -86,7 +89,8 @@ public final class ServerClient: Link {
     public private(set) var maxBlob: Int64 = 25 << 20
     private var tickets: [String: (String?, String?) -> Void] = [:], asked = 0
 
-    public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, device: [String: String] = [:], events: Events) {
+    public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, device: [String: String] = [:], linking: Linking? = nil, events: Events) {
+        self.linking = linking; linksOnly = linking != nil
         self.device = device.mapValues { String($0.prefix(40)) }
         self.engine = engine; self.info = info; self.queue = queue; myCard = card; self.events = events
     }
@@ -138,6 +142,8 @@ public final class ServerClient: Link {
         guard !closed else { return }
         closed = true
         engine.detach(self)
+        engine.devices.offline(self)
+        linking?.lost(fatalCode ?? reason ?? "away")
         let asked = tickets.values
         tickets = [:]
         asked.forEach { $0(nil, nil) }
@@ -177,6 +183,10 @@ public final class ServerClient: Link {
             if RecordRule.isStrange(o["log"]) { fatalCode = "bad_version"; return finish(nil) }
             if let r = RecordRule(o["log"]) { if Self.agreed(store, serverId, r) { agree(r) } else { events.record(full, r) } }
             events.changed()
+        case "ready" where linksOnly:
+            guard !serverId.isEmpty, !ready, o.int("link") == 1 else { return finish("bad_server") }
+            ready = true
+            linking?.begin { [weak self] in self?.tx($0) }
         case "ready":
             guard !serverId.isEmpty, !ready else { return finish("bad_server") }
             let n = String(o.str("name").prefix(60))
@@ -184,6 +194,13 @@ public final class ServerClient: Link {
             if let most = o.int("maxBlob"), most > 0 { maxBlob = most }
             started(Int(o.int("keepDays") ?? 7))
         case _ where !ready: break
+        case "link", "link.open", "link.end": linking?.handle(o)
+        case _ where linksOnly: break
+        case "devs":
+            engine.devices.handle(o)
+            if let seq = o.int("seq") { store.setCursor(serverId, Self.devs, seq) }
+            events.changed()
+        case "devs.ok": engine.devices.taken(o.int("n"))
         case "members":
             store.atomically {
                 (o["list"] as? [Any] ?? []).forEach { if let c = Card.from($0 as? JSON) { engine.learn(c) } }
@@ -256,7 +273,7 @@ public final class ServerClient: Link {
         return Crypto.verify(pub, "LDC1-fp\n\(fp)".data, s) ? fp : nil
     }
 
-    private func present() { events.presence(online.union(away).subtracting([engine.me.id])) }
+    private func present() { events.presence(online.union(away).filter { !engine.devices.isMe($0) }) }
 
     private func hello(_ o: JSON) {
         let id = o.str("serverId"), nonce = o.str("nonce")
@@ -276,6 +293,16 @@ public final class ServerClient: Link {
         if named { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
         // The server may send urgent requests before the rest of the room
         if (o.int("req") ?? 0) >= 1 { auth["req"] = 1 }
+        knowsDevices = (o.int("dev") ?? 0) >= 1
+        if linksOnly {
+            // The server stores nothing about this connection, and it asks for no code
+            guard knowsDevices else { fatalCode = "old_server_link"; return finish(nil) }
+            return tx(["t": "auth", "v": 1, "card": myCard().json, "link": 1, "fp": fp, "sig": engine.me.authSignature(id, nonce, fp: fp)])
+        }
+        if knowsDevices {
+            auth["dev"] = 1; auth["devsAfter"] = store.cursor(id, Self.devs)
+            if let l = engine.devices.login { auth["devs"] = l }
+        }
         canHide = (o.int("hide") ?? 0) >= 1
         if engine.hidden {
             // An older server would show me to everyone. The person decides.
@@ -319,8 +346,20 @@ public final class ServerClient: Link {
         for c in engine.live() where store.cursor(serverId, Self.up + c.env.key) == 0 { queueUp(c) }
         store.acks().filter { store.cursor(serverId, Self.up + $0.key) == 0 }.forEach(offerAck)
         grantsChanged()
+        if knowsDevices { engine.devices.online(self) }
         refill()
         pump()
+    }
+
+    // MARK: Devices
+
+    func tell(_ o: JSON) { if ready, !closed { tx(o) } }
+    func after(_ seconds: Double, _ block: @escaping () -> Void) { later(seconds) { _ in block() } }
+    /// Links another device from this one, which has the account.
+    public func link(_ l: Linking) {
+        guard ready, !closed, knowsDevices else { return l.lost("old_server_link") }
+        linking = l
+        l.begin { [weak self] in self?.tx($0) }
     }
 
     // MARK: Files
@@ -405,6 +444,9 @@ public final class ServerClient: Link {
 
     private func error(_ o: JSON) {
         let code = o.str("code")
+        if let l = linking, l.step != .done, l.step != .failed, linksOnly || ["link_busy", "link_full", "not_primary"].contains(code) { return l.handle(o) }
+        if ["is_account", "bad_devs", "old_devs"].contains(code) { engine.devices.taken(nil); return events.changed() }
+        if ["bad_merge", "no_devs", "merge_circle", "is_merged", "merge_stopped", "unknown_merge", "hidden"].contains(code) { return events.notice(code) }
         // An error about someone I relay for, not about my own connection
         if o["who"] != nil { return events.notice("proxy_\(code)") }
         if code == "not_online" { let to = o.str("to"); return events.notOnline(to.isEmpty ? nil : to) }

@@ -82,6 +82,7 @@ public final class Store {
         CREATE TABLE IF NOT EXISTS met(id TEXT PRIMARY KEY, at INTEGER);
         CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, peer TEXT, outgoing INTEGER, video INTEGER, time INTEGER, seconds INTEGER, result TEXT);
         \(Self.helpTables)
+        \(Self.deviceTables)
         """
         do {
             try Self.exec(db, schema)
@@ -240,6 +241,9 @@ public final class Store {
     /// Whether I ever wrote to this person.
     public func wroteTo(_ id: String) -> Bool { !q("SELECT 1 FROM messages WHERE chat=? AND mine=1 LIMIT 1", id) { _ in 1 }.isEmpty }
     public func names() -> [String: String] { Dictionary(q("SELECT id,name FROM cards") { ($0.str(0), $0.str(1)) }, uniquingKeysWith: { a, _ in a }) }
+
+    func forgetCard(_ id: String) { run("DELETE FROM cards WHERE id=?", id); run("DELETE FROM heard WHERE id=?", id); run("DELETE FROM met WHERE id=?", id) }
+    func unaccept(_ id: String) { run("DELETE FROM accepted WHERE id=?", id) }
 
     public func isBlocked(_ id: String) -> Bool { !q("SELECT 1 FROM blocked WHERE id=?", id) { _ in 1 }.isEmpty }
     public func setBlocked(_ id: String, _ on: Bool) { run(on ? "REPLACE INTO blocked VALUES(?)" : "DELETE FROM blocked WHERE id=?", id) }

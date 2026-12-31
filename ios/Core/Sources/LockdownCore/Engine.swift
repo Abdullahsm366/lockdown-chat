@@ -18,7 +18,7 @@ public struct Carried {
 public struct Message: Identifiable, Equatable {
     /// What a message is. The words for anything but text belong to the screens.
     /// For `voice` the text is its length in milliseconds, for `file` a `FileNote`, and for `help` the id of a request.
-    public enum Kind: String { case text, missed, unsupported, voice, file, help }
+    public enum Kind: String { case text, missed, unsupported, voice, file, help, joined }
     public let key: String, chat: String, sender: String, mine: Bool, kind: Kind, text: String, time: Int64
     public let status: Status, via: String
     public var id: String { key }
@@ -112,6 +112,8 @@ public final class Engine {
     }
 
     public init(_ me: Identity, _ store: Store, now: @escaping () -> Int64) { self.me = me; self.store = store; self.now = now }
+    /// The other devices of this account, and those of other people.
+    public private(set) lazy var devices = Devices(self)
 
     func attach(_ l: Link) { if !links.contains(where: { $0 === l }) { links.append(l) } }
     func detach(_ l: Link) { links.removeAll { $0 === l } }
@@ -132,8 +134,9 @@ public final class Engine {
     // MARK: Who may write to me
 
     /// I wrote to this person, called them, or said yes. What waited moves into the conversation, and its receipts go out now.
-    public func accept(_ id: String) {
-        guard id != Self.roomChat, id != me.id else { return }
+    public func accept(_ id: String) { accept(id, share: true) }
+    func accept(_ id: String, share: Bool) {
+        guard id != Self.roomChat, !devices.isMe(id) else { return }
         // What held only while they needed help is over, so this counts from now on
         store.leaveOldHelp(id, now())
         // Accepted only for answering an offer of help. When that request ends, I choose who stays.
@@ -146,12 +149,23 @@ public final class Engine {
         }
         let ids = waited.filter { $0.status != .unreadable }.compactMap { $0.key.split(separator: ":").last.map(String.init) }
         if let card = store.card(id) { if !ids.isEmpty { receipt(card, ids) } } else { ids.forEach { store.owe(id, $0) } }
+        if share { devices.share(id) }
+        devices.passOn(accepted: waited)
     }
     /// Accepted for good, and not only for a request.
     public func welcome(_ id: String) { accept(id); store.dropHelper(id) }
     /// The sender is told nothing, whatever the answer.
-    public func refuse(_ id: String) { store.atomically { store.setRefused(id, true); store.deleteChat(Store.request + id) } }
-    public func block(_ id: String, _ on: Bool) { store.atomically { store.setBlocked(id, on); if on { store.deleteChat(Store.request + id) } } }
+    public func refuse(_ id: String) { refuse(id, share: true) }
+    func refuse(_ id: String, share: Bool) {
+        store.atomically { store.setRefused(id, true); store.deleteChat(Store.request + id) }
+        if share { devices.share(id) }
+    }
+    public func forgive(_ id: String) { store.setRefused(id, false); devices.share(id) }
+    public func block(_ id: String, _ on: Bool) { block(id, on, share: true) }
+    func block(_ id: String, _ on: Bool, share: Bool) {
+        store.atomically { store.setBlocked(id, on); if on { store.deleteChat(Store.request + id) } }
+        if share { devices.share(id) }
+    }
 
     func withCard(_ o: JSON) -> JSON {
         guard hidden, let c = myCard else { return o }
@@ -193,7 +207,7 @@ public final class Engine {
     /// Opens a signal, and says how long ago it was made. Nil unless `from` really made it and may reach me. Others get no answer of any kind.
     func opened(_ from: String, _ data: Data) -> (content: JSON, age: Int64)? {
         guard data.first == Live.signal, let e = Envelope.parse(data.part(1, data.count)), e.type == Envelope.privateType, e.senderId == from,
-              let content = decode(e.plaintext(me)), mayReach(from) else { return nil }
+              let content = decode(e.plaintext(me)), mayReach(store.person(from)) else { return nil }
         let age = (now() + exactGap).subtractingReportingOverflow(e.createdMs)
         if age.overflow { return nil }
         introduced(from, content, heard: false)
@@ -204,13 +218,56 @@ public final class Engine {
     @discardableResult
     public func sendFile(_ chat: String, _ n: FileNote) -> Message? { post(chat, .file, n.text, n.json) }
 
-    private func post(_ chat: String, _ kind: Message.Kind, _ text: String, _ content: JSON, media: Data? = nil) -> Message? {
+    /// A message that a linked device cannot send itself, because the other app would not know it.
+    func sendFor(_ chat: String, _ id: Data, _ body: JSON) {
+        guard ["text", "file", "voice"].contains(body.str("k")), let r = reading(body, from: me.id), r.away == nil, r.kind != .unsupported, r.text.count <= 100_000 else { return }
+        _ = post(chat, r.kind, r.text, body, media: r.sound, id: id)
+    }
+    /// One more envelope, beside the messages that are shown.
+    func deliver(_ type: Int, _ card: Card, _ body: JSON) {
+        if let e = try? Envelope.make(type, from: me, to: card, encode(body), now: now() + gap, ttl: Self.ttl) { launch(e) }
+    }
+    /// Whether a message is here, or was and has been deleted.
+    func isKnown(_ key: String) -> Bool { store.message(key) != nil || store.isSeen("shown:\(key)") }
+
+    /// What a message says, if it is one to keep. `away` is a sound that still lies on a server.
+    func reading(_ c: JSON, from: String) -> (kind: Message.Kind, text: String, sound: Data?, away: FileNote?)? {
+        switch c.str("k") {
+        case "text":
+            let t = String(c.str("text").prefix(Self.maxText))
+            return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : (.text, t, nil, nil)
+        case "voice":
+            let ms = String(min(max(c.int("ms") ?? 0, 0), Int64(VoiceClip.maxMs + 1000)))
+            if let d = c.str("data").unb64, d.count <= VoiceClip.maxBytes, VoiceClip.unpack(d) != nil { return (.voice, ms, d, nil) }
+            // To further devices of a person it comes as a file
+            if c.str("data").isEmpty, let n = FileNote.from(c), !n.onPhone, (1...Int64(VoiceClip.maxBytes)).contains(n.size) { return (.voice, ms, nil, n) }
+            return (.unsupported, "", nil, nil)
+        case "file":
+            guard let n = FileNote.from(c) else { return (.unsupported, "", nil, nil) }
+            return (.file, (n.onPhone ? n.held(by: from) : n).text, nil, nil)
+        case "missed": return (.missed, Bytes.isHex(c.str("call"), 32) ? c.str("call") : "", nil, nil)
+        default: return (.unsupported, "", nil, nil)
+        }
+    }
+
+    private func post(_ chat: String, _ kind: Message.Kind, _ text: String, _ content: JSON, media: Data? = nil, id: Data = Crypto.random(16)) -> Message? {
         accept(chat)
         if hidden && chat == Self.roomChat { return nil }
-        let plain = encode(chat == Self.roomChat ? content : withCard(content)), t = now() + gap
+        let t = now() + gap, name = Bytes.hex(id)
+        if chat != Self.roomChat, devices.needsFirst(chat) {
+            guard ["text", "file", "voice"].contains(content.str("k")), content.str("at") != "phone" else { return nil }
+            let m = Message(key: "\(me.id):\(name)", chat: chat, sender: me.id, mine: true, kind: kind, text: text, time: t, status: .saved, via: "")
+            store.atomically {
+                if let media { store.putMedia(m.key, media, heard: true) }
+                store.add(m)
+                devices.toMine([devices.account], ["op": "send", "to": chat, "m": name, "ts": t, "body": content])
+            }
+            return m
+        }
+        let there: (n: Int64, devices: [String]) = chat == Self.roomChat ? (n: 0, devices: []) : devices.reach(chat)
         let env: Envelope?
-        if chat == Self.roomChat { env = try? .make(Envelope.room, from: me, to: nil, plain, now: t, ttl: Self.ttl) }
-        else { env = store.card(chat).flatMap { try? .make(Envelope.privateType, from: me, to: $0, plain, now: t, ttl: Self.ttl) } }
+        if chat == Self.roomChat { env = try? .make(Envelope.room, from: me, to: nil, encode(devices.signed(content, for: chat)), now: t, ttl: Self.ttl, id: id) }
+        else { env = store.card(chat).flatMap { try? .make(Envelope.privateType, from: me, to: $0, encode(withCard(devices.signed(content, for: chat, to: there.n))), now: t, ttl: Self.ttl, id: id) } }
         guard let env else { return nil }
         let m = Message(key: env.key, chat: chat, sender: me.id, mine: true, kind: kind, text: text, time: t, status: .saved, via: "")
         store.atomically {
@@ -218,6 +275,13 @@ public final class Engine {
             store.add(m)
         }
         launch(env)
+        guard chat != Self.roomChat else { return m }
+        for d in there.devices {
+            guard let card = devices.card(d), let e = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(devices.signed(content, for: d, m: name, to: there.n))), now: t, ttl: Self.ttl) else { continue }
+            store.putCopy(e.key, of: env.key, t + Self.ttl * 1000 + Self.seenExtra)
+            launch(e)
+        }
+        devices.tellMine(["op": "sent", "to": chat, "m": name, "ts": t, "body": content])
         return m
     }
 
@@ -242,20 +306,47 @@ public final class Engine {
 
     /// Takes envelope bytes from any transport. `rejected` means damaged, expired or refused.
     @discardableResult
-    func receive(_ bytes: Data, hops: Int, via: String, from: Link?) -> Outcome {
+    func receive(_ bytes: Data, hops: Int, via: String, from: Link?, again: Bool = false) -> Outcome {
         guard let env = Envelope.parse(bytes) else { return .rejected }
         let key = env.key, t = now()
-        if store.isSeen(key) { return .duplicate }
+        if !again, store.isSeen(key) { return .duplicate }
         // Dated over a day ahead of this phone's clock. Checked before anything is added to the time.
         if env.createdMs > t + Self.day { return .tooEarly }
         let expires = expiry(env), isRoom = env.type == Envelope.room
         let forMe = !isRoom && env.recipient == me.signPub
         if expires <= t { return .rejected }
         let body = isRoom ? env.plaintext(me) : nil, told = exact(body), request = told.flatMap { Help.read($0, env, size: body?.count ?? 0) }
+        let content = forMe ? decode(env.plaintext(me)) : told, fromServer = from?.isServerLink == true
+        // The person behind the device that sent it, and the name under which all copies of a message are one
+        var person = isRoom ? devices.author(env.senderId, told) : store.person(env.senderId), name = key
+        if forMe {
+            let own = content?.str("k") == "self", mine = devices.isMe(env.senderId)
+            if own || mine {
+                store.atomically {
+                    store.markSeen(key, expires + Self.seenExtra)
+                    if own, env.type == Envelope.privateType, let content { devices.heard(env.senderId, content) }
+                }
+                if !fromServer, mine { receiveAck(.of(me, env), from: nil) }
+                return .new
+            }
+            if env.type == Envelope.privateType, let content {
+                switch devices.speaker(env.senderId, content) {
+                case .nobody: store.markSeen(key, expires + Self.seenExtra); return .rejected
+                case .wait(let acct):
+                    store.markSeen(key, expires + Self.seenExtra)
+                    if !store.isBlocked(acct) { devices.hold(env, acct) }
+                    return .new
+                case .person(let p):
+                    person = p
+                    let m = (content["as"] as? JSON)?.str("m") ?? ""
+                    name = "\(p):\(m.isEmpty ? env.idHex : m)"
+                }
+                devices.noteKnown(env.senderId, content)
+            }
+        }
         // Of someone I blocked, only a call for rescue or for a doctor is heard
-        if !forMe && store.isBlocked(env.senderId) && request?.kind.isUrgent != true { return .rejected }
+        if !forMe && (store.isBlocked(env.senderId) || store.isBlocked(person)) && request?.kind.isUrgent != true { return .rejected }
         // The server applies its own limit, and its sync after an absence comes in one burst
-        let fromServer = from?.isServerLink == true
         if isRoom && !fromServer {
             if !allow(env.senderId, Self.roomPerMinute) { return .rejected }
             if store.card(env.senderId) == nil || store.isHeard(env.senderId) {
@@ -265,37 +356,43 @@ public final class Engine {
             }
         }
 
-        let full = forMe && !fromServer && !store.wroteTo(env.senderId) && !store.isAccepted(env.senderId) && !strangers.take(from, now())
-        let content = forMe ? decode(env.plaintext(me)) : told
+        let full = forMe && !fromServer && !store.wroteTo(person) && !store.isAccepted(person) && !strangers.take(from, now())
         let isOffer = env.type == Envelope.privateType && content?.str("k") == "offer"
         let wanted = isOffer ? content.flatMap(offered) : nil
         if full && (wanted == nil || !offerers.take(from, now())) { return .rejected }
         if isOffer, let content {
             store.markSeen(key, expires + Self.seenExtra)
             // It does not wait among the requests to write. The blocked and the refused get the same answer as always.
-            if let wanted, !store.isBlocked(env.senderId), !store.isRefused(env.senderId) {
+            if let wanted, !store.isBlocked(person), !store.isRefused(person) {
                 introduced(env.senderId, content, heard: !fromServer)
                 take(offer: content, for: wanted, env)
-                if store.isAccepted(env.senderId) { acknowledge(env) }
+                if store.isAccepted(person) { acknowledge(env, person, devices.used(content)) }
             }
             if !fromServer { receiveAck(.of(me, env), from: nil) }
             return .new
         }
         // What a stranger sends becomes a request. What nobody will see is taken from the network all the same, or it would come again and again.
-        let welcome = !forMe || mayReach(env.senderId)
-        let asks = !welcome && who == .ask && env.type == Envelope.privateType && !store.isBlocked(env.senderId) && !store.isRefused(env.senderId)
-        let chat = isRoom ? Self.roomChat : asks ? Store.request + env.senderId : env.senderId
+        let welcome = !forMe || mayReach(person)
+        let asks = !welcome && who == .ask && env.type == Envelope.privateType && !store.isBlocked(person) && !store.isRefused(person)
+        let chat = isRoom ? Self.roomChat : asks ? Store.request + person : person
+        // It came through another device already. Only the confirmation is still missing.
+        if forMe, env.type == Envelope.privateType, content != nil, isKnown(name) {
+            store.markSeen(key, expires + Self.seenExtra)
+            if welcome { acknowledge(env, person, content.map(devices.used) ?? 0) }
+            if !fromServer { receiveAck(.of(me, env), from: nil) }
+            return .new
+        }
         if forMe, welcome, let content { introduced(env.senderId, content, heard: !fromServer) }
         var first = false
-        var shown: Message?, sound: Data?, carry: Carried?, stale = false, lost = false
+        var shown: Message?, sound: Data?, away: FileNote?, carry: Carried?, stale = false, lost = false
         func show(_ kind: Message.Kind, _ text: String, _ status: Status = .delivered) {
-            shown = Message(key: key, chat: chat, sender: env.senderId, mine: false, kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
+            shown = Message(key: name, chat: chat, sender: person, mine: isRoom && devices.isMe(person), kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
         }
         store.atomically {
             store.markSeen(key, expires + Self.seenExtra)
             if !welcome && !asks { return }
             if env.type == Envelope.receipt {
-                if forMe, let content { applyReceipt(env, content, via) }
+                if forMe, let content { devices.takeLists(env.senderId, content); devices.noteKnown(env.senderId, content); applyReceipt(env, person, content, via) }
             } else if forMe, content == nil { show(.text, "", .unreadable) }
             else if let content {
                 switch content.str("k") {
@@ -321,7 +418,7 @@ public final class Engine {
                     if let clip = content.str("data").unb64, clip.count <= VoiceClip.maxBytes, VoiceClip.unpack(clip) != nil {
                         show(.voice, String(min(max(content.int("ms") ?? 0, 0), Int64(VoiceClip.maxMs + 1000))))
                         sound = clip
-                    } else { show(.unsupported, "") }
+                    } else if forMe, let r = reading(content, from: env.senderId), let f = r.away { show(.voice, r.text); away = f } else { show(.unsupported, "") }
                 case "file":
                     if let n = FileNote.from(content), !(n.onPhone && isRoom) { show(.file, (n.onPhone ? n.held(by: env.senderId) : n).text) } else { show(.unsupported, "") }
                 case "missed" where forMe:
@@ -337,9 +434,13 @@ public final class Engine {
             }
             // Only something to show takes a place in the list
             if asks, shown != nil {
-                if store.makeRoom(forRequest: env.senderId, t) { first = store.lastMessage(chat) == nil } else { shown = nil }
+                if store.makeRoom(forRequest: person, t) { first = store.lastMessage(chat) == nil } else { shown = nil }
             }
-            if let shown { store.add(shown); if let sound { store.putMedia(key, sound, heard: false) } }
+            if let shown {
+                store.add(shown)
+                if name != key || (forMe && !devices.others.isEmpty) { store.markSeen("shown:\(name)", expires + Self.seenExtra) }
+                if let sound { store.putMedia(shown.key, sound, heard: false) }
+            }
             if !forMe && relay && !stale {
                 let c = Carried(env: env, hops: min(max(hops - 1, 0), Self.maxHops), mine: false, expires: expires)
                 store.putCarried(c, now())
@@ -350,14 +451,16 @@ public final class Engine {
         if asks {
             if shown != nil {
                 if let content { introduced(env.senderId, content, heard: !fromServer) }
-                onRequest(env.senderId, first)
+                onRequest(person, first)
             }
         } else if let shown {
+            if let away, let content { devices.awaits(shown.key, content, away) }
+            if forMe, let content, shown.kind != .missed, devices.needsPassing(content) { devices.passOn(shown, content) }
             if shown.kind == .voice, let id = content?.str("id") { onVoice(shown, id) }
             onMessage(shown)
         }
         if forMe && content != nil {
-            if env.type == Envelope.privateType && welcome { acknowledge(env) }
+            if env.type == Envelope.privateType && welcome { acknowledge(env, person, content.map(devices.used) ?? 0) }
             // It reached me outside the server, so tell its carriers it arrived
             if !fromServer { receiveAck(.of(me, env), from: nil) }
         }
@@ -377,25 +480,28 @@ public final class Engine {
         return true
     }
 
-    private func acknowledge(_ env: Envelope) {
+    private func acknowledge(_ env: Envelope, _ person: String, _ used: Int64) {
         // It waits until the sender's card comes
-        guard let card = store.card(env.senderId) else { return store.owe(env.senderId, env.idHex) }
-        receipt(card, [env.idHex])
+        guard let card = devices.card(env.senderId) else { return store.owe(env.senderId, env.idHex) }
+        receipt(card, [env.idHex], person, used)
     }
-    private func receipt(_ card: Card, _ ids: [String]) {
-        if let r = try? Envelope.make(Envelope.receipt, from: me, to: card, encode(withCard(["k": "receipt", "ids": ids])), now: now() + gap, ttl: Self.ttl) { launch(r) }
+    private func receipt(_ card: Card, _ ids: [String], _ person: String? = nil, _ used: Int64 = 0) {
+        deliver(Envelope.receipt, card, withCard(devices.receipt(["k": "receipt", "ids": ids], person: person ?? card.id, used: used)))
     }
 
-    private func applyReceipt(_ env: Envelope, _ content: JSON, _ via: String) {
+    private func applyReceipt(_ env: Envelope, _ person: String, _ content: JSON, _ via: String) {
+        var got: [String] = []
         for id in (content["ids"] as? [String] ?? []).prefix(500) {
             let key = "\(me.id):\(id)"
             // An offer of help is no message, but it has arrived too
             if let e = store.carried(key), e.recipient == env.sender { store.dropCarried(key) }
             // A receipt from anyone but the recipient is worthless
-            guard let m = store.message(key), m.mine, m.chat == env.senderId else { continue }
-            store.setStatus(key, .delivered, via)
+            let first = store.original(key)
+            guard let m = store.message(first) ?? store.message("\(devices.account):\(id)"), m.mine, m.chat == person else { continue }
+            if m.status != .delivered { store.setStatus(m.key, .delivered, via); got.append(Devices.name(m.key)) }
             store.dropCarried(key)
         }
+        if !got.isEmpty { devices.tellMine(["op": "got", "to": person, "ids": got]) }
     }
 
     /// The next hop really has it: a server sent `stored`, or a phone confirmed the write.
@@ -407,6 +513,7 @@ public final class Engine {
     /// Takes a card whose signature was checked by `Card.from`.
     /// `heard` means over radio, where anyone can invent people. Only the latest of those are kept.
     func learn(_ card: Card, heard: Bool = false) {
+        if devices.takes(card) { return }
         let old = store.card(card.id)
         if old == nil { store.meet(card.id, now()) }
         if old == nil || old!.ts < card.ts { store.putCard(card) }
