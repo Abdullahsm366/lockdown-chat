@@ -7,7 +7,7 @@ import XCTest
 final class ServerFlowTests: XCTestCase {
     private final class Peer {
         let store = try! Store(path: nil), queue = DispatchQueue(label: "peer"), me: Identity, card: Card, engine: Engine
-        var client: ServerClient!, ready = false
+        var client: ServerClient!, ready = false, online = Set<String>()
         var files: Transfers!, waiting: [FileNote] = [], to = ""
         var events = ServerClient.Events(), calls: Calls!, view: CallView?, ended: CallView?, heard = 0
         init(_ name: String) {
@@ -20,6 +20,7 @@ final class ServerFlowTests: XCTestCase {
                 self.ready = false
                 if retry { self.queue.asyncAfter(deadline: .now() + 2) { [weak self] in if let self, !self.ready { self.client = self.make(); self.client.connect() } } }
             }
+            e.presence = { [unowned self] in self.online = $0 }
             e.live = { [unowned self] in self.calls.onLive($0, $1) }
             e.path = { [unowned self] in self.calls.onPath($0, $1) }
             files = try! Transfers(FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), store, queue: queue, now: now, host: .init(
@@ -136,6 +137,7 @@ final class ServerFlowTests: XCTestCase {
         newPeople(sara)
         back()
         askingForHelp(badr, sara)
+        stopping(badr, sara)
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
         ownPicture(badr, sara)
@@ -189,6 +191,30 @@ final class ServerFlowTests: XCTestCase {
         back(); Thread.sleep(forTimeInterval: 1); shot("26-help-list")
         XCTAssertTrue(app.buttons["help.rescue"].exists); XCTAssertFalse(app.buttons["help.rescue"].label.contains("House 14"), "the place is gone from the list too")
         tap(app.buttons["helpSounds"], "sounds"); Thread.sleep(forTimeInterval: 1); shot("27-help-sounds"); back()
+    }
+
+    /// One button stops everything, also after a restart. What was written meanwhile goes out when it is turned on.
+    private func stopping(_ badr: Peer, _ sara: String) {
+        tap(app.tabBars.buttons["Radar"], "radar"); tap(app.buttons["stopAll"], "stop")
+        XCTAssertTrue(app.alerts.buttons["Stop"].waitForExistence(timeout: 10)); shot("28-stop-ask"); app.alerts.buttons["Stop"].tap()
+        XCTAssertTrue(app.buttons["turnOn"].waitForExistence(timeout: 10))
+        wait("Sara is gone for Badr") { badr.sync { !badr.online.contains(sara) } }
+        Thread.sleep(forTimeInterval: 1); shot("29-stopped")
+        _ = badr.sync { badr.engine.send(sara, "Can you hear me?") }
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr"); write("Written while stopped")
+        Thread.sleep(forTimeInterval: 1); shot("30-stopped-chat")
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.buttons["turnOn"].waitForExistence(timeout: 30), "it stays stopped after a restart")
+        Thread.sleep(forTimeInterval: 8)
+        badr.sync { XCTAssertFalse(badr.online.contains(sara)); XCTAssertFalse(badr.store.messages(sara).contains { $0.text == "Written while stopped" }) }
+        tap(app.tabBars.buttons["Network"], "network"); Thread.sleep(forTimeInterval: 1); shot("31-stopped-network")
+        XCTAssertFalse(app.textFields["address"].exists)
+        app.buttons["turnOn"].tap()
+        wait("what waited arrives") { badr.sync { badr.store.messages(sara).contains { $0.text == "Written while stopped" } } }
+        XCTAssertFalse(app.buttons["turnOn"].exists)
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        XCTAssertTrue(app.staticTexts["Can you hear me?"].waitForExistence(timeout: 20), "and what others wrote comes")
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {

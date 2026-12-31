@@ -34,6 +34,12 @@ final class Lan {
         monitor = m
     }
 
+    func stop() {
+        monitor?.cancel(); monitor = nil
+        lastPath = nil; connected = false; denied = false
+        forget()
+    }
+
     /// Searches again, for example after the phone woke up or the permission changed.
     func refresh() { if monitor != nil, connected { forget(); browse() } }
 

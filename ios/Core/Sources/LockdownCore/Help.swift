@@ -399,6 +399,7 @@ extension Engine {
         if on, let minutes { o["eta"] = min(max(minutes, 1), 240) }
         if on, !text.isEmpty { o["text"] = String(Help.clean(text).prefix(Self.offerMax)) }
         guard let env = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(o)), now: serverTimeNow, ttl: Self.ttl) else { return false }
+        store.leaveOldHelp(h.owner, now())
         let refused = store.isRefused(h.owner)
         if on, h.isCurrent(now()), !store.isAccepted(h.owner) || refused || store.isHelper(h.owner) {
             // They can answer until their request ends

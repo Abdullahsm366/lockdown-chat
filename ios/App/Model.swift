@@ -2,7 +2,7 @@ import AVFoundation
 import LockdownCore
 import SwiftUI
 
-enum ServerPhase { case none, noWifi, searching, connecting, online, stopped }
+enum ServerPhase { case none, noWifi, searching, connecting, online, stopped, off }
 enum BluetoothPhase { case unknown, denied, off, on, unsupported }
 
 /// A radar blip. `name` is what its owner really broadcasts, or nil if none.
@@ -20,6 +20,7 @@ struct NodeState {
     var failed = false
     var myId = "", myName: String?
     var visible = true, relay = true, keepDays = 7
+    var off: Bool { phase == .off }
     var phase = ServerPhase.none, serverName = "", serverId: String?
     /// Key of the text that explains what went wrong.
     var problem: String?
@@ -67,6 +68,8 @@ final class AppModel {
     var welcoming = false
     /// The call goes on behind the other pages.
     var folded = false
+    /// Asks before everything stops.
+    var stopping = false
     /// Key of the text about a permission that a call needs.
     var needs: String?
     @ObservationIgnored private(set) var node: Node!

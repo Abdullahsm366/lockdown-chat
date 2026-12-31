@@ -24,6 +24,8 @@ final class Node {
     /// Those left only because they cannot hide me.
     private var cannotHide = Set<String>()
     private var running = false, radar = false, failed = false
+    /// The person stopped all sending and receiving. It stays so until they turn it on again.
+    private var off = false
     private var foreground = true, leftAt = Date(), openChat: String?
     private var invite: Card?
     /// A server too old for hidden mode, until the person decides.
@@ -98,6 +100,7 @@ final class Node {
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
+        off = store["off"] == "1"
         if store["asked"] == "1" { begin() }
         touch()
     }
@@ -251,9 +254,27 @@ final class Node {
     /// After the welcome pages. The system asks for its permissions from here.
     func start() { on { $0.store["asked"] = "1"; $0.begin(); $0.publish() } }
     private func begin() {
-        guard card != nil, !running else { return }
+        guard card != nil, !running, !off else { return }
         running = true
         lan.start(); refreshBluetooth(); reconnect(0)
+    }
+    /// Stops or starts everything that sends or receives. Reading and writing go on, and what is written waits.
+    func setOff(_ v: Bool) { on { n in
+        guard n.off != v else { return }
+        n.off = v; n.store["off"] = v ? "1" : "0"
+        n.publish()
+        if !v { n.attempts = 0; n.problem = nil; return n.begin() }
+        n.ptt.silence()
+        // The other side is told that the call ends, which takes a moment
+        if n.calls.view == nil { n.halt() } else { n.calls.hangUp(); n.queue.asyncAfter(deadline: .now() + 0.5) { n.halt() } }
+    } }
+    private func halt() {
+        guard off else { return }
+        running = false
+        retry?.cancel(); retry = nil
+        dropServer(); files.dropped(); lan.stop(); mesh.stop()
+        invite = nil; unhidden = nil; record = nil; ended = nil
+        publish()
     }
 
     func setForeground(_ on: Bool) {
@@ -503,8 +524,7 @@ final class Node {
     }
 
     private func dial(_ s: ServerInfo) {
-        guard let card else { return }
-        _ = card
+        guard running, card != nil else { return }
         current = s; phase = .connecting
         var e = ServerClient.Events()
         e.ready = { [weak self] full, days in
@@ -616,7 +636,7 @@ final class Node {
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
         s.talk = ptt.view; s.autoPlay = autoPlay; s.voiceMuted = voiceMuted
         s.transfers = files.all; s.maxFile = maxFile
-        s.phase = phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
+        s.phase = off ? .off : phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
         s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording

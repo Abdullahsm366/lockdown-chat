@@ -48,12 +48,15 @@ struct RadarView: View {
                         Text(tr("around")).font(.title22).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
                         Spacer()
                         let on = s.visible && s.bluetooth == .on
-                        Button { m.tab = .settings } label: {
+                        if !s.off { Button { m.stopping = true } label: {
+                            Label(tr("off_stop"), systemImage: "power").font(.strong).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 44).background(.white.opacity(0.14), in: .capsule)
+                        }.buttonStyle(.plain).accessibilityLabel(tr("off_ask_short")).accessibilityIdentifier("stopAll") }
+                        if !s.off { Button { m.tab = .settings } label: {
                             HStack(spacing: 8) { Circle().fill(on ? Color(hex: 0x74D6A4) : Tint.radarMuted).frame(width: 10, height: 10); Text(tr(on ? "seen" : "hidden")).font(.strong) }
                                 .foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 44).background(.white.opacity(0.14), in: .capsule)
-                        }.buttonStyle(.plain)
-                    }.padding(.horizontal, 20)
-                    Field2D(list: Array(list(filter).filter { $0.rssi != nil }.prefix(12))) { picked = $0 }
+                        }.buttonStyle(.plain) }
+                    }.frame(minHeight: 44).padding(.horizontal, 20)
+                    Field2D(list: Array(list(filter).filter { $0.rssi != nil }.prefix(12)), off: s.off) { picked = $0 }
                     Text(tr("radar_note")).font(.small).foregroundStyle(Tint.radarMuted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 12)
                 }.background { Tint.sky.padding(.top, -1000) }
 
@@ -67,7 +70,7 @@ struct RadarView: View {
                         HStack(spacing: 12) { Image(systemName: "house").foregroundStyle(Color(.accent)); Text(tr("members_line", String(s.online.count), s.serverName)).font(.second).multilineTextAlignment(.leading); Spacer(minLength: 0) }
                             .padding(14).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12)).padding(.horizontal, 20).padding(.vertical, 8)
                     }.buttonStyle(.plain)
-                } else if s.servers.isEmpty {
+                } else if s.servers.isEmpty && !s.off {
                     Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton()).padding(.horizontal, 20).padding(.vertical, 8)
                 }
                 ForEach(list(filter)) { b in
@@ -77,7 +80,7 @@ struct RadarView: View {
                         }
                     }.buttonStyle(.plain)
                 }
-                if s.blips.isEmpty && s.bluetooth == .on {
+                if s.blips.isEmpty && s.bluetooth == .on && !s.off {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(tr("empty_t")).font(.title22); Text(tr("empty_b")).foregroundStyle(Color(.inkSoft)); Text(tr("empty_1")); Text(tr("empty_2"))
                         Button(tr("write_msg")) { m.tab = .chats }.buttonStyle(PrimaryButton())
@@ -103,12 +106,12 @@ struct RadarView: View {
             Button(tr("not_now")) { m.node.answerInvite(c.id, false) }.font(.strong).frame(minHeight: 44)
         }
         if s.localDenied { Notice(title: tr("need_lan"), text: tr("need_lan_b"), button: tr("open_settings"), action: openSettings) }
-        switch s.bluetooth {
+        switch s.off ? .on : s.bluetooth {
         case .denied: Notice(title: tr("need_ble"), text: tr("need_ble_b"), button: tr("open_settings"), action: openSettings)
         case .off: Notice(title: tr("ble_off"), text: tr("ble_off_b"))
         default: EmptyView()
         }
-        if let last = s.servers.first, s.phase != .online, s.phase != .connecting {
+        if let last = s.servers.first, s.phase != .online, s.phase != .connecting, !s.off {
             Notice(title: tr("lost", last.name), text: tr(s.problem ?? "lost_b"), button: tr("retry")) { m.node.connect(last) }
         }
     }
@@ -122,7 +125,7 @@ struct RadarView: View {
 }
 
 private struct Field2D: View {
-    let list: [Blip]
+    let list: [Blip], off: Bool
     let pick: (Blip) -> Void
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -134,7 +137,7 @@ private struct Field2D: View {
             ring(r1)
             ring(r2)
             ring(r3)
-            if !still && !saving { pulse }
+            if !still && !saving && !off { pulse }
             label(r1, "s3")
             label(r2, "s2")
             label(r3, "s1")

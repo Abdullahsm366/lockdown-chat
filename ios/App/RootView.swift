@@ -45,14 +45,32 @@ struct RootView: View {
                 }
             }
             .tint(Color(.accent)).foregroundStyle(Color(.ink))
-            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.state.off { OffBar() }; if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
             .alert(tr("cannot_hide", m.state.unhidden.flatMap { $0.isEmpty ? nil : $0 } ?? tr("server_word")), isPresented: Binding(get: { m.state.unhidden != nil }, set: { _ in })) {
                 Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
                 Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }
             } message: { Text(tr("cannot_hide_b")) }
+            .alert(tr("off_ask"), isPresented: $m.stopping) {
+                Button(tr("cancel"), role: .cancel) {}
+                Button(tr("off_stop"), role: .destructive) { m.node.setOff(true) }
+            } message: { Text(tr("off_ask_b")) }
             .sheet(isPresented: Binding(get: { m.state.record != nil }, set: { _ in })) { if let r = m.state.record { RecordView(ask: r) } }
             .overlay { if !m.folded, let v = m.state.call ?? m.state.ended { CallScreen(v: v).transition(.opacity) } }
         }
+    }
+}
+
+/// Above every page while nothing is sent or received.
+private struct OffBar: View {
+    @Environment(AppModel.self) private var m
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "power").accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) { Text(tr("off_title")).font(.strong); Text(tr("off_b")).font(.second) }.frame(maxWidth: .infinity, alignment: .leading)
+            Button { m.node.setOff(false) } label: {
+                Text(tr("off_on")).font(.strong).foregroundStyle(Tint.warnBg).padding(.horizontal, 14).frame(minHeight: 44).background(Tint.warnText, in: .rect(cornerRadius: 12))
+            }.buttonStyle(.plain).accessibilityIdentifier("turnOn")
+        }.foregroundStyle(Tint.warnText).padding(.horizontal, 16).padding(.vertical, 10).background { Tint.warnBg.ignoresSafeArea(edges: .top) }
     }
 }
 

@@ -245,6 +245,17 @@
 "offer_until" = "They can write to you until their request ends. If you write to them after that, they stay in your chats.";
 "offer_saved" = "Your offer is saved, not sent yet";
 "offer_send" = "Send offer";
+"off_ask" = "Stop sending and receiving?";
+"off_ask_b" = "Messages, calls and requests for help, also for rescue, will not reach you, and your phone passes nothing on for others. You can still read and write. What you write waits until you turn it on again.";
+"off_ask_short" = "Stop sending and receiving";
+"off_b" = "Nothing is sent or received. What you write waits.";
+"off_on" = "Turn on";
+"off_publish" = "Turn on and publish";
+"off_send" = "Turn on and send";
+"off_setting" = "Sending and receiving";
+"off_setting_on" = "Turn it off to stop every connection of this app at once.";
+"off_stop" = "Stop";
+"off_title" = "Stopped";
 "offer_sent" = "Your offer was sent";
 "offer_when" = "When can you be there?";
 "offer_words" = "Add a few words (optional)";

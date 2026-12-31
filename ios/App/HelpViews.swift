@@ -218,7 +218,7 @@ struct HelpFormView: View {
                 Divider()
                 Text(tr(kind == .medical ? "help_public_medical" : "help_public")).font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 20)
                 if s.stealth { Text(tr("help_hidden")).font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 20) }
-                Button(tr(s.stealth ? "help_unhide" : "help_publish")) { Task { await check() } }.buttonStyle(RedButton()).disabled(!fits || sending).accessibilityIdentifier("publishHelp").padding(.horizontal, 20).padding(.bottom, 12)
+                Button(tr(s.off ? "off_publish" : s.stealth ? "help_unhide" : "help_publish")) { Task { await check() } }.buttonStyle(RedButton()).disabled(!fits || sending).accessibilityIdentifier("publishHelp").padding(.horizontal, 20).padding(.bottom, 12)
             }
         }
         .background(Color(.bg)).foregroundStyle(Color(.ink)).navigationTitle(kind.name).navigationBarTitleDisplayMode(.inline)
@@ -237,6 +237,7 @@ struct HelpFormView: View {
         guard !sending else { return }
         sending = true
         if m.state.stealth { m.node.setStealth(false) }
+        if m.state.off { m.node.setOff(false) }
         if let id = await m.node.ask(kind, place: place, details: details, people: hasPeople ? count : nil, spot: whereabouts.spot, at: at) { m.tab = .help; m.path = [.help(id)] } else { failed = true }
         sending = false
     }
@@ -356,7 +357,7 @@ private struct OfferSheet: View {
             Chip(text: tr("not_sure"), on: minutes == nil) { minutes = nil }
             TextField(tr("offer_words"), text: $text).modifier(Field()).onChange(of: text) { if text.count > 200 { text = String(text.prefix(200)) } }
             Text(tr("offer_private") + " " + tr("offer_until")).font(.second).foregroundStyle(Color(.inkSoft))
-            Button(tr("offer_send")) { m.node.offer(id, minutes, text, on: true); dismiss() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendOffer")
+            Button(tr(m.state.off ? "off_send" : "offer_send")) { if m.state.off { m.node.setOff(false) }; m.node.offer(id, minutes, text, on: true); dismiss() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendOffer")
             Button(tr("cancel")) { dismiss() }.buttonStyle(QuietButton())
         }.presentationDetents([.medium, .large])
     }

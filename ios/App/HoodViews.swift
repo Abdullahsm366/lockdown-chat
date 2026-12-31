@@ -18,6 +18,7 @@ struct HoodView: View {
         case .connecting: tr("ph_conn")
         case .online: tr("ph_online", s.serverName)
         case .stopped: tr("ph_stopped")
+        case .off: tr("off_title")
         }
     }
 
@@ -28,15 +29,15 @@ struct HoodView: View {
                 TabTitle(text: tr("tab_room")).padding(.horizontal, -20)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(phaseText(s)).font(.title22).accessibilityIdentifier("phase")
-                    Text(s.phase == .online ? tr("online_count", String(s.online.count)) : tr("offline_hint")).font(.text).foregroundStyle(Tint.radarMuted)
+                    Text(s.phase == .online ? tr("online_count", String(s.online.count)) : tr(s.off ? "off_b" : "offline_hint")).font(.text).foregroundStyle(Tint.radarMuted)
                 }.foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Tint.sky, in: .rect(cornerRadius: 20))
                 if s.phase == .online && s.areaKnown > 0 {
                     Text(tr("area_count", String(s.area.count + 1), String(max(s.areaKnown, s.area.count + 1)))).font(.heading)
                     Text(verbatim: ([s.serverName] + s.area.map { $0.name.isEmpty ? String($0.id.prefix(8)) : $0.name }).map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")).font(.second).foregroundStyle(Color(.inkSoft))
                 }
-                if let p = s.problem { Notice(title: tr(p), text: "").clipShape(.rect(cornerRadius: 12)) }
+                if let p = s.problem, !s.off { Notice(title: tr(p), text: "").clipShape(.rect(cornerRadius: 12)) }
                 if s.localDenied { Notice(title: tr("need_lan"), text: tr("need_lan_b"), button: tr("open_settings"), action: openSettings).clipShape(.rect(cornerRadius: 12)) }
-                Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton())
+                if !s.off { Button(tr("scan_server")) { m.path.append(.join) }.buttonStyle(PrimaryButton()) }
                 Button(tr("room_title")) { m.path.append(.chat(Engine.roomChat)) }.buttonStyle(QuietButton())
 
                 let near = s.found.filter { $0.id != s.serverId || s.phase != .online }
@@ -47,11 +48,13 @@ struct HoodView: View {
                 if !s.servers.isEmpty { Text(tr("saved_servers")).font(.heading).padding(.top, 12) }
                 ForEach(s.servers, id: \.id) { v in row(v, "\u{2066}\(v.host)\u{2069}", "delete") { if let id = v.id { m.node.forget(id) } } }
 
+                if !s.off {
                 Text(tr("or_address")).font(.heading).padding(.top, 12)
                 TextField("192.168.1.10", text: $address).modifier(Field()).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().focused($typing).submitLabel(.go).onSubmit(join).accessibilityIdentifier("address")
                 Text(tr("address_hint")).font(.small).foregroundStyle(Color(.inkSoft))
                 if !address.isEmpty {
                     Button(tr("connect"), action: join).buttonStyle(PrimaryButton()).disabled(ServerInfo.fromAddress(address) == nil).accessibilityIdentifier("connect")
+                }
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24)
         }.background(Color(.bg)).scrollDismissesKeyboard(.interactively)
@@ -161,6 +164,7 @@ struct SettingsView: View {
                 Text(tr("name")).font(.strong)
                 TextField("", text: $name).modifier(Field()).accessibilityLabel(tr("name"))
                 if clean != s.myName { Button(tr("save_name")) { m.node.setName(clean) }.buttonStyle(PrimaryButton()).disabled(!Card.validName(clean)) }
+                Switcher(title: tr("off_setting"), sub: tr(s.off ? "off_b" : "off_setting_on"), on: Binding(get: { !s.off }, set: { if $0 { m.node.setOff(false) } else { m.stopping = true } })).accessibilityIdentifier("sending")
                 Switcher(title: tr("visible"), sub: tr(s.visible ? "visible_on" : "visible_off"), on: Binding(get: { s.visible }, set: { m.node.setVisible($0) }))
                 Switcher(title: tr("stealth"), sub: tr(s.stealth ? "stealth_on" : "stealth_off"), on: Binding(get: { s.stealth }, set: { if $0 { hiding = true } else { m.node.setStealth(false) } })).accessibilityIdentifier("stealth")
                     .alert(tr("stealth_ask"), isPresented: $hiding) { Button(tr("cancel"), role: .cancel) {}; if !s.myOpenHelp.isEmpty { Button(tr("stealth_finish")) { s.myOpenHelp.forEach { m.node.finish($0.id) }; m.node.setStealth(true) } }; Button(tr("stealth_go")) { m.node.setStealth(true) } } message: { Text(s.myOpenHelp.isEmpty ? tr("stealth_b") : "\(tr("stealth_help")) \(tr("stealth_b"))") }
