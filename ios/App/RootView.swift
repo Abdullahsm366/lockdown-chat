@@ -56,6 +56,10 @@ struct RootView: View {
                 Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
                 Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }
             } message: { Text(tr("cannot_hide_b")) }
+            .alert(tr("lan_new"), isPresented: Binding(get: { m.state.tellWifi && !m.covered }, set: { _ in })) {
+                Button(tr("lan_new_off")) { m.node.toldWifi(false) }
+                Button(tr("lan_new_keep"), role: .cancel) { m.node.toldWifi(true) }
+            } message: { Text(tr("lan_new_b")) }
             .alert(tr("off_ask"), isPresented: $m.stopping) {
                 Button(tr("cancel"), role: .cancel) {}
                 Button(tr("off_stop"), role: .destructive) { m.node.setOff(true) }

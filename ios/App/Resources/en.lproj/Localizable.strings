@@ -508,3 +508,7 @@
 "via_lan" = "directly over Wi‑Fi";
 "t_lan" = "Wi‑Fi without a computer";
 "t_lan_note" = "Text and voice clips with people on the same router, also without internet.";
+"lan_new" = "New: phones on the same Wi‑Fi";
+"lan_new_b" = "Your phone now also exchanges messages directly with phones on the same Wi‑Fi, without a home computer. Everybody there who has the app sees your name, also on a public Wi‑Fi. You can turn it off at any time in Your phone’s technologies.";
+"lan_new_keep" = "Keep it on";
+"lan_new_off" = "Turn it off";

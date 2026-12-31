@@ -107,6 +107,8 @@ final class Node {
         housekeeping()
         lockOn = store["lock"] != nil; locked = lockOn
         off = store["off"] == "1"; servers = store["way:server"] != "0"
+        // Whoever comes from an older version is told once about a way that now runs by itself
+        if store["asked"] != "1" { store["told:lan"] = "1" }
         if store["asked"] == "1" { begin() }
         touch()
     }
@@ -655,6 +657,7 @@ final class Node {
         if may && store["way:ble"] != "0" { mesh.start() } else { mesh.stop() }
         if may && store["way:lan"] != "0" { phones.start() } else { phones.stop() }
     }
+    func toldWifi(_ keep: Bool) { on { $0.store["told:lan"] = "1"; $0.publish() }; if !keep { setNear(wifi: false) } }
     /// Nil leaves a way as it is. With neither, nobody sees me, and turning my name on again brings both back.
     func setNear(ble: Bool? = nil, wifi: Bool? = nil) { on { n in
         let shown = n.store["hidden"] != "1"
@@ -689,7 +692,7 @@ final class Node {
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
         s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
-        s.bluetooth = mesh.phase; s.localDenied = lan.denied || phones.denied; s.invite = invite
+        s.bluetooth = mesh.phase; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
         s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime

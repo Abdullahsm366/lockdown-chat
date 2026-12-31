@@ -25,6 +25,8 @@ struct NodeState {
     var serversOff = false
     /// The ways from phone to phone, while the person shows their name.
     var bluetoothOn = true, wifiOn = true
+    /// After an update: the way over the router is new and on.
+    var tellWifi = false
     /// No way to connect is left.
     var noWay: Bool { serversOff && (!visible || stealth) }
     var phase = ServerPhase.none, serverName = "", serverId: String?
