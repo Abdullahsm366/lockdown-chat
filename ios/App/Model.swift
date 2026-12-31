@@ -27,6 +27,8 @@ struct NodeState {
     var bluetoothOn = true, wifiOn = true
     /// After an update: the way over the router is new and on.
     var tellWifi = false
+    /// Calls and files go straight to these people. The call that is on does so now.
+    var beside = Set<String>(), callDirect = false
     /// What a request from the lock page changed, until its owner has read it.
     var lockAsk: String?
     /// No way to connect is left.

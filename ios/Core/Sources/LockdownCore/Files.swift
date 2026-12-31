@@ -9,6 +9,11 @@ public struct FileNote: Equatable {
     let key: String
     /// `thumb` is a small JPEG in Base64.
     public let ms: Int, w: Int, h: Int, thumb: String
+    /// The file is on the phone of whoever sent it, not on a server.
+    public private(set) var onPhone = false
+    /// On my side of such a file: whose phone, and the name it has there. They choose the name, so `blob` is then one of mine.
+    public private(set) var owner: String?
+    private(set) var theirs = ""
 
     static let maxThumb = 8192
     /// More than any server takes now, only to refuse nonsense.
@@ -29,24 +34,45 @@ public struct FileNote: Equatable {
         FileNote(name: name, mime: mime, size: size ?? self.size, blob: blob, key: key, ms: ms, w: w, h: h, thumb: thumb)
     }
 
+    /// The same file, given out by this phone.
+    public func fromThisPhone() -> FileNote { var n = self; n.onPhone = true; return n }
+    /// A file on the sender's phone. Nobody can name the file of somebody else.
+    func held(by sender: String) -> FileNote {
+        var n = renamed(Bytes.hex(Crypto.sha256("held".data, sender.data, blob.data)).prefix(32).description)
+        n.onPhone = true; n.owner = sender; n.theirs = blob
+        return n
+    }
+
     var json: JSON {
         var o: JSON = ["k": "file", "name": name, "mime": mime, "size": size, "blob": blob, "key": key]
         if ms > 0 { o["ms"] = ms }
         if w > 0 && h > 0 { o["w"] = w; o["h"] = h }
         if !thumb.isEmpty { o["thumb"] = thumb }
+        if onPhone { o["at"] = "phone" }
         return o
     }
-    public var text: String { String(decoding: encode(json), as: UTF8.self) }
+    /// As the database keeps it.
+    public var text: String {
+        var o = json
+        if let owner { o["owner"] = owner; o["theirs"] = theirs }
+        return String(decoding: encode(o), as: UTF8.self)
+    }
 
     static func from(_ o: JSON) -> FileNote? {
         func whole(_ k: String, _ most: Int64) -> Int { Int(min(max(o.int(k) ?? 0, 0), most)) }
         let size = o.int("size") ?? -1, blob = o.str("blob"), key = o.str("key"), mime = o.str("mime"), thumb = o.str("thumb")
         guard (0...maxSize).contains(size), Bytes.isHex(blob, 32), key.unb64?.count == 32 else { return nil }
-        return FileNote(name: cleanName(o.str("name")), mime: validMime(mime) ? mime : "application/octet-stream",
+        var n = FileNote(name: cleanName(o.str("name")), mime: validMime(mime) ? mime : "application/octet-stream",
                         size: size, blob: blob, key: key, ms: whole("ms", 86_400_000), w: whole("w", 20_000), h: whole("h", 20_000),
                         thumb: thumb.utf8.count <= maxThumb && thumb.unb64 != nil ? thumb : "")
+        n.onPhone = o.str("at") == "phone"
+        return n
     }
-    public static func from(text: String) -> FileNote? { decode(text.data).flatMap(from) }
+    public static func from(text: String) -> FileNote? {
+        guard let o = decode(text.data), var n = from(o) else { return nil }
+        if n.onPhone, Bytes.isHex(o.str("owner"), 64), Bytes.isHex(o.str("theirs"), 32) { n.owner = o.str("owner"); n.theirs = o.str("theirs") }
+        return n
+    }
 
     private static func validMime(_ s: String) -> Bool {
         let p = s.utf8.split(separator: 47, omittingEmptySubsequences: false)
@@ -190,6 +216,23 @@ public final class Transfers {
             self.server = server; self.waiting = waiting; self.uploaded = uploaded; self.changed = changed
         }
     }
+    /// Files straight from phone to phone. All of it is asked on the engine's queue.
+    public struct Direct {
+        /// This file goes that way, and not over a server.
+        let prefers: (FileNote) -> Bool
+        let reaches: (_ person: String) -> Bool
+        let send: (_ person: String, _ kind: UInt8, _ content: Data) -> Bool
+        /// Bytes that still wait to go to this person.
+        let backlog: (_ person: String) -> Int
+        /// A call or push-to-talk is on, which files would disturb.
+        let busy: () -> Bool
+        /// The file of this name, if I sent it to this person and still may give it out.
+        let given: (_ person: String, _ name: String) -> FileNote?
+        public init(prefers: @escaping (FileNote) -> Bool, reaches: @escaping (String) -> Bool, send: @escaping (String, UInt8, Data) -> Bool, backlog: @escaping (String) -> Int,
+                    busy: @escaping () -> Bool, given: @escaping (String, String) -> FileNote?) {
+            self.prefers = prefers; self.reaches = reaches; self.send = send; self.backlog = backlog; self.busy = busy; self.given = given
+        }
+    }
     public enum State {
         /// A video is being made smaller.
         case packing, waiting, moving
@@ -211,6 +254,8 @@ public final class Transfers {
     private var wanted: [String: FileNote] = [:], fetching = Set<String>()
     private var sending: String?
     private var pause = Transfers.firstPause
+    public var direct: Direct?
+    private var takes: [String: Take] = [:], again = Set<String>(), given: [String: (day: Int64, bytes: Int64)] = [:]
     /// Slows a transfer in tests.
     var brake: () -> Void = {}
 
@@ -277,6 +322,9 @@ public final class Transfers {
     /// Call when a session starts or a file is added.
     public func next() {
         for n in wanted.values where all[n.blob]?.state == .waiting { fetch(n) }
+        if let direct {
+            for n in host.waiting() where n.blob != sending && !stopped.contains(n.blob) && n.size <= Self.maxDirect && direct.prefers(n) { all[n.blob] = nil; host.uploaded(n.blob, n.fromThisPhone()) }
+        }
         guard sending == nil, let s = host.server(), let n = host.waiting().first(where: { !stopped.contains($0.blob) && all[$0.blob]?.state != .tooBig }) else { return }
         let name = n.blob, total = n.size + Int64(Crypto.tag)
         sending = name
@@ -346,7 +394,8 @@ public final class Transfers {
 
     /// Stops an upload for good, or a download until it is asked for again.
     public func stop(_ name: String) {
-        stopped.insert(name); wanted[name] = nil
+        stopped.insert(name); wanted[name] = nil; store["want:\(name)"] = nil
+        if let t = takes[name] { return leave(t, nil) }
         if sending == name { calls["up"]?.stop() } else if let c = calls["down:\(name)"] { c.stop() } else { all[name] = nil }
         host.changed()
     }
@@ -356,6 +405,7 @@ public final class Transfers {
         guard !fetching.contains(name), !Self.has(dir, n) else { return }
         stopped.remove(name); wanted[name] = n
         let have = Self.size(part(name)) ?? 0
+        if n.onPhone { return take(n, have, total) }
         guard let place = host.server()?.place else { return show(name, Progress(.waiting, have, n.size)) }
         fetching.insert(name)
         show(name, Progress(.moving, min(have, total), total))
@@ -397,8 +447,121 @@ public final class Transfers {
 
     private func fetched(_ n: FileNote, _ end: Progress?) {
         fetching.remove(n.blob)
+        if n.owner != nil {
+            // A damaged one is fetched once more by itself
+            if end?.state == .failed, again.insert(n.blob).inserted { return fetch(n) }
+            if end?.state != .waiting { store["want:\(n.blob)"] = nil }
+        }
         show(n.blob, end)
         if end?.state == .waiting { pause = min(pause * 2, Self.lastPause); later(pause) } else { wanted[n.blob] = nil; pause = Self.firstPause }
+    }
+
+    // MARK: Straight from the other phone
+
+    static let maxDirect: Int64 = (25 << 20) - Int64(Crypto.tag), maxAsk: Int64 = 65_536
+    private static let dayPerson: Int64 = 100 << 20, dayAll: Int64 = 500 << 20, dayMs: Int64 = 86_400_000
+
+    private final class Take {
+        let n: FileNote, owner: String, total: Int64, file: FileHandle, count: (Int) -> Bool
+        var at: Int64, asked: Int64, moved = Date()
+        init(_ n: FileNote, _ owner: String, _ total: Int64, _ file: FileHandle, _ at: Int64, _ count: @escaping (Int) -> Bool) { self.n = n; self.owner = owner; self.total = total; self.file = file; self.at = at; asked = at; self.count = count }
+    }
+
+    private func take(_ n: FileNote, _ have: Int64, _ total: Int64) {
+        let name = n.blob
+        guard let owner = n.owner else { return show(name, Progress(.gone)) }
+        store["want:\(name)"] = "1"
+        if have >= total { fetching.insert(name); return open(n, total) }
+        // One file at a time from each person
+        guard let direct, direct.reaches(owner), !direct.busy(), !takes.values.contains(where: { $0.owner == owner }) else { return show(name, Progress(.waiting, have, n.size)) }
+        let to = part(name)
+        if have == 0 { FileManager.default.createFile(atPath: to.path, contents: nil) }
+        guard let f = try? FileHandle(forWritingTo: to), (try? f.seekToEnd()) != nil else { return show(name, Progress(.failed)) }
+        fetching.insert(name)
+        let t = Take(n, owner, total, f, have, counter(name, have, total))
+        takes[name] = t
+        show(name, Progress(.moving, have, total))
+        askFor(t); watch(t)
+    }
+    /// At most four questions are open.
+    private func askFor(_ t: Take) {
+        while t.asked < t.total, t.asked - t.at <= 3 * Self.maxAsk {
+            let n = min(Self.maxAsk, t.total - t.asked)
+            guard let blob = Bytes.unhex(t.n.theirs), direct?.send(t.owner, PhoneLan.Kind.ask, blob + Bytes.u64(t.asked) + PhoneLan.bytes(UInt32(n))) == true else { return leave(t, .waiting) }
+            t.asked += n
+        }
+    }
+    private func watch(_ t: Take) {
+        queue.asyncAfter(deadline: .now() + 10) { [weak self, weak t] in
+            guard let self, let t, self.takes[t.n.blob] === t else { return }
+            if -t.moved.timeIntervalSinceNow > 20 || self.direct?.reaches(t.owner) != true { self.leave(t, .waiting) } else { self.watch(t) }
+        }
+    }
+    private func leave(_ t: Take, _ s: State?) {
+        guard takes[t.n.blob] === t else { return }
+        takes[t.n.blob] = nil
+        try? t.file.close()
+        fetched(t.n, s.map { Progress($0, $0 == .waiting ? min(t.at, t.n.size) : 0, t.n.size) })
+        // This one is tried again after a pause, others from the same person now
+        for n in wanted.values where n.owner == t.owner && n.blob != t.n.blob && all[n.blob]?.state == .waiting { fetch(n) }
+    }
+    /// A call begins. What was coming goes on after it.
+    public func pauseDirect() { takes.values.forEach { leave($0, .waiting) } }
+    /// This person can be reached. Goes on with what was wanted from them, also before the app was started again.
+    public func reached(_ files: [FileNote]) {
+        for n in files where n.owner != nil && wanted[n.blob] == nil && store["want:\(n.blob)"] != nil { fetch(n) }
+        next()
+    }
+
+    public func onDirect(_ from: String, _ kind: UInt8, _ b: Data) {
+        let blob = Bytes.hex(b.part(0, 16))
+        if kind == PhoneLan.Kind.ask { return give(from, blob, b) }
+        guard let t = takes.values.first(where: { $0.owner == from && $0.n.theirs == blob }) else { return }
+        if kind == PhoneLan.Kind.none, b.last != 1 { pause = max(pause, 7.5) }
+        if kind == PhoneLan.Kind.none { return leave(t, b.last == 1 ? .gone : .waiting) }
+        let bytes = b.part(24, b.count)
+        guard kind == PhoneLan.Kind.part, Bytes.read(b, 16, 8) == t.at, t.at + Int64(bytes.count) <= t.asked else { return }
+        do { try t.file.write(contentsOf: bytes) } catch { return leave(t, .failed) }
+        t.at += Int64(bytes.count); t.moved = Date()
+        guard t.count(bytes.count) else { return leave(t, nil) }
+        guard t.at == t.total else { return askFor(t) }
+        takes[t.n.blob] = nil
+        try? t.file.close()
+        open(t.n, t.total)
+        next()
+    }
+
+    /// Whoever may not have it gets the same answer as for a file that never was, before anything else is said.
+    private func give(_ to: String, _ blob: String, _ b: Data) {
+        guard let direct, let name = Bytes.unhex(blob) else { return }
+        func no(_ why: UInt8) { _ = direct.send(to, PhoneLan.Kind.none, name + Data([why])) }
+        let from = Bytes.read(b, 16, 8), n = Bytes.read(b, 24, 4)
+        guard let f = direct.given(to, blob), f.onPhone, f.owner == nil, Self.has(dir, f) else { return no(1) }
+        let total = f.size + Int64(Crypto.tag), key = "\(to):\(blob)", day = now() / Self.dayMs
+        guard (1...Self.maxAsk).contains(n), from >= 0, from <= total, n <= total - from else { return no(1) }
+        var used = given[key] ?? (day, 0)
+        if used.day != day { used = (day, 0) }
+        guard used.bytes + n <= 3 * total else { return no(1) }
+        if direct.busy() { return no(2) }
+        // More than four open questions are not honest
+        guard direct.backlog(to) + Int(n) <= 5 * Int(Self.maxAsk), let h = try? FileHandle(forReadingFrom: sealed(blob)) else { return }
+        defer { try? h.close() }
+        guard (try? h.seek(toOffset: UInt64(from))) != nil, let d = try? h.read(upToCount: Int(n)), Int64(d.count) == n else { return no(1) }
+        given[key] = (day, used.bytes + n)
+        for at in stride(from: 0, to: d.count, by: PhoneLan.maxPart) where !direct.send(to, PhoneLan.Kind.part, name + Bytes.u64(from + Int64(at)) + d.part(at, min(at + PhoneLan.maxPart, d.count))) { return }
+    }
+
+    /// Whether a file may come by itself today, and counts it. More than this waits for a tap.
+    public func allows(_ n: FileNote) -> Bool {
+        guard let owner = n.owner, n.size <= Self.maxDirect else { return false }
+        let day = now() / Self.dayMs, size = max(n.size, 65_536)
+        var o = store["taken"].flatMap { decode($0.data) } ?? [:]
+        if o.int("day") != day { o = ["day": day] }
+        let all = (o.int("all") ?? 0) + size, one = (o.int(owner) ?? 0) + size
+        guard all <= Self.dayAll, one <= Self.dayPerson else { return false }
+        o["all"] = all; o[owner] = one
+        store["taken"] = String(decoding: encode(o), as: UTF8.self)
+        return true
     }
 
     public func delete(_ name: String) { stop(name); [plain(name), sealed(name), part(name)].forEach(remove); store["ticket:\(name)"] = nil }

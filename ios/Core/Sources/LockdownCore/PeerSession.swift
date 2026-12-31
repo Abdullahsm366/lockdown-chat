@@ -2,7 +2,7 @@ import Foundation
 
 /// Two phones talking over a reliable ordered channel (Bluetooth today). See android/docs/BLE-LINK.md.
 public final class PeerSession: Link {
-    enum Frame { static let hello: UInt8 = 1, auth: UInt8 = 2, have: UInt8 = 3, want: UInt8 = 4, cards: UInt8 = 5, env: UInt8 = 6, grant: UInt8 = 7, acks: UInt8 = 8 }
+    enum Frame { static let hello: UInt8 = 1, auth: UInt8 = 2, have: UInt8 = 3, want: UInt8 = 4, cards: UInt8 = 5, env: UInt8 = 6, grant: UInt8 = 7, acks: UInt8 = 8, can: UInt8 = 9 }
     static let grantMs: Int64 = 55 * 60_000
     static let maxIds = 1000
     static let bytesPerMinute = 8 * 1024 * 1024
@@ -16,11 +16,13 @@ public final class PeerSession: Link {
         let send: (Data, @escaping (Bool) -> Void) -> Void
         let ready: (Card) -> Void
         let close: () -> Void
+        /// The other app said what it can do.
+        let able: () -> Void
         /// Whether to join this computer's network. My card is not sent before that.
         let allowServer: (Card) -> Bool
         public init(myCard: @escaping () -> Card, now: @escaping () -> Int64, send: @escaping (Data, @escaping (Bool) -> Void) -> Void,
-                    ready: @escaping (Card) -> Void = { _ in }, close: @escaping () -> Void = {}, allowServer: @escaping (Card) -> Bool = { _ in true }) {
-            self.myCard = myCard; self.now = now; self.send = send; self.ready = ready; self.close = close; self.allowServer = allowServer
+                    ready: @escaping (Card) -> Void = { _ in }, able: @escaping () -> Void = {}, close: @escaping () -> Void = {}, allowServer: @escaping (Card) -> Bool = { _ in true }) {
+            self.myCard = myCard; self.now = now; self.send = send; self.ready = ready; self.able = able; self.close = close; self.allowServer = allowServer
         }
     }
 
@@ -40,6 +42,8 @@ public final class PeerSession: Link {
     public private(set) var peer: Card?
     /// The other side is a home server's computer, not a person.
     public private(set) var isComputer = false
+    /// Calls and files go over this link, if the other app knows how. Only on a sealed link.
+    private(set) var canLive = false, canBlob = false
 
     public init(_ engine: Engine, label: String, hosting: Bool, channel: Data? = nil, host: Host) { self.channel = channel; self.engine = engine; self.label = label; self.hosting = hosting; self.host = host }
 
@@ -85,6 +89,10 @@ public final class PeerSession: Link {
                 engine.grant(Grant(card: c, until: until, sig: o.str("sig")))
             }
         case Frame.acks: counted(p).forEach { engine.receiveAck(Ack(key: $0.str("key"), sig: $0.str("sig")), from: self) }
+        case Frame.can where channel != nil && !isComputer:
+            guard let o = decode(p) else { return }
+            canLive = o.int("live") == 1; canBlob = o.int("blob") == 1
+            host.able()
         case Frame.env: if p.count > 1 { engine.receive(p.part(1, p.count), hops: min(Int(p[0]), Engine.maxHops), via: label, from: self) }
         default: break
         }
@@ -98,6 +106,7 @@ public final class PeerSession: Link {
         if isComputer && !host.allowServer(card) { return fail() }
         if hosting { introduce() }
         peer = card
+        if channel != nil { send(Frame.can, encode(["live": 1, "blob": 1])) }
         // A computer's card is not someone to write to
         if !isComputer { engine.learn(card, heard: true) }
         sentCards.insert(card.sig)

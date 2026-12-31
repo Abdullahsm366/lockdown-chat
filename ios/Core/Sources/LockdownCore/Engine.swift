@@ -323,7 +323,7 @@ public final class Engine {
                         sound = clip
                     } else { show(.unsupported, "") }
                 case "file":
-                    if let n = FileNote.from(content) { show(.file, n.text) } else { show(.unsupported, "") }
+                    if let n = FileNote.from(content), !(n.onPhone && isRoom) { show(.file, (n.onPhone ? n.held(by: env.senderId) : n).text) } else { show(.unsupported, "") }
                 case "missed" where forMe:
                     let call = content.str("call")
                     show(.missed, Bytes.isHex(call, 32) ? call : "")

@@ -281,7 +281,7 @@ extension Store {
         q("INSERT OR IGNORE INTO helping VALUES(?,?)", help, id) { _ in }
         if refused { q("REPLACE INTO refusedBefore VALUES(?)", id) { _ in } }
     }
-    func isHelper(_ id: String) -> Bool { !q("SELECT 1 FROM helping WHERE id=?", id) { _ in 1 }.isEmpty }
+    public func isHelper(_ id: String) -> Bool { !q("SELECT 1 FROM helping WHERE id=?", id) { _ in 1 }.isEmpty }
     /// One reason is gone. With the last one they are again what they were before.
     func release(_ help: String, _ id: String) {
         guard helpers(help).contains(id) else { return }

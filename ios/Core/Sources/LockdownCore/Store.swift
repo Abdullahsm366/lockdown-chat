@@ -376,6 +376,10 @@ public final class Store {
     public static let out = "out:"
     public func outgoing() -> [Message] { q("SELECT \(Self.columns) FROM messages WHERE k LIKE 'out:%' AND status='saved' ORDER BY time, rowid", map: message) }
     public func files(_ chat: String? = nil) -> [FileNote] { q("SELECT text FROM messages WHERE kind='file' AND (chat=?1 OR ?1 IS NULL)", chat) { FileNote.from(text: $0.str(0)) }.compactMap { $0 } }
+    /// A file that I sent to this person, under the name it has there.
+    public func given(_ chat: String, _ blob: String) -> FileNote? {
+        q("SELECT text FROM messages WHERE kind='file' AND chat=? AND mine=1 AND k NOT LIKE 'out:%'", chat) { FileNote.from(text: $0.str(0)) }.compactMap(\.self).first { $0.blob == blob }
+    }
     public func unread(_ chat: String) -> Int { Int(q("SELECT COUNT(*) FROM messages WHERE chat=? AND unread=1", chat) { $0.int(0) }.first ?? 0) }
     /// Private chats, newest first.
     public func chats() -> [ChatRow] {

@@ -100,7 +100,8 @@ private struct ActiveCall: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 12) {
                 levels
-                if !locked, let r = v.route, !r.isEmpty { RouteLine(links: r, who: who, down: v.level < wanted) }
+                if m.state.callDirect { Text(tr("call_direct")).font(.small).foregroundStyle(soft).accessibilityIdentifier("callDirect") }
+                else if !locked, let r = v.route, !r.isEmpty { RouteLine(links: r, who: who, down: v.level < wanted) }
                 Text(tr(note)).font(.small).foregroundStyle(soft).accessibilityIdentifier("callNote")
                 if text { write }
                 controls

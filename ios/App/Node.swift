@@ -100,8 +100,21 @@ final class Node {
         engine.onHelpClock = { [unowned self] in self.helpTime = $0 }
         engine.onRequest = { [unowned self] in self.asked($0, $1) }
         openLive()
+        var beside = PhoneLan.Host(card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }, changed: { [unowned self] in $0 ? self.touch() : self.publish() })
+        beside.live = { [unowned self] in self.lived($0, $1) }
+        beside.file = { [unowned self] in self.files.onDirect($0, $1, $2) }
+        beside.able = { [unowned self] id in if !self.store.isBlocked(id) { self.files.reached(self.store.files(id)) }; self.publish() }
+        beside.inCall = { [unowned self] in self.calls.view?.peer == $0 }
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
-        phones = PhoneLan(queue, engine, label: Self.wifi, host: .init(card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }, changed: { [unowned self] in $0 ? self.touch() : self.publish() }))
+        phones = PhoneLan(queue, engine, label: Self.wifi, host: beside)
+        way = LiveWay(phones, server: { [unowned self] in self.phase == .online ? self.client : nil }, online: { [unowned self] in self.online.contains($0) })
+        files.direct = .init(
+            prefers: { [unowned self] n in
+                guard let chat = self.store.message(Store.out + n.blob)?.chat, chat != Engine.roomChat else { return false }
+                return self.beside(chat) && !(self.phase == .online && self.online.contains(chat))
+            },
+            reaches: { [unowned self] in self.beside($0) }, send: { [unowned self] in self.phones.file($0, $1, $2) }, backlog: { [unowned self] in self.phones.fileBacklog($0) },
+            busy: { [unowned self] in self.liveOn }, given: { [unowned self] in self.store.isBlocked($0) ? nil : self.store.given($0, $1) })
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
@@ -112,6 +125,19 @@ final class Node {
         if store["asked"] == "1" { begin() }
         touch()
     }
+
+    private var way: LiveWay!
+    /// Files go straight to this person's phone now.
+    private func beside(_ id: String) -> Bool { !store.isBlocked(id) && phones.canBlob(id) }
+    private var liveOn: Bool { calls.view != nil || ptt.view.to != nil || ptt.view.from != nil }
+    private var wasLive = false
+    /// Files wait while a call or live voice is on.
+    private func liveChanged() {
+        guard liveOn != wasLive else { return }
+        wasLive.toggle()
+        if wasLive { phones.holdFiles(); files.pauseDirect() } else { files.next() }
+    }
+    private func lived(_ from: String, _ data: Data) { if !ptt.onLive(from, data) { calls.onLive(from, data) } }
 
     private func housekeeping() {
         queue.asyncAfter(deadline: .now() + 3600) { self.store.cleanup(self.now()); self.files.sweep(Set(self.store.files().map(\.blob))); self.rotate(); self.housekeeping(); self.touch() }
@@ -138,7 +164,9 @@ final class Node {
     private func arrived(_ m: Message) {
         touch()
         // Small pictures from people I talk to come by themselves
-        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, store.wroteTo(m.sender) { files.fetch(n) }
+        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, !n.onPhone, store.wroteTo(m.sender) { files.fetch(n) }
+        // The other phone may soon be gone, so what lies there comes at once from people accepted for good
+        if let n = m.file, n.owner != nil, m.chat == m.sender, store.isAccepted(m.sender), !store.isHelper(m.sender), Self.free > 1 << 30, files.allows(n) { files.fetch(n) }
         guard m.chat != Engine.roomChat, !(foreground && !locked && openChat == m.chat) else { return }
         let c = UNMutableNotificationContent()
         if lockOn { c.title = tr("n_message") } else { c.title = store.card(m.sender)?.name ?? tr("n_unknown"); c.body = shownText(m) }
@@ -363,14 +391,14 @@ final class Node {
         // Time since the phone started, because the clock may be set during a call
         let steady = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
         let later = { [unowned self] (ms: Int, b: @escaping () -> Void) in self.queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }
-        let live = { [unowned self] (to: String, p: Int, d: Data) in self.client?.live(to, p, d) ?? false }
+        let live = { [unowned self] (to: String, p: Int, d: Data) in self.way.send(to, p, d) }
         calls = Calls(engine, now: steady, later: later, host: CallHost(
-            live: live, askPath: { [unowned self] in self.client?.askPath($0) }, videoBacklog: { [unowned self] in self.client?.videoBacklog ?? 0 }, best: { CallGear.best },
+            live: live, askPath: { [unowned self] in self.client?.askPath($0) }, videoBacklog: { [unowned self] in self.calls.view.map { self.way.videoBacklog($0.peer) } ?? 0 }, best: { CallGear.best },
             changed: { [unowned self] in self.callChanged($0) }, audio: { [unowned self] in self.gear.play($0, $1) }, picture: { [unowned self] in self.gear.show($0) },
             wantWholePicture: { [unowned self] in self.gear.whole() }, finished: { [unowned self] in self.callFinished($0) }))
         ptt = Ptt(engine, now: steady, later: later, host: PttHost(
             live: live, inCall: { [unowned self] in self.calls.view != nil }, allowed: { [unowned self] in self.mayPlay($0) }, soundBusy: { [unowned self] in self.sounding },
-            play: { [unowned self] q in self.ear.play(q) { [weak self] ok in self?.ptt.played(q, ok) } }, stopPlaying: { [unowned self] in self.ear.stop() }, changed: { [unowned self] in self.publish() }))
+            play: { [unowned self] q in self.ear.play(q) { [weak self] ok in self?.ptt.played(q, ok) } }, stopPlaying: { [unowned self] in self.ear.stop() }, changed: { [unowned self] in self.liveChanged(); self.publish() }))
         engine.onVoice = { [unowned self] m, id in
             guard m.chat != Engine.roomChat, let clip = self.store.media(m.key) else { return }
             // Not heard as it was said. Hours later it would only startle, so then it waits like any message
@@ -402,7 +430,7 @@ final class Node {
 
     func call(_ id: String, video: Bool) { on { n in
         n.ended = nil
-        if n.phase == .online { n.calls.dial(id, video: video) } else { var v = CallView(id: "", peer: id, outgoing: true, phase: .ended, video: video); v.end = .offline; n.ended = v }
+        if n.phase == .online || (!n.store.isBlocked(id) && n.phones.canLive(id)) { n.calls.dial(id, video: video) } else { var v = CallView(id: "", peer: id, outgoing: true, phase: .ended, video: video); v.end = .offline; n.ended = v }
         n.publish()
     } }
     func accept(voiceOnly: Bool) { on { $0.calls.accept(voiceOnly: voiceOnly) } }
@@ -422,6 +450,7 @@ final class Node {
 
     private func callChanged(_ v: CallView?) {
         if v != nil { ptt.silence(); ended = nil }
+        liveChanged()
         gear.follow(v)
         let center = UNUserNotificationCenter.current()
         if let v, v.phase == .incoming, !foreground, rung != v.id {
@@ -489,11 +518,11 @@ final class Node {
         if engine.sendFile(m.chat, note) != nil { store.deleteMessage(m.key) }
         touch()
     }
+    private static var free: Int64 { (try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max }
     /// Fetches a file that came, or tries one that failed again.
     func fetchFile(_ key: String) { on { n in
         guard let f = n.store.message(key)?.file else { return }
-        let free = (try? Self.dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
-        if free < f.size * 2 + 20_000_000 { n.problem = "e_space"; n.publish() } else { n.files.fetch(f) }
+        if Self.free < f.size * 2 + 20_000_000 { n.problem = "e_space"; n.publish() } else { n.files.fetch(f) }
     } }
     /// Stops a download, or takes back a file that is not on a server yet.
     func stopFile(_ key: String) { on { n in
@@ -515,7 +544,7 @@ final class Node {
     func setBlocked(_ id: String, _ v: Bool) { on { n in
         n.engine.block(id, v)
         if v, n.calls.view?.peer == id { n.calls.hangUp() }
-        if v { n.ptt.silence(id) }
+        if v { n.ptt.silence(id); n.phones.drop(id) }
         n.touch()
     } }
     /// The answer to what a server records. Without agreement we leave it, and nothing was recorded.
@@ -588,8 +617,12 @@ final class Node {
             for a in list { if let fp = a.fp { self.store["hood:\(a.id)"] = fp } }
             self.publish()
         }
-        e.live = { [weak self] from, data in if let self, !self.ptt.onLive(from, data) { self.calls.onLive(from, data) } }
-        e.notOnline = { [weak self] to in self?.ptt.onNotOnline(to); self?.calls.onNotOnline(to) }
+        e.live = { [weak self] in self?.lived($0, $1) }
+        e.notOnline = { [weak self] to in
+            // Who can be reached directly is not away
+            guard let self, (to ?? self.calls.view?.peer ?? self.ptt.view.to).map({ self.phones.canLive($0) }) != true else { return }
+            self.ptt.onNotOnline(to); self.calls.onNotOnline(to)
+        }
         e.path = { [weak self] to, links in self?.calls.onPath(to, links) }
         e.notice = { [weak self] in if let p = Self.explain($0) { self?.problem = p; self?.publish() } }
         e.closed = { [weak self] code, again in
@@ -693,7 +726,7 @@ final class Node {
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = off ? .off : phase; s.serversOff = !servers; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.beside = Set(router.map(\.id).filter { phones.canBlob($0) }); s.callDirect = calls.view.map { way.isDirect($0.peer) } ?? false; s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
         s.bluetooth = mesh.phase; s.lockAsk = store["told:ask"]; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []

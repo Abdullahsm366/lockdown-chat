@@ -2,7 +2,7 @@
 
 By Abdullah sm.
 
-Neighbourhood chat without internet: through a home server over Wi-Fi, and phone to phone over Bluetooth or on the same router, also one without internet, with other iPhones and with the Android app. Native Swift and SwiftUI. The only library from elsewhere is SQLCipher, which encrypts the database. iOS 26 or later, because the post-quantum encryption (X-Wing) comes from Apple's CryptoKit.
+Neighbourhood chat without internet: through a home server over Wi-Fi, and phone to phone over Bluetooth or on the same router (there also calls, photos and files), also one without internet, with other iPhones and with the Android app. Native Swift and SwiftUI. The only library from elsewhere is SQLCipher, which encrypts the database. iOS 26 or later, because the post-quantum encryption (X-Wing) comes from Apple's CryptoKit.
 
 - `Core/`: protocol, encryption, storage, relay engine and server client. A Swift package without screens.
 - `App/`: screens, Bluetooth, discovery and the Keychain.

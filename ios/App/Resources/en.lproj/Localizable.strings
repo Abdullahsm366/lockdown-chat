@@ -18,6 +18,7 @@
 "by_line" = "Lockdown Chat by %1$@";
 "call" = "Call";
 "call_again" = "Call again";
+"call_direct" = "Directly over Wi‑Fi, without a computer";
 "call_in" = "Voice call over the neighborhood network";
 "call_in_video" = "Video call over the neighborhood network";
 "calling" = "Calling";
@@ -87,6 +88,9 @@
 "f_servers" = "Computers";
 "file_failed" = "The file arrived damaged.";
 "file_gone" = "Not available now. The computer that keeps it does not answer, or its time there has ended.";
+"file_there" = "It is on the other phone. It arrives when the app is open on both phones on the same Wi‑Fi.";
+"file_not_there" = "The other phone does not have it any more.";
+"file_straight" = "Goes straight to the other phone over Wi‑Fi. It arrives while the app is open on both.";
 "file_later" = "Downloads when you connect to a neighborhood computer";
 "file_turn" = "Waiting its turn";
 "file_waits" = "You are not connected to a neighborhood computer now. The file stays on your phone and goes when you connect.";
@@ -514,7 +518,7 @@
 "st_delivered_lan" = "Received directly over Wi‑Fi";
 "via_lan" = "directly over Wi‑Fi";
 "t_lan" = "Wi‑Fi without a computer";
-"t_lan_note" = "Text and voice clips with people on the same router, also without internet.";
+"t_lan_note" = "Messages, calls, photos and files with people on the same router, also without internet.";
 "lan_new" = "New: phones on the same Wi‑Fi";
 "lan_new_b" = "Your phone now also exchanges messages directly with phones on the same Wi‑Fi, without a home computer. Everybody there who has the app sees your name, also on a public Wi‑Fi. You can turn it off at any time in Your phone’s technologies.";
 "lan_new_keep" = "Keep it on";

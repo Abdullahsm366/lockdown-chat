@@ -9,7 +9,7 @@ import Network
 public final class PhoneLan {
     public static let type = "_lockdownpeer._tcp"
     static let magic = Data("LDS1".utf8), port: UInt16 = 47654
-    enum Kind { static let frame: UInt8 = 0, taken: UInt8 = 1, life: UInt8 = 2, key: UInt8 = 8, answer: UInt8 = 9, sealed: UInt8 = 10 }
+    enum Kind { static let frame: UInt8 = 0, taken: UInt8 = 1, life: UInt8 = 2, live: UInt8 = 3, got: UInt8 = 4, ask: UInt8 = 5, part: UInt8 = 6, none: UInt8 = 7, key: UInt8 = 8, answer: UInt8 = 9, sealed: UInt8 = 10 }
     /// Room for the kind and the tag of a sealed record is left in every frame.
     static let maxRecord = 256 * 1024, maxFrame = maxRecord - 17, maxQueued = 8 << 20, maxLinks = 24, maxFresh = 16
 
@@ -18,6 +18,12 @@ public final class PhoneLan {
         let mayJoin: (Card) -> Bool
         /// True if messages may have come, false if only the links changed.
         let changed: (Bool) -> Void
+        /// Live traffic of calls and push-to-talk, and a word about a file: its kind and content.
+        public var live: (_ from: String, _ data: Data) -> Void = { _, _ in }
+        public var file: (_ from: String, _ kind: UInt8, _ content: Data) -> Void = { _, _, _ in }
+        /// Calls and files work with this person from now on.
+        public var able: (_ id: String) -> Void = { _ in }
+        public var inCall: (_ id: String) -> Bool = { _ in false }
         public init(card: @escaping () -> Card, now: @escaping () -> Int64, mayJoin: @escaping (Card) -> Bool, changed: @escaping (Bool) -> Void) {
             self.card = card; self.now = now; self.mayJoin = mayJoin; self.changed = changed
         }
@@ -35,6 +41,34 @@ public final class PhoneLan {
     public private(set) var denied = false
     /// Where others can call this phone, once it listens.
     public private(set) var listening: UInt16?
+
+    // MARK: Calls and files. Only on a sealed link to an app that knows how
+
+    private func wire(_ id: String, _ ok: (PeerSession) -> Bool) -> Wire? { links.first { $0.card?.id == id && $0.isSealed && $0.able(ok) } }
+    public func canLive(_ id: String) -> Bool { wire(id) { $0.canLive } != nil }
+    public func canBlob(_ id: String) -> Bool { wire(id) { $0.canBlob } != nil }
+    /// Seconds since the last sealed record from this person.
+    func silence(_ id: String) -> Double { wire(id) { $0.canLive }.map { Self.clock() - $0.proven } ?? .infinity }
+    /// The same bytes and priorities as over a server.
+    func live(_ to: String, _ priority: Int, _ data: Data) -> Bool {
+        guard data.count <= Self.maxLive, let w = wire(to, { $0.canLive }) else { return false }
+        w.live(UInt8(priority), data)
+        return true
+    }
+    func videoBacklog(_ to: String) -> Int64 { wire(to) { $0.canLive }?.videoBacklog ?? 0 }
+    public func file(_ to: String, _ kind: UInt8, _ content: Data) -> Bool {
+        guard let w = wire(to, { $0.canBlob }) else { return false }
+        w.put(3, kind, content)
+        return true
+    }
+    /// Bytes of files that still wait to go to this person.
+    public func fileBacklog(_ to: String) -> Int { wire(to) { $0.canBlob }?.fileBacklog ?? 0 }
+    /// A call begins: what waits of any file is taken back, and the other side is told to ask again.
+    public func holdFiles() { links.forEach { $0.holdFiles() } }
+    /// Ends every link with this person.
+    public func drop(_ id: String) { links.filter { $0.card?.id == id }.forEach { $0.drop() } }
+
+    static let maxLive = 16 * 1024, maxPart = 16 * 1024
 
     /// False makes it behave like the first version, for tests.
     var seals = true
@@ -210,6 +244,9 @@ public final class PhoneLan {
         private var settled = false, seed: Data?, seal: LinkSeal?
         private var hello = Data()
         var isSealed: Bool { seal != nil }
+        func able(_ ok: (PeerSession) -> Bool) -> Bool { session.map(ok) ?? false }
+        /// When the last record opened, which only the proved other side can make.
+        private(set) var proven = 0.0
         private var queued = 0, waiting: [(Int, (Bool) -> Void)] = [], taken: UInt32 = 0, confirmed: UInt32 = 0
 
         init(_ lan: PhoneLan, _ c: NWConnection, weCalled: Bool, name: String?) { self.lan = lan; self.c = c; self.weCalled = weCalled; self.name = name }
@@ -240,7 +277,7 @@ public final class PhoneLan {
         private func life() {
             later(15) { me in
                 if PhoneLan.clock() - me.heard > 50 { return me.drop() }
-                if me.settled { me.write(Kind.life) }
+                if me.settled { me.put(0, Kind.life) }
                 me.life()
             }
         }
@@ -281,6 +318,7 @@ public final class PhoneLan {
                     self.renew()
                     self.lan.proved(self, c)
                 },
+                able: { [weak self] in if let self, let id = self.card?.id { self.lan.host.able(id) } },
                 close: { [weak self] in self?.drop() }, allowServer: lan.host.mayJoin))
             session = s
             s.start()
@@ -309,9 +347,46 @@ public final class PhoneLan {
             if !settled { settle(kind, b) }
             else if seal != nil {
                 guard let (k, content) = seal!.open(b), PhoneLan.fits(k, content.count) else { return drop() }
+                proven = PhoneLan.clock()
                 arrived(k, content)
             } else { arrived(kind, b) }
-            if up { next() }
+            guard up else { return }
+            // Reading stops until the next second. Nothing is lost, so an honest fast transfer goes on
+            if asks > 256 { later(max(0.05, second + 1 - PhoneLan.clock())) { $0.asks = 0; $0.next() } } else { next() }
+        }
+
+        // MARK: Calls and files
+
+        private var second = 0.0, liveBytes = 0, signals = 0, asks = 0
+        private var videoIn: UInt32 = 0, videoOut: UInt32 = 0, videoTaken: UInt32 = 0
+        var videoBacklog: Int64 { Int64(videoOut &- videoTaken) }
+        var fileBacklog: Int { lines[3].reduce(0) { $0 + $1.content.count } }
+
+        func live(_ p: UInt8, _ data: Data) {
+            if p == 2 { videoOut &+= UInt32(data.count) }
+            put(p == 2 ? 2 : 0, Kind.live, Data([p]) + data, perishable: p != 0)
+        }
+        func holdFiles() {
+            let names = Set(lines[3].filter { $0.kind == Kind.part }.map { $0.content.part(0, 16) })
+            lines[3].removeAll { $0.kind == Kind.part }
+            names.forEach { put(3, Kind.none, $0 + Data([2])) }
+        }
+        private func direct(_ kind: UInt8, _ b: Data) {
+            guard let id = card?.id else { return }
+            let now = PhoneLan.clock()
+            if now - second >= 1 { second = now; liveBytes = 0; signals = 0; asks = 0 }
+            switch kind {
+            case Kind.live:
+                let p = b[b.startIndex], data = b.part(1, b.count)
+                guard p <= 2, (p == 0) == (data.first == Live.signal) else { return }
+                liveBytes += b.count + 64
+                if p == 0 { signals += 1 }
+                if p == 2, lan.host.inCall(id) { videoIn &+= UInt32(data.count); put(0, Kind.got, PhoneLan.bytes(videoIn)) }
+                if liveBytes <= 500_000, signals <= 10 || p != 0 { lan.host.live(id, data) }
+            case Kind.got: videoTaken = PhoneLan.number(b)
+            case Kind.ask, Kind.none: asks += 1; lan.host.file(id, kind, b)
+            default: lan.host.file(id, kind, b)
+            }
         }
         private func arrived(_ kind: UInt8, _ b: Data) {
             switch kind {
@@ -320,7 +395,7 @@ public final class PhoneLan {
                 taken &+= 1
                 guard up else { return }
                 // One waiting confirmation counts everything until it is written
-                if !confirming { confirming = true; lan.queue.async { [weak self] in if let self, self.up { self.confirming = false; self.write(Kind.taken, PhoneLan.bytes(self.taken)) } } }
+                if !confirming { confirming = true; lan.queue.async { [weak self] in if let self, self.up { self.confirming = false; self.put(0, Kind.taken, PhoneLan.bytes(self.taken)) } } }
                 if b[b.startIndex] == PeerSession.Frame.env { lan.host.changed(true) }
             case Kind.taken where b.count == 4:
                 let upTo = PhoneLan.number(b)
@@ -332,6 +407,7 @@ public final class PhoneLan {
                 }
                 done.forEach { $0(true) }
                 if !done.isEmpty { lan.host.changed(true) }
+            case Kind.live...Kind.none where seal != nil: direct(kind, b)
             default: break
             }
         }
@@ -340,12 +416,38 @@ public final class PhoneLan {
             guard up, !f.isEmpty, f.count <= PhoneLan.maxFrame, queued + f.count <= PhoneLan.maxQueued else { return done(false) }
             queued += f.count
             waiting.append((f.count, done))
-            write(Kind.frame, f)
+            put(1, Kind.frame, f)
         }
-        private func write(_ kind: UInt8, _ content: Data = Data()) {
-            if seal == nil { return write(PhoneLan.record(kind, content)) }
-            guard let r = try? seal!.seal(kind, content) else { return drop() }
-            write(r)
+        private struct Out { let kind: UInt8, content: Data, since: Double, perishable: Bool }
+        /// What waits, the most urgent first: signals and sound, messages, pictures of a call, files.
+        private var lines = [[Out]](repeating: [], count: 4), inFlight = 0
+
+        func put(_ line: Int, _ kind: UInt8, _ content: Data = Data(), perishable: Bool = false) {
+            guard up else { return }
+            lines[line].append(Out(kind: kind, content: content, since: PhoneLan.clock(), perishable: perishable))
+            pump()
+        }
+        /// Little is given to the system at a time, because what it has cannot be overtaken any more.
+        private func pump() {
+            while up, inFlight < 65_536, let i = lines.firstIndex(where: { !$0.isEmpty }) {
+                let o = lines[i].removeFirst()
+                if o.perishable, PhoneLan.clock() - o.since > 0.4 {
+                    if i == 2 { videoOut &-= UInt32(o.content.count - 1) }
+                    continue
+                }
+                var d = PhoneLan.record(o.kind, o.content)
+                if seal != nil {
+                    guard let s = try? seal!.seal(o.kind, o.content) else { return drop() }
+                    d = s
+                }
+                let size = d.count
+                inFlight += size
+                c.send(content: d, completion: .contentProcessed { [weak self] e in
+                    guard let self, self.up else { return }
+                    self.inFlight -= size
+                    if e != nil { self.drop() } else { self.pump() }
+                })
+            }
         }
         private func write(_ d: Data) { c.send(content: d, completion: .contentProcessed { [weak self] e in if e != nil { self?.drop() } }) }
 
@@ -365,7 +467,11 @@ public final class PhoneLan {
     /// The length of a record, checked before there is room for it.
     static func fits(_ kind: UInt8, _ n: Int) -> Bool {
         switch kind {
-        case Kind.taken: n == 4
+        case Kind.taken, Kind.got: n == 4
+        case Kind.live: (2...1 + maxLive).contains(n)
+        case Kind.ask: n == 28
+        case Kind.part: (25...24 + maxPart).contains(n)
+        case Kind.none: n == 17
         case Kind.key: n == LinkSeal.keySize
         case Kind.answer: n == LinkSeal.answerSize
         default: n <= maxRecord

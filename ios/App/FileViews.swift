@@ -30,7 +30,7 @@ struct AttachView: View {
                         Text(p.isVideo ? tr("video_about", minutes(p.ms), sizeOf(p.about)) : sizeOf(p.size)).font(.text)
                         Text(tr(p.thumb != nil || p.isVideo ? "no_place" : "as_is")).font(.second).foregroundStyle(Color(.inkSoft))
                         if room { Text(tr("room_file")).font(.second).foregroundStyle(Tint.warnText).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Tint.warnBg, in: .rect(cornerRadius: 12)) }
-                        if m.state.phase != .online { Text(tr("file_waits")).font(.second).foregroundStyle(Color(.inkSoft)) }
+                        if m.state.beside.contains(chat) && !m.state.online.contains(chat) { Text(tr("file_straight")).font(.second).foregroundStyle(Color(.inkSoft)) } else if m.state.phase != .online { Text(tr("file_waits")).font(.second).foregroundStyle(Color(.inkSoft)) }
                         Button(room ? tr("send") : tr("send_to", m.state.names[chat] ?? tr("unknown_person"))) { sent = true; m.node.sendFile(chat, p); dismiss() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendFile")
                     } else { HStack(spacing: 12) { ProgressView(); Text(tr("preparing")).font(.text) } }
                 }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
@@ -105,10 +105,10 @@ struct FileCard: View {
 
     private func word(_ p: Transfers.Progress?, _ out: Bool) -> String? {
         switch p?.state {
-        case .waiting: p!.done > 0 ? tr("stopped_at", sizeOf(p!.done), sizeOf(p!.size)) : tr(out ? "file_turn" : "file_later")
+        case .waiting: p!.done > 0 ? tr("stopped_at", sizeOf(p!.done), sizeOf(p!.size)) : tr(out ? "file_turn" : n.onPhone ? "file_there" : "file_later")
         case .limit: tr("day_limit")
         case .tooBig: tr("too_big_here")
-        case .gone: tr("file_gone")
+        case .gone: tr(n.onPhone ? "file_not_there" : "file_gone")
         case .failed: tr(out ? "cannot_open" : "file_failed")
         default: nil
         }
