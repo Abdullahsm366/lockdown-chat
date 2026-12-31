@@ -23,6 +23,8 @@ struct NodeState {
     var off: Bool { phase == .off }
     /// The person does not use home servers.
     var serversOff = false
+    /// The ways from phone to phone, while the person shows their name.
+    var bluetoothOn = true, wifiOn = true
     /// No way to connect is left.
     var noWay: Bool { serversOff && (!visible || stealth) }
     var phase = ServerPhase.none, serverName = "", serverId: String?
@@ -32,7 +34,7 @@ struct NodeState {
     var transfers: [String: Transfers.Progress] = [:], maxFile: Int64 = 25 << 20
     var servers: [ServerInfo] = [], found: [ServerInfo] = []
     var area: [AreaServer] = [], areaKnown = 0
-    var online: Set<String> = [], nearby: Set<String> = [], blocked: Set<String> = []
+    var online: Set<String> = [], nearby: Set<String> = [], bluetoothPeople: Set<String> = [], wifiPeople: Set<String> = [], blocked: Set<String> = []
     var bluetooth = BluetoothPhase.unknown
     var localDenied = false
     var blips: [Blip] = []

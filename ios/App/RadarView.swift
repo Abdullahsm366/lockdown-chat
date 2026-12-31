@@ -47,7 +47,7 @@ struct RadarView: View {
                     HStack {
                         Text(tr("around")).font(.title22).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        let on = s.visible && s.bluetooth == .on
+                        let on = s.visible && !s.stealth && (s.wifiOn || s.bluetoothOn && s.bluetooth == .on)
                         if !s.off { Button { m.stopping = true } label: {
                             Label(tr("off_stop"), systemImage: "power").font(.strong).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 44).background(.white.opacity(0.14), in: .capsule)
                         }.buttonStyle(.plain).accessibilityLabel(tr("off_ask_short")).accessibilityIdentifier("stopAll") }

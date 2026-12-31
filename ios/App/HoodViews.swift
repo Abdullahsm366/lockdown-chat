@@ -199,24 +199,31 @@ struct SettingsView: View {
 struct TechView: View {
     @Environment(AppModel.self) private var m
     private var s: NodeState { m.state }
-    private func only(server: Bool) { if server { m.node.setServers(true); m.node.setVisible(false) } else { m.node.setVisible(true); m.node.setServers(false) } }
+    /// Exactly these ways, and the others off.
+    private func use(server: Bool = false, bluetooth: Bool = false, wifi: Bool = false) { m.node.setServers(server); m.node.setNear(ble: bluetooth, wifi: wifi) }
+    private func names(_ ids: Set<String>) -> String { ids.isEmpty ? tr("way_nobody") : tr("way_now", ids.compactMap { s.names[$0] }.sorted().joined(separator: ", ")) }
 
     var body: some View {
+        let near = s.visible && !s.stealth, server = !s.serversOff, bluetooth = near && s.bluetoothOn, wifi = near && s.wifiOn
         SubPage(title: tr("your_tech")) {
             Text(tr("way_b")).font(.text)
-            way("wifi", tr(s.serversOff ? "way_off" : "wifi_note"), s.phase == .online ? tr("way_now", s.serverName) : nil, on: !s.serversOff, set: { m.node.setServers($0) }, id: "way.server")
-            if s.serversOff || (s.visible && !s.stealth) { Button(tr("way_only")) { only(server: true) }.buttonStyle(QuietButton()).accessibilityIdentifier("only.server") }
-            let near = s.nearby.compactMap { s.names[$0] }.sorted().joined(separator: ", ")
-            way("t_ble", tr(s.stealth ? "way_hidden" : s.visible ? "t_ble_note" : "way_off"), !s.visible || s.stealth || s.off ? nil : near.isEmpty ? tr("way_nobody") : tr("way_now", near), on: s.visible && !s.stealth, set: { m.node.setVisible($0) }, id: "way.bluetooth").disabled(s.stealth)
-            if !s.stealth, !s.visible || !s.serversOff { Button(tr("way_only")) { only(server: false) }.buttonStyle(QuietButton()).accessibilityIdentifier("only.bluetooth") }
+            way("wifi", server ? "wifi_note" : "way_off", s.phase == .online ? tr("way_now", s.serverName) : nil, on: server, set: { m.node.setServers($0) }, id: "way.server")
+            only("server", !server || bluetooth || wifi) { use(server: true) }
+            way("t_lan", s.stealth ? "way_hidden" : wifi ? "t_lan_note" : "way_off", wifi && !s.off ? names(s.wifiPeople) : nil, on: wifi, set: { m.node.setNear(wifi: $0) }, id: "way.wifi").disabled(s.stealth)
+            if !s.stealth { only("wifi", !wifi || server || bluetooth) { use(wifi: true) } }
+            way("t_ble", s.stealth ? "way_hidden" : bluetooth ? "t_ble_note" : "way_off", bluetooth && !s.off ? names(s.bluetoothPeople) : nil, on: bluetooth, set: { m.node.setNear(ble: $0) }, id: "way.bluetooth").disabled(s.stealth)
+            if !s.stealth { only("bluetooth", !bluetooth || server || wifi) { use(bluetooth: true) } }
             Text(tr("way_less")).font(.second).foregroundStyle(Color(.inkSoft))
-            if !s.stealth, s.serversOff || !s.visible { Button(tr("way_usual")) { m.node.setServers(true); m.node.setVisible(true) }.buttonStyle(QuietButton()).accessibilityIdentifier("way.usual") }
+            if !s.stealth, !server || !bluetooth || !wifi { Button(tr("way_usual")) { use(server: true, bluetooth: true, wifi: true) }.buttonStyle(QuietButton()).accessibilityIdentifier("way.usual") }
             group("tg_used", ["t_cam", "t_media", "t_calls"])
             group("tg_none", ["t_scan", "t_direct"])
         }
     }
+    @ViewBuilder private func only(_ id: String, _ show: Bool, _ go: @escaping () -> Void) -> some View {
+        if show { Button(tr("way_only"), action: go).buttonStyle(QuietButton()).accessibilityIdentifier("only.\(id)") }
+    }
     private func way(_ t: String, _ sub: String, _ now: String?, on: Bool, set: @escaping (Bool) -> Void, id: String) -> some View {
-        Switcher(title: tr(t), sub: now.map { "\(sub)\n\($0)" } ?? sub, on: Binding(get: { on }, set: set)).accessibilityIdentifier(id)
+        Switcher(title: tr(t), sub: now.map { "\(tr(sub))\n\($0)" } ?? tr(sub), on: Binding(get: { on }, set: set)).accessibilityIdentifier(id)
     }
     @ViewBuilder private func group(_ t: String, _ items: [String]) -> some View {
         Text(tr(t)).font(.heading).padding(.top, 10)

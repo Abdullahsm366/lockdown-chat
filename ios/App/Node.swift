@@ -4,11 +4,11 @@ import UserNotifications
 
 /// Connects the engine to the transports. All its logic runs on one queue.
 final class Node {
-    static let ble = "ble"
+    static let ble = "ble", wifi = "lan"
     private let queue = DispatchQueue(label: "chat.lockdown.node", qos: .userInitiated)
     private let output: (NodeState) -> Void
 
-    private var store: Store!, me: Identity!, engine: Engine!, card: Card?, mesh: BleMesh!
+    private var store: Store!, me: Identity!, engine: Engine!, card: Card?, mesh: BleMesh!, phones: PhoneLan!
     private lazy var lan = Lan(queue) { [weak self] networkChanged in
         guard let self else { return }
         if networkChanged { self.dropServer(); self.attempts = 0 }
@@ -101,6 +101,7 @@ final class Node {
         engine.onRequest = { [unowned self] in self.asked($0, $1) }
         openLive()
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
+        phones = PhoneLan(queue, engine, label: Self.wifi, host: .init(card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }, changed: { [unowned self] in $0 ? self.touch() : self.publish() }))
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
@@ -128,7 +129,7 @@ final class Node {
         card = c; engine.myCard = c
         store["name"] = name; store["nameTs"] = String(ts)
         // Open connections still carry the old card
-        if running { mesh.stop(); refreshBluetooth(); dropServer(); reconnect(0.2) }
+        if running { mesh.stop(); phones.stop(); refreshNear(); dropServer(); reconnect(0.2) }
         touch()
     }
 
@@ -232,7 +233,7 @@ final class Node {
         guard n.engine.hidden != v else { return }
         n.store["stealth"] = v ? "1" : "0"
         n.engine.hidden = v; n.engine.relay = n.store["relay"] != "0" && !v
-        n.refreshBluetooth(); n.unhidden = nil
+        n.refreshNear(); n.unhidden = nil
         if !v { n.halted.subtract(n.cannotHide); n.cannotHide = [] }
         // A server that does not know the mode is left at once, and asked about when it is tried again
         if n.client?.hide(v) != true { n.dropServer(); n.attempts = 0; n.reconnect(0.2) }
@@ -263,7 +264,7 @@ final class Node {
     private func begin() {
         guard card != nil, !running, !off else { return }
         running = true
-        refreshBluetooth()
+        refreshNear()
         if servers { lan.start(); reconnect(0) }
     }
     /// Stops or starts everything that sends or receives. Reading and writing go on, and what is written waits.
@@ -294,7 +295,7 @@ final class Node {
     private func halt() {
         guard off else { return }
         running = false
-        leaveServers(); mesh.stop(); invite = nil
+        leaveServers(); mesh.stop(); phones.stop(); invite = nil
         publish()
     }
 
@@ -321,14 +322,14 @@ final class Node {
             if on { self.quiet = 0 }
             if !on { self.leftAt = Date(); self.ptt.silence() } else if !was, self.running, self.calls.view == nil {
                 // The system freezes the app in the background, and its connection is likely dead
-                if Date().timeIntervalSince(self.leftAt) > 20 { self.dropServer(); self.attempts = 0; self.lan.refresh(); self.reconnect(0.2) }
+                if Date().timeIntervalSince(self.leftAt) > 20 { self.dropServer(); self.attempts = 0; self.lan.refresh(); self.reconnect(0.2); self.phones.stop(); self.refreshNear() }
             }
             self.publish()
         }
     }
 
     func setRadar(_ v: Bool) { on { $0.radar = v; $0.mesh.setWide(v && $0.foreground); $0.publish() } }
-    func setVisible(_ v: Bool) { on { $0.store["hidden"] = v ? "0" : "1"; $0.refreshBluetooth(); $0.publish() } }
+    func setVisible(_ v: Bool) { on { $0.store["hidden"] = v ? "0" : "1"; $0.refreshNear(); $0.publish() } }
     func setRelay(_ v: Bool) { on { $0.store["relay"] = v ? "1" : "0"; $0.engine.relay = v && !$0.engine.hidden; $0.publish() } }
     func send(_ chat: String, _ text: String) {
         let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Engine.maxText))
@@ -648,7 +649,19 @@ final class Node {
         return answer == "1"
     }
 
-    private func refreshBluetooth() { if running && store["hidden"] != "1" && !engine.hidden { mesh.start() } else { mesh.stop() } }
+    /// The ways from phone to phone. Both show my name, so hidden stops both.
+    private func refreshNear() {
+        let may = running && store["hidden"] != "1" && !engine.hidden
+        if may && store["way:ble"] != "0" { mesh.start() } else { mesh.stop() }
+        if may && store["way:lan"] != "0" { phones.start() } else { phones.stop() }
+    }
+    /// Nil leaves a way as it is. With neither, nobody sees me, and turning my name on again brings both back.
+    func setNear(ble: Bool? = nil, wifi: Bool? = nil) { on { n in
+        let shown = n.store["hidden"] != "1"
+        let b = ble ?? (shown && n.store["way:ble"] != "0"), w = wifi ?? (shown && n.store["way:lan"] != "0"), any = b || w
+        n.store["way:ble"] = b || !any ? "1" : "0"; n.store["way:lan"] = w || !any ? "1" : "0"; n.store["hidden"] = any ? "0" : "1"
+        n.refreshNear(); n.publish()
+    } }
 
     // MARK: To the screens
 
@@ -665,7 +678,8 @@ final class Node {
         var s = NodeState()
         s.failed = failed
         guard engine != nil else { return s }
-        let blocked = store.blocked(), people = mesh.people.filter { !blocked.contains($0.id) }
+        let blocked = store.blocked(), near = mesh.people.filter { !blocked.contains($0.id) }, router = phones.people.filter { !blocked.contains($0.id) }
+        let people = near + router.filter { p in !near.contains { $0.id == p.id } }
         s.loaded = true; s.lock = store["lock"]; s.myId = me.id; s.myName = card?.name
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
@@ -673,9 +687,9 @@ final class Node {
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = off ? .off : phase; s.serversOff = !servers; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = blocked; s.refused = store.refused()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
-        s.bluetooth = mesh.phase; s.localDenied = lan.denied; s.invite = invite
+        s.bluetooth = mesh.phase; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
         s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime
@@ -684,7 +698,7 @@ final class Node {
     }
 
     private func blips(_ people: [Card]) -> [Blip] {
-        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr("d_ble"), person: $0.id) }
+        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr(mesh.people.contains { p in p.id == $0.id } ? "d_ble" : "d_lan"), person: $0.id) }
         out += mesh.computers.filter { lan.found[$0.id] == nil }.map { Blip(id: "s:\($0.id)", kind: .server, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr("d_srv_ble")) }
         out += lan.found.values.map { Blip(id: "s:\($0.id!)", kind: .server, name: $0.name, rssi: nil, detail: tr($0.id == current?.id && phase == .online ? "d_srv_on" : "d_srv")) }
         if phase == .online, let c = current, lan.found[c.id ?? ""] == nil { out.append(Blip(id: "s:\(c.id ?? "")", kind: .server, name: c.name, rssi: nil, detail: tr("d_srv_on"))) }

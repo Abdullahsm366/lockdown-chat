@@ -26,7 +26,7 @@
 "calls_clear" = "Delete all";
 "calls_none" = "No calls yet";
 "calls_note" = "This list is on this phone only.";
-"can_chat" = "Available now: chat over Bluetooth";
+"can_chat" = "Available now: text and voice clips, without a server";
 "can_video" = "Available now: video";
 "cancel" = "Cancel";
 "cannot_hide" = "%1$@ cannot hide you";
@@ -294,7 +294,7 @@
 "offers" = "Offers of help";
 "offers_none" = "No offers of help yet";
 "offline_call" = "Not on the neighborhood network now. Calls need it";
-"offline_hint" = "Scan the code on the home computer. Without a server, messages reach people nearby over Bluetooth.";
+"offline_hint" = "Scan the code on the home computer. Without a server, messages reach people on the same Wi‑Fi and people nearby over Bluetooth.";
 "on_network" = "Servers on your network";
 "online_count" = "Others on this server: %1$@";
 "open_settings" = "Open settings";
@@ -303,7 +303,7 @@
 "perm_ble" = "Bluetooth";
 "perm_ble_b" = "To find phones around you and exchange messages with them.";
 "perm_lan" = "Local network";
-"perm_lan_b" = "To find the home computer on your Wi-Fi and talk to it. Without it, only Bluetooth works.";
+"perm_lan_b" = "To talk to the home computer and to other phones on your Wi‑Fi. Without it, only Bluetooth works.";
 "perm_later" = "The camera and microphone are asked for only when you first use them, for a code, a voice message or a call.";
 "perm_note" = "Notifications";
 "perm_note_b" = "To alert you to messages when another app is open.";
@@ -414,7 +414,7 @@
 "stealth_help" = "An open request of yours still shows your name and place.";
 "stealth_leave" = "Turn off";
 "stealth_off" = "You can write and call while nobody can discover you.";
-"stealth_on" = "Nobody can discover you. Bluetooth is not used, and calls to you do not ring: you see them as missed.";
+"stealth_on" = "Nobody can discover you. Your phone does not talk to other phones directly, and calls to you do not ring: you see them as missed.";
 "stealth_room" = "Hidden mode is on. Writing here would show you to everyone.";
 "stop_play" = "Stop";
 "stopped_at" = "Stopped at %1$@ of %2$@. It continues by itself from there.";
@@ -453,8 +453,8 @@
 "video_long" = "%1$@ is too long to fit in %2$@. Choose a shorter one.";
 "video_weak" = "The connection carries voice now. Video returns if it improves.";
 "visible" = "Show my name to people nearby";
-"visible_off" = "You are hidden, and nothing is sent or received over Bluetooth.";
-"visible_on" = "People around you with the app can see you and exchange messages over Bluetooth.";
+"visible_off" = "You are hidden, and nothing is sent or received from phone to phone.";
+"visible_on" = "People around you with the app can see you and exchange messages over Bluetooth and on the same Wi‑Fi.";
 "voice_call" = "Voice call";
 "voice_msg" = "Voice message %1$@";
 "voice_only" = "Voice only";
@@ -486,8 +486,8 @@
 "way_now" = "Connected now: %1$@";
 "way_off" = "Turned off by you";
 "way_only" = "Use only this";
-"way_server_off" = "Your phone does not look for a home computer. Messages reach people nearby over Bluetooth.";
-"way_usual" = "Back to the usual: server and Bluetooth only";
+"way_server_off" = "Your phone does not look for a home computer. Messages go from phone to phone.";
+"way_usual" = "Back to the usual: every way on";
 "wifi" = "Home server over Wi‑Fi";
 "wifi_first" = "Join the Wi-Fi “%1$@” first";
 "wifi_first_b" = "Open Settings, then Wi-Fi, choose this network and enter the password. Then come back here.";
@@ -501,3 +501,10 @@
 "you_paused" = "You paused voice. Choose “Voice + chat” to resume.";
 "you_prefix" = "You: %1$@";
 "your_tech" = "Your phone’s technologies";
+"d_lan" = "Uses the app, on the same Wi‑Fi";
+"reach_lan" = "On the same Wi‑Fi";
+"reach_both_lan" = "On your server and on the same Wi‑Fi";
+"st_delivered_lan" = "Received directly over Wi‑Fi";
+"via_lan" = "directly over Wi‑Fi";
+"t_lan" = "Wi‑Fi without a computer";
+"t_lan_note" = "Text and voice clips with people on the same router, also without internet.";

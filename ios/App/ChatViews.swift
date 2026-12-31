@@ -6,7 +6,7 @@ extension NodeState {
     /// How this person can be reached now, promising nothing we do not know.
     func reach(_ id: String) -> String {
         let near = nearby.contains(id), on = online.contains(id)
-        return tr(near && on ? "reach_both" : near ? "reach_ble" : on ? "reach_server" : phase == .online ? "reach_wait_server" : "reach_wait_phone")
+        return tr(near && on ? (bluetoothPeople.contains(id) ? "reach_both" : "reach_both_lan") : near ? (bluetoothPeople.contains(id) ? "reach_ble" : "reach_lan") : on ? "reach_server" : phase == .online ? "reach_wait_server" : "reach_wait_phone")
     }
     func noRoute(_ chat: String) -> Bool { phase != .online && (chat == Engine.roomChat ? nearby.isEmpty : !nearby.contains(chat)) }
 }
@@ -204,7 +204,7 @@ private struct Bubble: View {
                         .font(.small).foregroundStyle(statusColor(x)).multilineTextAlignment(.trailing).padding(6).frame(minHeight: 32).contentShape(.rect)
                 }.buttonStyle(.plain)
             } else {
-                Text(verbatim: x.via == ServerClient.via ? clock(x.time) : "\(clock(x.time)) · \(tr("via_ble"))").font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 6).padding(.vertical, 4)
+                Text(verbatim: x.via == ServerClient.via ? clock(x.time) : "\(clock(x.time)) · \(tr(x.via == Node.wifi ? "via_lan" : "via_ble"))").font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 6).padding(.vertical, 4)
             }
         }.frame(maxWidth: .infinity, alignment: x.mine ? .trailing : .leading)
     }
@@ -216,7 +216,7 @@ private func statusText(_ x: Message) -> String {
     case .saved: tr("st_saved")
     case .expired: tr("st_expired")
     case .onWay: tr(server ? "st_server" : "st_way")
-    default: tr(server ? "st_delivered" : "st_delivered_ble")
+    default: tr(server ? "st_delivered" : x.via == Node.wifi ? "st_delivered_lan" : "st_delivered_ble")
     }
 }
 private func statusIcon(_ x: Message) -> String {

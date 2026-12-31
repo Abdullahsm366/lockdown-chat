@@ -7,6 +7,7 @@ import XCTest
 final class ServerFlowTests: XCTestCase {
     private final class Peer {
         let store = try! Store(path: nil), queue = DispatchQueue(label: "peer"), me: Identity, card: Card, engine: Engine
+        var lan: PhoneLan!
         var client: ServerClient!, ready = false, online = Set<String>()
         var files: Transfers!, waiting: [FileNote] = [], to = ""
         var events = ServerClient.Events(), calls: Calls!, view: CallView?, ended: CallView?, heard = 0
@@ -32,6 +33,7 @@ final class ServerFlowTests: XCTestCase {
             calls = Calls(engine, now: steady, later: { [queue] ms, b in queue.asyncAfter(deadline: .now() + .milliseconds(ms), execute: b) }, host: CallHost(
                 live: { [unowned self] in self.client.live($0, $1, $2) }, askPath: { [unowned self] in self.client.askPath($0) }, videoBacklog: { 0 }, best: { .voice }, changed: { [unowned self] in self.view = $0 },
                 audio: { [unowned self] _, _ in self.heard += 1 }, picture: { _ in }, wantWholePicture: {}, finished: { [unowned self] in self.ended = $0 }))
+            lan = PhoneLan(queue, engine, label: "lan", host: .init(card: { [unowned self] in self.card }, now: now, mayJoin: { _ in false }, changed: { _ in }))
             queue.sync { client.connect() }
         }
         private func make() -> ServerClient { ServerClient(engine, ServerInfo(host: "127.0.0.1", port: 7443), queue: queue, card: { [unowned self] in self.card }, events: events) }
@@ -232,7 +234,15 @@ final class ServerFlowTests: XCTestCase {
         app.buttons["only.bluetooth"].tap()
         wait("Sara left the server") { badr.sync { !badr.online.contains(sara) } }
         Thread.sleep(forTimeInterval: 1); shot("33-only-bluetooth")
-        tap(app.switches["way.bluetooth"].firstMatch, "Bluetooth"); XCTAssertTrue(app.buttons["noWay"].waitForExistence(timeout: 10)); shot("34-no-way")
+        // Two phones on one router, with no server between them
+        badr.sync { badr.lan.start() }
+        app.swipeDown(); tap(app.buttons["only.wifi"], "only Wi-Fi without a computer")
+        wait("they meet without a server") { badr.sync { badr.lan.people.contains { $0.id == sara } } }
+        Thread.sleep(forTimeInterval: 1); shot("35-wifi-direct")
+        let direct = badr.sync { badr.engine.send(sara, "No computer between us") }!
+        wait("it arrives directly") { badr.sync { badr.store.message(direct.key)?.status == .delivered } }
+        badr.sync { badr.lan.stop() }
+        tap(app.switches["way.wifi"].firstMatch, "Wi-Fi without a computer"); XCTAssertTrue(app.buttons["noWay"].waitForExistence(timeout: 10)); shot("34-no-way")
         for _ in 0..<3 where !app.buttons["way.usual"].isHittable { app.swipeUp() }
         app.buttons["way.usual"].tap()
         wait("Sara is back") { badr.sync { badr.online.contains(sara) } }

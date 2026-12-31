@@ -11,9 +11,9 @@
 		<string>Vazirmatn-Bold.ttf</string>
 	</array>
 	<key>NSBonjourServices</key>
-	<array><string>_lockdownchat._tcp</string></array>
+	<array><string>_lockdownchat._tcp</string><string>_lockdownpeer._tcp</string></array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To find the home computer on your Wi-Fi and exchange messages through it.</string>
+	<string>To find the home computer and other phones on your Wi-Fi and exchange messages with them.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>To open the app with your face, if you turn that on in its lock.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
