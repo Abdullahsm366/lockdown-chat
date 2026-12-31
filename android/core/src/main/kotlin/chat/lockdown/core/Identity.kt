@@ -24,13 +24,20 @@ class Identity(val signSeed: ByteArray, @Volatile var boxKeys: List<BoxKey>) {
     fun authSignature(serverId: String, nonce: String): String =
         Crypto.sign(signSeed, "LDC1-auth\n$serverId\n$nonce".toByteArray()).b64()
 
-    fun joinProof(code: String, nonce: String): String = Bytes.hex(
+    /** Holds only for the certificate this phone really sees, so nobody in the middle can pass it on. */
+    fun authSignature(serverId: String, nonce: String, fp: String): String =
+        Crypto.sign(signSeed, "LDC1-auth-tls\n$serverId\n$nonce\n$fp".toByteArray()).b64()
+
+    /** Empty for a code with no letters or digits, which a bad QR code may hold: there is nothing to prove with it. */
+    fun joinProof(code: String, nonce: String): String = if (normalizeCode(code).isEmpty()) "" else Bytes.hex(
         Crypto.hmac(normalizeCode(code).toByteArray(), "LDC1-join\n$nonce\n${signPub.b64()}".toByteArray())
     )
 
     /** Rotates the encryption key every 7 days and erases keys replaced over 30 days ago. @return whether the current one changed */
     fun rotate(now: Long): Boolean {
-        val due = now - boxKeys.first().createdMs >= 7 * Engine.DAY
+        val age = now - boxKeys.first().createdMs
+        // A key from the future was made while the clock was wrong, and would otherwise stay for years
+        val due = age >= 7 * Engine.DAY || age < -2 * Engine.DAY
         val all = if (due) listOf(BoxKey(Crypto.randomBytes(32), now), boxKeys.first().let { BoxKey(it.seed, it.createdMs, now) }) + boxKeys.drop(1) else boxKeys
         boxKeys = all.filterIndexed { i, k -> i == 0 || now - k.retiredMs < 30 * Engine.DAY }
         return due
@@ -52,11 +59,13 @@ data class Card(val signKey: String, val boxKey: String, val name: String, val t
 
     fun isValid(): Boolean {
         val pub = signPub ?: return false
-        if (boxPub == null || ts <= 0 || !validName(name)) return false
+        if (boxPub == null || ts !in 1..MAX_TS || !validName(name)) return false
         return Crypto.verify(pub, signedText(boxKey, ts, name), sig.unb64() ?: return false)
     }
 
     companion object {
+        /** The largest number that every part of the network reads exactly. */
+        const val MAX_TS = 1L shl 53
         fun signedText(boxKey: String, ts: Long, name: String) = "LDC1-card\n$boxKey\n$ts\n$name".toByteArray()
         fun validName(n: String): Boolean =
             n.codePointCount(0, n.length) in 1..40 && n == n.trim() &&

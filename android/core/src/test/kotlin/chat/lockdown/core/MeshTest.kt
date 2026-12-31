@@ -20,6 +20,11 @@ class MemStore : Store {
     override fun addMessage(m: ChatMessage) { msgs[m.key] = m }
     override fun message(key: String) = msgs[key]
     override fun setStatus(key: String, status: Status, via: String) { msgs[key] = msgs[key]!!.copy(status = status, via = via) }
+    val owed = ArrayList<Pair<String, String>>()
+    override fun owe(senderId: String, envelopeId: String) { owed += senderId to envelopeId }
+    override fun takeOwed(senderId: String) = owed.filter { it.first == senderId }.map { it.second }.also { owed.removeAll { it.first == senderId } }
+    val media = HashMap<String, ByteArray>()
+    override fun putMedia(key: String, data: ByteArray) { media[key] = data }
     override fun <T> atomically(block: () -> T) = block()
 }
 
@@ -53,6 +58,39 @@ class Net(n: Int) {
 }
 
 class MeshTest {
+    @Test fun voiceMessagePassesThroughAThirdPhone() = with(Net(3)) {
+        val (a, b, c) = phones; connect(a, b); connect(b, c)
+        // Meet once so that A knows C's card
+        a.store.putCard(c.card); c.store.putCard(a.card)
+        val clip = VoiceClip.pack(List(750) { ByteArray(80) { i -> (it + i).toByte() } })
+        val m = a.engine.sendVoice(c.me.id, 30_000, clip)!!; run()
+        val got = c.store.msgs.values.single()
+        assertEquals(30_000, Engine.voiceMs(got.text)); assertContentEquals(clip, c.store.media[got.key]); assertEquals(Status.DELIVERED, a.store.msgs[m.key]!!.status)
+        assertTrue(b.store.msgs.isEmpty() && b.store.media.isEmpty())
+        assertNull(a.engine.sendVoice(c.me.id, 1000, ByteArray(VoiceClip.MAX_BYTES + 1)))
+        assertNull(a.engine.sendVoice(c.me.id, 60_000, clip))
+    }
+    @Test fun wifiIsSharedWithOnePerson() = with(Net(2)) {
+        val (a, b) = phones; connect(a, b); val w = WifiShare("House;14", "pa:ss\\w,ord\"1", WifiShare.WPA)
+        a.engine.sendWifi(b.me.id, w); run()
+        assertEquals(w, WifiShare.fromText(b.texts(a.me.id).single())); assertEquals(w, WifiShare.fromQr(w.toQr()))
+        assertNull(a.engine.sendWifi(ROOM_CHAT, w)); assertNull(a.engine.sendWifi(b.me.id, w.copy(pass = "short")))
+        val open = WifiShare("Free", "", WifiShare.OPEN); assertEquals("WIFI:T:nopass;S:Free;;", open.toQr()); assertEquals(open, WifiShare.fromQr(open.toQr()))
+        assertEquals(WifiShare("Net", "12345678", WifiShare.WPA), WifiShare.fromQr("WIFI:S:Net;T:WPA2;P:12345678;H:false;;")); assertNull(WifiShare.fromQr("http://x")); assertNull(WifiShare.fromQr("WIFI:T:WEP;S:a;P:12345;;"))
+        a.engine.sendText(b.me.id, Engine.WIFI + w.toJson()); run(); assertNull(WifiShare.fromText(b.texts(a.me.id).last()))
+    }
+    @Test fun receiptWaitsForTheSendersCard() = with(Net(2)) {
+        val (a, b) = phones; a.store.putCard(b.card)
+        val m = a.engine.sendText(b.me.id, "early")!!
+        b.engine.receive(a.store.carried().single().env.bytes, 3, "slow", null)
+        assertEquals(listOf("early"), b.texts(a.me.id)); assertTrue(b.store.carried().isEmpty())
+        b.engine.learnCard(a.card); a.engine.receive(b.store.carried().single().env.bytes, 3, "slow", null)
+        assertEquals(Status.DELIVERED, a.store.msgs[m.key]!!.status); assertTrue(b.store.owed.isEmpty())
+    }
+    @Test fun typedTextCannotPassForAVoiceMessage() = with(Net(2)) {
+        val (a, b) = phones; connect(a, b); a.engine.sendText(b.me.id, Engine.VOICE + "5000"); run()
+        assertNull(Engine.voiceMs(b.texts(a.me.id).single()))
+    }
     @Test fun directMessageAndReceipt() = with(Net(2)) {
         val (a, b) = phones; connect(a, b)
         val m = a.engine.sendText(b.me.id, "hello")!!; run()

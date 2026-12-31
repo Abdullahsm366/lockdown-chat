@@ -64,4 +64,4 @@ The Privacy Policy explains what is kept and who can see it, and comes with thes
 
 These terms may change with a new version. The text inside your copy applies to that copy.
 
-Contact: https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there).
+Contact: contactme@lockdown.chat, or https://github.com/Abdullahsm366/lockdown-chat/issues (a public page that anyone can read, so do not post private information there).

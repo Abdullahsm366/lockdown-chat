@@ -22,7 +22,8 @@ class RealServerTest {
     @AfterTest fun end() { proc?.destroy(); exec.shutdownNow() }
 
     private class Cursors : ServerCursors {
-        val m = HashMap<String, Long>()
+        val m = HashMap<String, Long>(); var kept: String? = null
+        override fun keptFp(serverId: String) = kept
         override fun cursor(serverId: String, kind: String) = m["$serverId/$kind"] ?: 0
         override fun setCursor(serverId: String, kind: String, seq: Long) { m["$serverId/$kind"] = seq }
     }
@@ -71,6 +72,10 @@ class RealServerTest {
         // A server whose certificate differs from the saved one
         on { b.client!!.close() }; b.connect(ServerInfo("127.0.0.1", port, fp = "00".repeat(32)))
         await("certificate refused") { b.closed == "fingerprint_changed" }
+        // The same server by address alone, while another certificate is kept for its name: an impostor looks just like this
+        b.cur.kept = "00".repeat(32); b.connect(); await("impostor refused") { b.closed == "fingerprint_changed" }
+        b.connect(ServerInfo("127.0.0.1", port, fp = b.fp, trusted = true)); await("its code was scanned again") { b.ready }; b.cur.kept = b.fp
+        on { b.client!!.close() }; b.connect(); await("known certificate") { b.ready }
         // What was uploaded before is not uploaded again
         on { a.client!!.close() }; a.connect(); await("reconnected") { a.ready }
         Thread.sleep(500); assertEquals(1, b.texts(ROOM_CHAT).size); assertTrue(a.notices.isEmpty(), "${a.notices}")
@@ -98,5 +103,16 @@ class RealServerTest {
         await("room out of range") { outside.texts(ROOM_CHAT) == listOf("to the neighbourhood") }
         assertTrue(on { courier.store.msgs.values.none { it.chatId != ROOM_CHAT } }, "the courier cannot read private messages")
         assertTrue(courier.notices.isEmpty(), "${courier.notices}")
+    }
+
+    /** LOCKDOWN_OLD_SERVER is a version before 0.4.3, which cannot tie the sign-in to its certificate. */
+    @Test fun anOldServerNeedsAKnownCertificate() {
+        val old = System.getenv("LOCKDOWN_OLD_SERVER") ?: return println("skipped: no old server")
+        proc = ProcessBuilder(old, "-no-browser", "-data", dir.path, "-tls-port", "$port", "-port", "17480", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
+        for (i in 0..100) try { java.net.Socket("127.0.0.1", port).close(); break } catch (_: java.io.IOException) { Thread.sleep(100) }
+        val a = P("Sara"); a.connect(); await("refused") { a.closed == "old_server" }
+        val fp = Regex("fp=([0-9a-f]{64})").find(File(dir, "log.txt").readText())!!.groupValues[1]
+        a.connect(ServerInfo("127.0.0.1", port, fp = fp)); await("still refused") { a.closed == "old_server" }
+        a.connect(ServerInfo("127.0.0.1", port, fp = fp, trusted = true)); await("joins") { a.ready }
     }
 }

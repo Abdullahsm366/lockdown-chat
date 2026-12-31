@@ -1,11 +1,11 @@
 Lockdown Chat includes the following third-party work. The full licence texts follow.
 
 Apache License 2.0
-  AndroidX and Jetpack Compose, CameraX - The Android Open Source Project
+  AndroidX and Jetpack Compose, CameraX, Media3 - The Android Open Source Project
   Kotlin, kotlinx.coroutines, kotlinx.serialization - JetBrains s.r.o. and contributors
   OkHttp, Okio - Square, Inc.
   ZXing core - ZXing authors
-  Guava ListenableFuture - The Guava Authors
+  Guava - The Guava Authors
   Dagger - The Dagger Authors
   JSpecify - The JSpecify Authors
 

@@ -16,6 +16,8 @@ import javax.net.ssl.X509TrustManager
 data class ServerInfo(
     val host: String, val tlsPort: Int, val serverId: String? = null, val fp: String? = null, val name: String = "",
     val code: String? = null, val wifiSsid: String? = null, val wifiPass: String? = null,
+    /** The fingerprint came from a QR code, an earlier visit or a server I trust, not merely from the network. */
+    val trusted: Boolean = false,
 ) {
     companion object {
         private val HEX64 = Regex("[0-9a-f]{64}")
@@ -29,7 +31,7 @@ data class ServerInfo(
             val fp = q["fp"]?.lowercase()
             val port = q["tls"]?.toIntOrNull()
             if (u.scheme !in listOf("http", "https") || u.host == null || port == null || port !in 1..65535 || !isHex64(fp) || !isHex64(q["id"])) null
-            else ServerInfo(u.host.trim('[', ']'), port, q["id"], fp, "", q["c"]?.ifBlank { null }, q["w"]?.ifBlank { null }, q["p"]?.ifBlank { null })
+            else ServerInfo(u.host.trim('[', ']'), port, q["id"], fp, "", q["c"]?.ifBlank { null }, q["w"]?.ifBlank { null }, q["p"]?.ifBlank { null }, trusted = true)
         } catch (_: Exception) { null }
     }
 }
@@ -41,6 +43,8 @@ class AreaServer(val id: String, val name: String, val hops: Int, val fp: String
 interface ServerCursors {
     fun cursor(serverId: String, kind: String): Long
     fun setCursor(serverId: String, kind: String, seq: Long)
+    /** The certificate fingerprint this phone keeps for that server, if it was there before. */
+    fun keptFp(serverId: String): String? = null
 }
 
 /** One session with a server. All handling runs on the engine thread through [post]. */
@@ -124,6 +128,8 @@ class ServerClient(
         closed = true
         engine.detach(this)
         ws?.cancel()
+        blobs.close()
+        releases.files.close()
         http.dispatcher.executorService.shutdown()
         http.connectionPool.evictAll()
         val code = fatal ?: reason
@@ -138,7 +144,7 @@ class ServerClient(
             val o = JSONObject(text)
             when (o.getString("t")) {
                 "hello" -> hello(o)
-                "ready" -> { o.optString("name").take(60).let { if (it.isNotEmpty()) serverName = it }; ready(o.optInt("keepDays", 7)) }
+                "ready" -> { o.optString("name").take(60).let { if (it.isNotEmpty()) serverName = it }; maxBlob = o.optLong("maxBlob", maxBlob); ready(o.optInt("keepDays", 7)) }
                 "members" -> if (ready) {
                     val a = o.getJSONArray("list")
                     store.atomically {
@@ -183,6 +189,7 @@ class ServerClient(
                     engine.receive(it, Engine.MAX_HOPS, VIA, this)
                 }
                 "stored" -> envFor(o)?.let { unsent.remove(it); uploaded(it); engine.handedOver(it, VIA) }
+                "blob.ticket" -> tickets.remove(o.getString("req"))?.invoke(o.optString("id").ifEmpty { null }, o.optString("error").ifEmpty { null })
                 "error" -> error(o)
             }
         } catch (_: JSONException) { finish("bad_server") }
@@ -201,16 +208,37 @@ class ServerClient(
         tx(JSONObject().put("t", "live").put("to", to).put("p", priority).put("data", data.b64()))
         return true
     }
+    val id get() = serverId
+    var maxBlob = 25L * 1024 * 1024; private set
+    private val plain by lazy { http.newBuilder().protocols(listOf(Protocol.HTTP_1_1)).readTimeout(330, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() }
+    private val base by lazy { HttpUrl.Builder().scheme("https").host(info.host).port(info.tlsPort).build() }
+    val blobs by lazy { BlobHttp(plain, base) }
+    val releases by lazy { ReleaseHttp(plain, base) }
+    private val tickets = HashMap<String, (String?, String?) -> Unit>()
+    private var asked = 0
+    /** Asks for room for a file. [done] gets its name on the server, or an error, or neither if no answer came. */
+    fun ticket(size: Long, done: (id: String?, error: String?) -> Unit) {
+        if (!ready || closed) return done(null, null)
+        val req = "f${asked++}"
+        tickets[req] = done
+        tx(JSONObject().put("t", "blob.new").put("req", req).put("size", size))
+        later(15_000) { tickets.remove(req)?.invoke(null, null) }
+    }
     fun askPath(to: String) { if (ready && !closed) tx(JSONObject().put("t", "path").put("to", to)) }
 
     private fun hello(o: JSONObject) {
         val id = o.getString("serverId"); val nonce = o.getString("nonce")
         if (serverId.isNotEmpty() || !ServerInfo.isHex64(id) || !ServerInfo.isHex64(nonce)) return finish("bad_server")
         if (info.serverId != null && info.serverId != id) { fatal = "server_changed"; return finish(null) }
+        val seen = seenFp ?: return finish("bad_server")
+        // The name is only a claim. A server I know, under another certificate, is taken only from its own QR code or a server that vouches for it
+        if (cursors.keptFp(id).let { it != null && it != seen } && !(info.trusted && info.fp == seen)) { fatal = "fingerprint_changed"; return finish(null) }
+        // Older servers take a signature that someone in the middle could use, so only when the certificate is known to be theirs
+        if (o.optInt("auth") < 2 && !(info.trusted && info.fp != null)) { fatal = "old_server"; return finish(null) }
         o.optLong("now").takeIf { it > 0 }?.let(listener::onServerTime)
         serverId = id
         serverName = o.optString("name").take(60)
-        tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("sig", engine.me.authSignature(id, nonce))
+        tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("fp", seen).put("sig", if (o.optInt("auth") >= 2) engine.me.authSignature(id, nonce, seen) else engine.me.authSignature(id, nonce))
             .put("joinProof", info.code?.let { engine.me.joinProof(it, nonce) } ?: "")
             .put("roomAfter", cursors.cursor(id, ROOM)).put("membersAfter", cursors.cursor(id, MEMBERS)))
     }
@@ -290,6 +318,6 @@ class ServerClient(
         private const val RETRY_MS = 5000L
         private const val HANDSHAKE_MS = 20_000L
         val FATAL = setOf("bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced")
-        val NO_RETRY = setOf("bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
+        val NO_RETRY = setOf("old_server", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
     }
 }

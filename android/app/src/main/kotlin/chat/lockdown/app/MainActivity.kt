@@ -18,15 +18,53 @@ class MainActivity : ComponentActivity() {
     private val chatRequest = MutableStateFlow<String?>(null)
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { node.start() }
 
+    private var afterCallPermissions: ((Boolean) -> Unit)? = null
+    private val askCall = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { afterCallPermissions?.also { afterCallPermissions = null }?.let(::proceed) }
+    private fun has(p: String) = checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** Without a microphone there is no call. Without a camera it goes on with voice. */
+    private fun proceed(go: (Boolean) -> Unit) {
+        if (has(Manifest.permission.RECORD_AUDIO)) go(wantVideo && has(Manifest.permission.CAMERA))
+        else android.widget.Toast.makeText(this, Lang.wrap(this).getString(R.string.need_mic), android.widget.Toast.LENGTH_LONG).show()
+    }
+    private var wantVideo = false
+    private var askedMicAt = 0L
+    /** An answer that comes at once means Android no longer shows the question, so the phone's settings open instead. */
+    private val askTalk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok && android.os.SystemClock.elapsedRealtime() - askedMicAt < 400) actions.settings(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+    fun askMic() { askedMicAt = android.os.SystemClock.elapsedRealtime(); askTalk.launch(Manifest.permission.RECORD_AUDIO) }
+    private var afterCamera: (() -> Unit)? = null
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> val go = afterCamera; afterCamera = null
+        if (ok) go?.invoke() else android.widget.Toast.makeText(this, Lang.wrap(this).getString(R.string.need_camera), android.widget.Toast.LENGTH_LONG).show() }
+    /** An app that can use the camera itself may not open the camera app without the same permission. */
+    fun withCamera(go: () -> Unit) { if (has(Manifest.permission.CAMERA)) go() else { afterCamera = go; askCamera.launch(Manifest.permission.CAMERA) } }
+    private var afterLink: (() -> Unit)? = null
+    private val askLink = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { node.start(); afterLink?.also { afterLink = null }?.invoke() }
+    fun withPermissions(needs: List<String>, go: () -> Unit) {
+        // Android gives the exact location only together with the approximate one
+        val missing = (if (Manifest.permission.ACCESS_FINE_LOCATION in needs) needs + Manifest.permission.ACCESS_COARSE_LOCATION else needs).filterNot(::has)
+        if (missing.isEmpty()) go() else { afterLink = go; askLink.launch(missing.toTypedArray()) }
+    }
+    /** @param silent after the user answers, wait for another tap instead of going on */
+    fun withCallPermissions(video: Boolean, silent: Boolean = false, go: (Boolean) -> Unit) {
+        wantVideo = video
+        val missing = listOfNotNull(Manifest.permission.RECORD_AUDIO, if (video) Manifest.permission.CAMERA else null, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null).filterNot(::has)
+        if (missing.isEmpty()) proceed(go) else { afterCallPermissions = if (silent) { _ -> } else go; askCall.launch(missing.toTypedArray()) }
+    }
+
+    /** An incoming call may light the locked screen, as any phone call does. Nothing else does. */
+    private fun overLock(on: Boolean) { if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) } }
+    private fun answerFrom(i: Intent) { if (i.getBooleanExtra(Notices.EXTRA_ACCEPT, false)) { i.removeExtra(Notices.EXTRA_ACCEPT); actions.accept(node.state.value.call?.video != true) } }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge()
-        if (b == null) chatRequest.value = intent.getStringExtra(Notices.EXTRA_CHAT)
+        if (b == null) { chatRequest.value = intent.getStringExtra(Notices.EXTRA_CHAT); answerFrom(intent) }
         setContent {
             val s by node.state.collectAsState()
             LaunchedEffect(s.myName != null) { if (s.myName != null) NodeService.start(this@MainActivity) }
+            LaunchedEffect(s.call != null) { overLock(s.call != null); if (s.call != null) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val l by lang.collectAsState()
-            Localized(l) { LockdownTheme { Root(s, l, actions, node.db, chatRequest) } }
+            Localized(l) { LockdownTheme { Root(s, l, actions, node.db, chatRequest, node) } }
         }
     }
 
@@ -42,7 +80,7 @@ class MainActivity : ComponentActivity() {
     fun askWifiList() = ask.launch(location.toTypedArray())
     fun askAll() = ask.launch((nearby() + location + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()).distinct().toTypedArray())
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra(Notices.EXTRA_CHAT)?.let { chatRequest.value = it } }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); i.getStringExtra(Notices.EXTRA_CHAT)?.let { chatRequest.value = it }; answerFrom(i) }
     override fun onStart() { super.onStart(); node.foreground = true }
-    override fun onStop() { super.onStop(); node.foreground = false; node.setRadar(false) }
+    override fun onStop() { super.onStop(); node.foreground = false; node.endVoice(false); node.talk { letGo(true) }; node.setRadar(false); node.link { it.hidden() } }
 }

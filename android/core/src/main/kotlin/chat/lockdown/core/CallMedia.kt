@@ -78,6 +78,9 @@ class PictureJoiner(private val isWhole: (ByteArray) -> Boolean) {
     private var last = -1L
     var needKey = true; private set
 
+    /** The decoder lost its state, for example because the screen was closed. */
+    fun restart() { needKey = true }
+
     fun add(payload: ByteArray): ByteArray? {
         if (payload.size < 7) return null
         val n = Bytes.readU32(payload, 0); val i = payload[4].toInt() and 0xff; val count = payload[5].toInt() and 0xff

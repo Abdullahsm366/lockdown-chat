@@ -28,7 +28,7 @@ async function ask(action, body) { // gives back the answer, or the error in wor
     return { code, text: ERR[code] || t("The request failed: {0}", code) };
   } catch { return { code: "", text: t("The server is not responding.") }; }
 }
-function oops(text) { $("oops").textContent = text; $("oops").hidden = !text; if (text) $("oops").scrollIntoView({ block: "center" }); }
+function oops(text) { if (text && $("moreBox").open) $("moreBox").close(); $("oops").textContent = text; $("oops").hidden = !text; if (text) $("oops").scrollIntoView({ block: "center" }); }
 async function act(action, body = {}) {
   try {
     const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
@@ -71,15 +71,43 @@ function drawUpdates(s) {
   $("upFailed").textContent = u.failed ? t("Version {0} did not start on this computer, so the earlier version was put back.", u.failed) : "";
 }
 
+// The one thing that is most worth doing now.
+let nextDo = null;
+function drawNext(s) {
+  const go = (page) => () => { location.hash = page; };
+  const fresh = s.updates.server && s.updates.server.newer;
+  const [text, note, label, run] =
+    !s.addrs.length ? [t("Connect this computer to your router or repeater"), t("By cable or Wi-Fi. It does not need internet."), t("Connect"), go("network")]
+    : !s.members.length ? [t("Scan the code with your phone"), t("Write a name on the phone, and it joins."), "", null]
+    : fresh ? [t("Version {0} is ready", fresh && s.updates.server.version), t("Messages stay saved."), t("See the update"), go("options")]
+    : !s.always ? [t("Keep the server running"), t("It starts with the computer and does not let it sleep."), t("Turn it on"), () => act("always", { on: true })]
+    : !s.links.length ? [t("Link a neighbour's computer"), t("Each linked home carries messages further."), t("Link"), go("neighbours")]
+    : ["", "", "", null];
+  $("next").hidden = !text;
+  $("nextText").textContent = text; $("nextNote").textContent = note;
+  $("nextGo").hidden = !run; $("nextGo").textContent = label;
+  nextDo = run;
+}
+function way(id, on, now) {
+  $(id).classList.toggle("up", on);
+  $(id).querySelector(".dot").classList.toggle("on", on);
+  $(id).querySelector(".now").textContent = now;
+}
+function show() {
+  const at = ["home", "people", "network", "neighbours", "options"].find((p) => "#" + p === location.hash) || "home";
+  document.querySelectorAll(".page").forEach((p) => { p.hidden = p.id !== "page-" + at; });
+  document.querySelectorAll(".menu a").forEach((a) => { if (a.hash === "#" + at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+}
+
 function draw() {
   const s = state, on = s.members.filter((m) => m.online).length, n = s.links.length;
   $("name").textContent = s.name;
+  $("tPeople").textContent = on; $("tAll").textContent = s.members.length; $("tServers").textContent = n; $("tWait").textContent = s.waiting;
+  $("upDot").hidden = !(s.updates.server && s.updates.server.newer);
   $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
 
-  const done = [s.addrs.length > 0, s.members.length > 0, s.always];
-  done.forEach((ok, i) => $("step" + (i + 1)).classList.toggle("done", ok));
-  $("start").hidden = done[0] && done[1];
-  document.querySelector(".alwaysOn").hidden = $("always").checked = s.always;
+  drawNext(s);
+  $("always").checked = s.always;
   $("alwaysNote").textContent = s.system === "windows" ? t("After a power cut, it starts when someone signs in to Windows.") : t("After a power cut, it starts when someone signs in to this computer.");
   $("moved").hidden = !s.oldIP;
   $("movedText").textContent = t("This computer's address changed from {0} to {1}. People who use the browser page cannot open their accounts at the new address, unless they saved their account text. Give this computer its old address back in the router's settings (DHCP reservation), and their accounts return.", ltr(s.oldIP), ltr(s.inviteIP));
@@ -111,8 +139,8 @@ function draw() {
       if (a.wifi) $("wifiQr").src = `/admin/api/qr?wifi=1&ip=${a.ip}&v=${v}`;
     }
     $("wifiFig").hidden = !a.wifi;
-    $("qrCap").textContent = a.wifi ? t("2. Then scan to open the chat") : t("Scan to open the chat, with the phone on the same network");
-    $("url").textContent = a.url;
+    $("qrCap").textContent = a.wifi ? t("2. Then scan to open the chat") : t("Scan it with the phone's camera, on the same network");
+    document.querySelectorAll(".url").forEach((e) => { e.textContent = a.url; });
     $("myPeer").textContent = a.peer;
     $("steadyBox").hidden = !s.signal.url; $("steady").textContent = s.signal.url;
   }
@@ -139,6 +167,8 @@ function draw() {
     if (confirm(t("Block {0} on this server? They can still use other servers.", m.name))) act("block", { id: m.id });
   }, t("Block"), m.online ? "" : ago(m.seen))), t(q ? "No one with this name." : "No one has joined yet."));
   if (list.length > 100) $("members").append(el("li", "soft", t("Showing 100 people. Use search for the rest.")));
+  const top = [...s.members].sort((x, y) => y.online - x.online || y.seen - x.seen).slice(0, 6);
+  $("hPeople").replaceChildren(...top.map((m) => { const li = item(m.name, m.online, null, ""); li.append(el("small", "", m.online ? t("connected") : ago(m.seen))); return li; }), ...(top.length ? [] : [el("li", "soft", t("No one has joined yet."))]));
   $("blockedBox").hidden = !s.blocked.length;
   fill("blocked", s.blocked.map((m) => item(m.name || m.id.slice(0, 8), null, () => act("unblock", { id: m.id }), t("Unblock"))));
 
@@ -165,7 +195,7 @@ const BT = {
   off: t("When on, this computer exchanges messages with nearby phones that have the app, even if they are not on Wi-Fi."),
   unsupported: t("This version does not use Bluetooth on a Mac."),
 };
-let nets = [], picked = null, wifiBusy = false;
+let rmode = "lora", nets = [], picked = null, wifiBusy = false;
 
 const btOn = (s) => s.bluetooth.on && s.bluetooth.state === "working";
 
@@ -174,35 +204,33 @@ function drawLinks(s) {
   const has = (kind) => s.cards.some((c) => c.kind === kind);
   const net = (kind) => ips(kind).length ? t("Working") + " · " + ltr(ips(kind).join("  ")) : has(kind) ? t("Not connected") : t("Needs a device");
   const cast = s.hotspot.state === "on", bt = s.bluetooth, btUp = btOn(s);
-  const techs = [
-    item(t("Cable"), ips("wired").length > 0, null, "", net("wired")),
-    item(t("Wi-Fi"), ips("wifi").length > 0, null, "", net("wifi")),
-    item(t("Own Wi-Fi broadcast"), cast, null, "", cast ? t("Working") + " · " + s.hotspot.ssid : s.can.host ? t("Off") : t("This system does not allow that.")),
-    item(t("Bluetooth"), btUp, null, "", btUp ? t("Working") : bt.state === "unsupported" ? t("This version does not use Bluetooth on a Mac.") : !bt.on ? t("Off") : bt.state === "no_radio" ? t("Needs a device") : t("Starting…")),
-  ];
-  for (const [mode, name] of [["lora", t("LoRa")], ["kiss", t("Two-way radio")]]) {
-    const mine = s.radios.filter((r) => r.mode === mode);
-    if (!mine.length) techs.push(item(name, false, null, "", t("Needs a device")));
-    for (const r of mine) {
-      techs.push(item(name, r.state === "working", () => { if (confirm(t("Stop using this radio?"))) act("radio.del", { addr: r.addr }); }, t("Remove"),
-        (r.state === "working" ? t("Working") + " · " + heardAgo(r.last) + " · " + t("short messages only") : RADIO[r.state]) + " · " + ltr(r.addr)));
-    }
+  way("wCable", ips("wired").length > 0, net("wired"));
+  way("wWifi", ips("wifi").length > 0, net("wifi"));
+  way("wAp", cast, cast ? t("Working") + " · " + s.hotspot.ssid : s.can.host ? t("Off") : t("This system does not allow that."));
+  way("wBt", btUp, btUp ? t("Working") : bt.state === "unsupported" ? t("This version does not use Bluetooth on a Mac.") : !bt.on ? t("Off") : bt.state === "no_radio" ? t("Needs a device") : t("Starting…"));
+  for (const [mode, id] of [["lora", "wLora"], ["kiss", "wKiss"]]) {
+    const mine = s.radios.filter((r) => r.mode === mode), up = mine.filter((r) => r.state === "working");
+    way(id, up.length > 0, up.length ? t("Working") + " · " + t("short messages only") : mine.length ? RADIO[mine[0].state] : t("Needs a device"));
+    fill(mode, mine.map((r) => item(ltr(r.addr), r.state === "working", () => { if (confirm(t("Stop using this radio?"))) act("radio.del", { addr: r.addr }); }, t("Remove"), r.state === "working" ? heardAgo(r.last) : RADIO[r.state])));
   }
-  fill("techs", techs);
-  $("wifiBox").hidden = !s.can.join || !s.cards.some((c) => c.kind === "wifi");
+  $("hWays").replaceChildren(...[...document.querySelectorAll("#page-network .way")].map((w) => {
+    const li = item(w.querySelector("b").textContent, w.classList.contains("up"), null, "");
+    li.append(el("small", "", w.querySelector(".now").textContent.split(" · ")[0]));
+    return li;
+  }));
+  $("wifiBox").hidden = !s.can.join || !has("wifi"); $("wifiNone").hidden = !$("wifiBox").hidden;
   $("scan").hidden = !s.can.scan;
 
   const h = s.hotspot, on = h.state === "on" || h.state === "starting";
-  $("apBox").hidden = !s.can.host;
-  $("apForm").hidden = on; $("apStop").hidden = !on;
+  $("apForm").hidden = on || !s.can.host; $("apStop").hidden = !on;
   $("openHotspot").hidden = !(s.system === "windows" && h.state === "failed");
-  $("apState").textContent = h.state === "on" ? t("Broadcasting {0} now. Its code is under “Invite phones”.", h.ssid) : h.state === "starting" ? t("Starting…")
+  $("apState").textContent = !s.can.host ? "" : h.state === "on" ? t("Broadcasting {0} now. Its code is on the first page.", h.ssid) : h.state === "starting" ? t("Starting…")
     : h.err === "unsupported" ? t("This computer's Wi-Fi card cannot broadcast, or it is off.") : h.err ? t("Broadcasting stopped or did not start. Try again.") : t("Works without a router or internet. It reaches only as far as this computer's own card, which is less than a repeater.");
   if (!$("apName").dataset.edited) $("apName").value = h.ssid || s.signal.wifi;
 
   const b = s.bluetooth;
   $("btSwitch").hidden = b.state === "unsupported";
-  $("btSwitch").textContent = b.on ? t("Turn Bluetooth off") : t("Turn Bluetooth on");
+  $("btSwitch").setAttribute("aria-checked", b.on);
   $("btState").textContent = b.on && b.state === "working" ? t("On. Nearby phones with the app: {0}. Linked: {1}.", b.near, b.links.length) : BT[b.on || b.state === "unsupported" ? b.state : "off"] || "";
   fill("btLinks", b.links.map((l) => item(l.name, true)));
 }
@@ -272,7 +300,6 @@ $("addPeer").onclick = async () => { if (await act("peer.add", { addr: $("peer")
 $("addr").onchange = draw;
 $("signal").onchange = () => act("announce", { on: $("signal").checked }).then((ok) => { if (!ok) refresh(); });
 $("always").onchange = () => act("always", { on: $("always").checked }).then((ok) => { if (!ok) refresh(); });
-document.querySelector(".alwaysOn").onclick = () => act("always", { on: true });
 $("movedOk").onclick = () => act("address.ok");
 $("find").oninput = draw;
 $("scan").onclick = scan;
@@ -287,7 +314,7 @@ $("openLocation").onclick = () => act("settings", { mode: "location" });
 $("openHotspot").onclick = () => act("settings", { mode: "hotspot" });
 $("apForm").onsubmit = (e) => { e.preventDefault(); act("hotspot", { on: true, name: $("apName").value.trim(), pass: $("apPass").value }); };
 $("apStop").onclick = () => { if (confirm(t("Stop broadcasting? Phones on this network will be disconnected."))) act("hotspot", { on: false }); };
-$("btSwitch").onclick = () => act("bluetooth", { on: !state.bluetooth.on });
+$("btSwitch").onclick = (e) => { e.preventDefault(); if (!state.bluetooth.on) $("wBt").open = true; act("bluetooth", { on: !state.bluetooth.on }); };
 async function radioPorts() {
   const r = await ask("radio.ports", {});
   const list = r.ok ? r.out : [], was = $("rport").value;
@@ -296,18 +323,22 @@ async function radioPorts() {
   radioFields();
 }
 function radioFields() {
-  const kiss = document.querySelector("input[name=rmode]:checked").value === "kiss";
+  const kiss = rmode === "kiss";
   $("raddrBox").hidden = $("rport").value !== "";
   $("raddr").placeholder = kiss ? "127.0.0.1:8001" : "192.168.1.50:4403";
   $("rcallBox").hidden = !kiss;
 }
-$("radioBox").ontoggle = () => { if ($("radioBox").open) radioPorts(); };
+document.querySelectorAll(".addRadio").forEach((b) => { b.onclick = () => { // one form serves both kinds
+  rmode = b.dataset.mode;
+  document.querySelectorAll(".addRadio").forEach((x) => { x.hidden = x === b; });
+  b.after($("radioBox"));
+  radioPorts();
+}; });
 $("rport").onchange = radioFields;
 $("rport").onfocus = radioPorts;
-document.querySelectorAll("input[name=rmode]").forEach((r) => { r.onchange = radioFields; });
 $("radioForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (await act("radio.add", { mode: document.querySelector("input[name=rmode]:checked").value, addr: $("rport").value || $("raddr").value, name: $("rcall").value })) { $("radioBox").open = false; $("raddr").value = ""; }
+  if (await act("radio.add", { mode: rmode, addr: $("rport").value || $("raddr").value, name: $("rcall").value })) { $("radioPark").append($("radioBox")); document.querySelectorAll(".addRadio").forEach((x) => { x.hidden = false; }); $("raddr").value = ""; }
 };
 $("upPick").onclick = () => $("upFile").click();
 $("upFile").onchange = async () => {
@@ -335,13 +366,18 @@ $("upNow").onclick = async () => {
   } else updating = false;
   $("upNow").disabled = updating;
 };
-$("print").onclick = () => print();
+$("more").onclick = () => $("moreBox").showModal();
+$("moreClose").onclick = () => $("moreBox").close();
+$("print").onclick = () => { $("moreBox").close(); print(); };
 $("stop").onclick = async () => {
   if (confirm(t("Stop the server? People who rely on it lose the chat. Messages stay saved.")) && await act("stop")) {
     stopped = true;
-    document.querySelector(".cols").hidden = true; $("start").hidden = true; $("stop").hidden = true;
+    document.querySelector(".desk").hidden = true; $("stop").hidden = true;
     $("status").textContent = t("The server has stopped. To start it again, open the program.");
   }
 };
+$("nextGo").onclick = () => nextDo && nextDo();
+addEventListener("hashchange", show);
+show();
 refresh();
 setInterval(() => { if (!stopped && !document.hidden) refresh(); }, 3000);

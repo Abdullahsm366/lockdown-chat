@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers can also exchange short messages over LoRa or two-way radio. There is no central server and no account.
+Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers and the app can also send short messages over LoRa or two-way radio. There is no central server and no account.
 
 > **Early, experimental software.** No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
@@ -19,24 +19,25 @@ Chat with the people around you when the internet is down. Home computers runnin
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the system fits together, known gaps and what comes next. |
 | [`server/docs/PROTOCOL.md`](server/docs/PROTOCOL.md) | The protocol, with test vectors, for anyone writing a compatible app. |
 
-There is no iPhone app yet. An iPhone, or any phone without the app, uses the chat page that the server opens in its browser. Calls do not work yet.
+There is no iPhone app yet. An iPhone, or any phone without the app, uses the chat page that the server opens in its browser. Calls work only between two Android apps, and have not been tried between real phones.
 
 ## Status
 
-Server 0.5.1. The Android app in this repository is version 0.1.0. It has no public download yet, and an update is being prepared.
+Server 0.6.0 and Android app 0.3.0.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Versions 0.3.2 to 0.4.2 also ran on one real Windows computer, and one phone connected to 0.3.2 through a router |
+| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
-| Updates without internet | Between linked servers on Linux |
+| Extra ways to connect in the app (Wi-Fi Direct, Wi-Fi Aware, NFC, LoRa, sound and others) | Simulation, and some between two emulators |
+| Updates without internet | Between linked servers on Linux, and from 0.5.0 to 0.5.1 on one real Windows computer |
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** updates on real Windows or Mac computers, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
+**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
 
 ## How messages are protected
 
@@ -71,6 +72,10 @@ cd android
 ## Your responsibility
 
 Rules on radio use, encryption and communication differ between countries. Each person who uses, runs or distributes this software is responsible for following the rules where they are.
+
+## Support
+
+Lockdown Chat is free. If it helps you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Abdullahsm366).
 
 ## Author and licence
 

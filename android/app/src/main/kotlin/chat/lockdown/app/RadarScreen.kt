@@ -80,6 +80,7 @@ fun RadarScreen(s: NodeState, act: Actions, onChat: (String) -> Unit, onSafety: 
             Glyph(Icon.WIFI, size = 22.dp, color = b.accent); Glyph(Icon.BLUETOOTH, size = 22.dp, color = b.accent)
             Text(str(R.string.your_tech), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Glyph(Icon.NEXT, size = 20.dp, color = b.inkSoft)
         } }
+        s.update?.let { u -> item { UpdateCard(u, act, Modifier.padding(16.dp, 8.dp)) } }
         s.invite?.let { c -> item { Alert(str(R.string.invite, "\u2068${c.name}\u2069"), str(R.string.invite_b), str(R.string.join)) { act.answerInvite(c.id, true) }
             TextButton({ act.answerInvite(c.id, false) }, Modifier.padding(horizontal = 12.dp)) { Text(str(R.string.not_now), style = MaterialTheme.typography.titleSmall, color = b.accent) } } }
         if (!s.bluetoothAllowed) item { Alert(str(R.string.need_ble), str(R.string.need_ble_b), str(R.string.allow), act::askConnection)
@@ -113,6 +114,8 @@ fun RadarScreen(s: NodeState, act: Actions, onChat: (String) -> Unit, onSafety: 
             p.rssi?.let { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Bars(it); Text("${strength(it)} · \u2066$it dBm\u2069", color = b.inkSoft) } }
             when {
                 p.personId != null -> { Text(str(R.string.can_chat)); Primary(str(R.string.write_msg)) { picked = null; onChat(p.personId) }; Quiet(str(R.string.safety)) { picked = null; onSafety(p.personId) } }
+                p.server != null -> ServerDetails(p.server, s, act, onHood) { picked = null }
+                p.kind == Kind.WIFI && isServerNetwork(p.name) -> { Text(str(R.string.srv_wifi)); Primary(str(R.string.wifi_settings)) { act.settings(Settings.ACTION_WIFI_SETTINGS) } }
                 p.kind == Kind.SERVER -> Primary(str(R.string.tab_room)) { picked = null; onHood() }
                 else -> Text(str(R.string.not_app), color = b.inkSoft)
             }

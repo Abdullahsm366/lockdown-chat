@@ -41,4 +41,6 @@ fun Localized(lang: String, content: @Composable () -> Unit) {
 val LocalStrings = staticCompositionLocalOf<Context?> { null }
 
 @Composable
-fun str(id: Int, vararg a: Any): String = LocalStrings.current?.getString(id, *a) ?: stringResource(id, *a)
+fun str(id: Int, vararg a: Any): String =
+    // With nothing to fill in, the text comes as it is: formatting it would fail on a "%1$s" that is filled in later
+    if (a.isEmpty()) LocalStrings.current?.getString(id) ?: stringResource(id) else LocalStrings.current?.getString(id, *a) ?: stringResource(id, *a)
