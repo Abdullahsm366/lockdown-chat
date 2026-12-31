@@ -316,6 +316,7 @@ public final class Store {
             Envelope.stored(r.blob(0)).map { Carried(env: $0, hops: Int(r.int(1)), mine: r.int(2) == 1, expires: r.int(3)) }
         }.compactMap { $0 }
     }
+    func carried(_ key: String) -> Envelope? { q("SELECT env FROM carried WHERE k=?", key) { Envelope.stored($0.blob(0)) }.first ?? nil }
     func putCarried(_ c: Carried) {
         run("REPLACE INTO carried VALUES(?,?,?,?,?,?)", c.env.key, c.env.bytes, c.hops, c.mine, c.expires, Int64(Date().timeIntervalSince1970 * 1000))
         guard !c.mine else { return }

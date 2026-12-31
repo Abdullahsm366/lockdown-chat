@@ -99,6 +99,8 @@ public struct Card: Equatable {
 public struct Ack {
     let key: String, sig: String
 
+    /// Who says that it arrived.
+    var signer: String { String(key.prefix(64)) }
     var envelopeKey: String { let p = key.split(separator: "|"); return p.count == 3 ? "\(p[1]):\(p[2])" : "" }
     var isValid: Bool {
         let p = key.split(separator: "|", omittingEmptySubsequences: false).map(String.init)

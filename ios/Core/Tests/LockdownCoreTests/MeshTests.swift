@@ -134,6 +134,22 @@ final class MeshTests: XCTestCase {
         net.connect(a, mule); XCTAssertEqual(a.store.message(m.key)?.status, .delivered)
     }
 
+    func testOnlyTheRecipientEndsTheJourney() throws {
+        let net = Net(4), a = net.phones[0], mule = net.phones[1], c = net.phones[2], other = net.phones[3]
+        a.store.putCard(c.card)
+        let m = a.engine.send(c.me.id, "hello")!, r = a.engine.send(Engine.roomChat, "to all")!
+        net.connect(a, mule)
+        func holds(_ p: Net.Phone, _ k: String) -> Bool { p.store.carried(k) != nil }
+        for key in [m.key, r.key] {
+            let e = try XCTUnwrap(a.store.carried(key)), wrong = Ack.of(other.me, e)
+            XCTAssertTrue(wrong.isValid)
+            for p in [a, mule] { XCTAssertFalse(p.engine.receiveAck(wrong, from: nil)); XCTAssertTrue(holds(p, key)); XCTAssertTrue(p.store.acks().isEmpty) }
+        }
+        let right = Ack.of(c.me, try XCTUnwrap(a.store.carried(m.key)))
+        for p in [a, mule] { p.engine.receiveAck(right, from: nil); XCTAssertFalse(holds(p, m.key)) }
+        XCTAssertNotEqual(a.store.message(m.key)?.status, .delivered, "only the receipt says so")
+    }
+
     func testRoomBlockingAndRelayOff() {
         let net = Net(3), a = net.phones[0], b = net.phones[1], c = net.phones[2]
         net.connect(a, b); net.connect(b, c)

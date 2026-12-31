@@ -302,7 +302,9 @@ public final class Engine {
     /// A proof of arrival that stops carrying an envelope. It passes between phones up to the server.
     @discardableResult
     func receiveAck(_ a: Ack, from: Link?) -> Bool {
-        guard a.isValid, store.putAck(a, now() + 9 * Self.day) else { return false }
+        guard a.isValid else { return false }
+        if let e = store.carried(a.envelopeKey), e.type == Envelope.room || e.recipient != Bytes.unhex(a.signer) { return false }
+        guard store.putAck(a, now() + 9 * Self.day) else { return false }
         // Signed by the recipient. For a message of mine nothing is shown: only their encrypted receipt changes its state
         store.dropCarried(a.envelopeKey)
         links.filter { $0 !== from }.forEach { $0.offerAck(a) }
