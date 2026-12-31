@@ -589,7 +589,7 @@ public final class Devices {
 
     // MARK: Linking
 
-    private func host(_ label: String) -> Linking.Host {
+    func host(_ label: String) -> Linking.Host {
         .init(name: engine.myCard?.name ?? "", label: Linking.plain(label), devices: own.list?.devices.count ?? 0, chats: store.chats().count,
               card: { [unowned self] in engine.myCard! },
               add: { [unowned self] d, c, m, name in
