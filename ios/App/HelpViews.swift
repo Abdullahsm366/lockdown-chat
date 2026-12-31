@@ -135,7 +135,8 @@ struct HelpPickView: View {
 /// Asks for the place once, when the button is pressed, and forgets it.
 @MainActor @Observable
 final class Whereabouts: NSObject, @preconcurrency CLLocationManagerDelegate {
-    private(set) var spot: String?, metres = 0
+    private(set) var spot: String?
+    private(set) var metres = 0
     private(set) var busy = false
     /// Key of the text that explains what went wrong.
     private(set) var problem: String?

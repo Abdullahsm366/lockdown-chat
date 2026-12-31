@@ -408,8 +408,10 @@ public final class Engine {
 
     /// Calls for rescue go first on every link.
     func live() -> [Carried] {
-        let t = now(), all = store.carried().filter { $0.expires > t }, first = Set(store.urgentKeys(t))
-        return first.isEmpty ? all : all.filter { first.contains($0.env.key) } + all.filter { !first.contains($0.env.key) }
+        let t = now(), all = store.carried().filter { $0.expires > t }, first = store.urgentKeys(t)
+        if first.isEmpty { return all }
+        let byKey = Dictionary(all.map { ($0.env.key, $0) }, uniquingKeysWith: { a, _ in a }), urgent = Set(first)
+        return first.compactMap { byKey[$0] } + all.filter { !urgent.contains($0.env.key) }
     }
     private func expiry(_ e: Envelope) -> Int64 { e.createdMs + min(e.ttlSeconds, Self.ttl) * 1000 }
 

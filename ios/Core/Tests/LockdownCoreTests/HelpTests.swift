@@ -185,7 +185,10 @@ final class HelpTests: XCTestCase {
         b.store.meet(id, 0); b.engine.accept(id)
         for n in 4..<12 { try come("rescue", n); XCTAssertEqual(rang.last, .sound, "accepted people always ring") }
         b.engine.helpSounds = [.water]
-        try come("rescue", 20); XCTAssertEqual(rang.last, .silent); try come("water", 21); XCTAssertEqual(rang.last, .sound)
+        try come("rescue", 20); XCTAssertEqual(rang.last, .silent)
+        let count = rang.count; try come("water", 21); XCTAssertEqual(rang.count, count, "a fourth one does not push out what is urgent")
+        let y = try Identity.generate(now: net.clock)
+        b.engine.receive(try state(y, r1, 1, "open", at: net.clock, c: "water").bytes, hops: 1, via: "server", from: nil); XCTAssertEqual(rang.last, .sound)
     }
 
     func testOldRequests() throws {
