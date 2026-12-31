@@ -8,7 +8,12 @@ struct HoodView: View {
     @FocusState private var typing: Bool
 
     /// The keyboard would cover the tabs after joining.
-    private func join() { if let s = ServerInfo.fromAddress(address) { m.node.connect(s); address = ""; typing = false } }
+    private func join() {
+        guard let s = ServerInfo.fromAddress(address) else { return }
+        typing = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        m.node.connect(s); address = ""
+    }
 
     private func phaseText(_ s: NodeState) -> String {
         switch s.phase {

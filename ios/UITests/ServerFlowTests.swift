@@ -100,7 +100,9 @@ final class ServerFlowTests: XCTestCase {
             for _ in 0..<40 where !badr.sync({ badr.store.names().values.contains("Sara") }) { Thread.sleep(forTimeInterval: 1) }
         }
         wait("the server knows Sara") { badr.sync { badr.store.names().values.contains("Sara") } }
-        app.swipeDown(); app.swipeDown()
+        wait("the keyboard leaves when joining") { !app.keyboards.firstMatch.exists }
+        // Along the edge: a slow test computer can turn a swipe over the address into a tap on it
+        for _ in 0..<2 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8))) }
         wait("connected is shown") { app.staticTexts["phase"].label.hasPrefix("Connected to") }
         shot("05-network")
 
