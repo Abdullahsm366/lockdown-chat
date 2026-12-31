@@ -20,18 +20,23 @@ The publisher does not give legal advice, and does not state that the program, o
 
 You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others. Do not publish a false request for help: it can keep help away from someone in danger.
 
-The publisher does not review messages. Anyone can block another person on their own phone, and a server owner can block any person on their server.
+The publisher does not review messages. Anyone can block another person on their own device, and a server owner can block any person on their server.
 
 ## If you run a server
 
 - You decide who joins, how long messages are kept and who gets the neighborhood network key. Give the key only to people you trust.
 - Your device holds copies of the neighborhood's messages: private ones are encrypted, room messages are readable. Protect the device, and do not use the names and connection times you see to harm anyone.
 - Tell people who join your server that you own it, and tell them about any change to how long messages are kept.
+- If you lock the control page, keep the recovery code in a safe place away from that computer. The publisher cannot open the page for you.
 - Use only networks and devices that you own or have permission to use.
 
 ## Your phone is part of the network
 
 Your phone passes on other people's messages automatically, which uses some battery. You can turn this off in Settings. Messages from others that pass through your phone are the responsibility of the people who wrote them.
+
+The messaging part of the program on a computer does the same. This version has no separate switch for it there: to stop it, turn on hidden mode, stop all sending and receiving, or close the program.
+
+If you use messaging on a computer, keep its recovery code in a safe place. Nobody, including the publisher, can bring your account back without it.
 
 ## Where to download the program
 

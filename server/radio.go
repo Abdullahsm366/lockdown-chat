@@ -26,6 +26,9 @@ type sighting struct {
 	Key  string // the phone's random token for this run, or its address
 	Addr string
 	RSSI int
+
+	Name  string
+	Other bool // a device without the app
 }
 
 type wire interface {
@@ -65,13 +68,15 @@ type radioLoop struct {
 	rest  map[string]time.Time
 	next  uint32
 	state string
+	all   bool // tell the names and the strength of everything near, for a person's radar
+	other map[string]seenPhone
 }
 
 // serveRadio is the whole Bluetooth process. It ends when the server closes the pipe.
-func serveRadio(in io.Reader, out io.Writer, r radio) error {
+func serveRadio(in io.Reader, out io.Writer, r radio, all bool) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	l := &radioLoop{r: r, p: &pipe{w: out}, seen: map[string]seenPhone{}, links: map[uint32]*radioLink{}, busy: map[string]bool{}, rest: map[string]time.Time{}, state: "starting"}
+	l := &radioLoop{r: r, p: &pipe{w: out}, seen: map[string]seenPhone{}, links: map[uint32]*radioLink{}, busy: map[string]bool{}, rest: map[string]time.Time{}, state: "starting", all: all, other: map[string]seenPhone{}}
 	go l.scan(ctx)
 	go l.plan(ctx)
 	cast := make(chan []byte, 1)
@@ -119,6 +124,15 @@ func (l *radioLoop) scan(ctx context.Context) {
 		err := l.r.Scan(ctx, func(s sighting) {
 			l.mu.Lock()
 			defer l.mu.Unlock()
+			if s.Other {
+				if len(l.other) < 200 || l.other[s.Key].Key != "" {
+					if s.Name == "" {
+						s.Name = l.other[s.Key].Name
+					}
+					l.other[s.Key] = seenPhone{s, time.Now()}
+				}
+				return
+			}
 			if len(l.seen) < 500 || l.seen[s.Key].Key != "" {
 				l.seen[s.Key] = seenPhone{s, time.Now()}
 			}
@@ -186,8 +200,28 @@ func (l *radioLoop) step() {
 			near++
 		}
 	}
-	raw, _ := json.Marshal(radioNews{State: l.state, Near: near, Waiting: len(ready)})
+	news := radioNews{State: l.state, Near: near, Waiting: len(ready)}
+	if l.all {
+		news.List = l.list()
+	}
+	raw, _ := json.Marshal(news)
 	l.p.send(pipeState, 0, raw)
+}
+
+// list gives what is near, the strongest first. The caller holds mu.
+func (l *radioLoop) list() (out []nearSeen) {
+	for k, s := range l.other {
+		if time.Since(s.at) > 3*seenFor {
+			delete(l.other, k)
+			continue
+		}
+		out = append(out, nearSeen{Key: k, Name: plainLine(cutUTF8(s.Name, 80)), RSSI: s.RSSI})
+	}
+	for k, s := range l.seen {
+		out = append(out, nearSeen{Key: k, RSSI: s.RSSI, App: true})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].RSSI > out[j].RSSI })
+	return out[:min(len(out), 100)]
 }
 
 func (l *radioLoop) connect(s sighting) {
@@ -248,7 +282,7 @@ func (l *radioLoop) connect(s sighting) {
 		l.p.send(pipeClose, n, nil)
 	}()
 	defer k.close()
-	l.p.send(pipeOpen, n, nil)
+	l.p.send(pipeOpen, n, []byte(s.Key))
 
 	go func() {
 		var j joiner

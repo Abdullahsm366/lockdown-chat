@@ -94,12 +94,39 @@ func (d *Discovery) browse(ctx context.Context) {
 	}
 }
 
+// cardIPs gives the addresses to announce. The link-local ones of IPv6 only where there is nothing better.
+func cardIPs(cards []net.Interface) (out []string) {
+	for _, c := range cards {
+		addrs, _ := c.Addrs()
+		var v6, local []string
+		for _, x := range addrs {
+			n, ok := x.(*net.IPNet)
+			switch {
+			case !ok || n.IP.IsLoopback():
+			case n.IP.To4() != nil:
+				out = append(out, n.IP.String())
+			case n.IP.IsGlobalUnicast():
+				v6 = append(v6, n.IP.String())
+			case n.IP.IsLinkLocalUnicast():
+				local = append(local, n.IP.String())
+			}
+		}
+		if len(v6) == 0 {
+			v6 = local
+		}
+		out = append(out, v6...)
+	}
+	return out
+}
+
 // register announces the server, unless its owner wants it quiet. It still finds others then.
 func (d *Discovery) register() (*zeroconf.Server, error) {
 	if d.app.st.Settings().Quiet {
 		return nil, nil
 	}
-	return zeroconf.Register("LockdownChat-"+d.app.st.id[:8], serviceType, "local.", d.app.tlsPort, d.txt(), realCards())
+	// Not Register: it announces the name of the computer, which is often the name of its owner.
+	cards := realCards()
+	return zeroconf.RegisterProxy("LockdownChat-"+d.app.st.id[:8], serviceType, "local.", d.app.tlsPort, "ldc-"+d.app.st.id[:8], cardIPs(cards), d.txt(), cards)
 }
 
 // Again announces the server on the networks this computer has now.

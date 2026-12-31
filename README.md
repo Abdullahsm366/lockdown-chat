@@ -13,7 +13,7 @@ Chat with the people around you when the internet is down. Home computers runnin
 
 | Folder | Contents |
 |---|---|
-| [`server/`](server/) | The home server, written in Go. One program, controlled from the browser. |
+| [`server/`](server/) | The home server, written in Go. One program, controlled from the browser. The same program can also be used to write to people from a computer. |
 | [`android/`](android/) | The Android app, written in Kotlin with Jetpack Compose. Android 8 or later. |
 | [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | The user guide: setup, linking houses, boosters and fixing problems. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the system fits together, known gaps and what comes next. |
@@ -23,13 +23,13 @@ The iPhone app is in development on the `iphone-app` branch and has no public do
 
 ## Status
 
-The code here is server 0.8.0 and a development version of the Android app. Official builds are on the Releases page. If the Android app is not listed there, it has not been released yet.
+The code here is server 0.10.1 and a development version of the Android app. Official builds are on the Releases page. If the Android app is not listed there, it has not been released yet.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. A copy of that data was kept when it moved from 0.6.0 to 0.7.0, and the recovery code opened it. Test data was kept from 0.7.0 to 0.8.0, and a rescue request went through to its end. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
+| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. A copy of that data was kept when it moved from 0.6.0 to 0.7.0, and the recovery code opened it. Test data was kept from 0.7.0 to 0.8.0, and a rescue request went through to its end. Version 0.10.1 has no result from a real Windows computer yet. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Automated tests with server 0.7.0. On an Android 15 emulator: messages, a call that changed network and server, and the update from 0.3.0 to 0.4.0 |
 | Extra ways to connect in the app (Wi-Fi Direct, Wi-Fi Aware, NFC, LoRa, sound and others) | Simulation, and some between two emulators |
@@ -37,7 +37,7 @@ The code here is server 0.8.0 and a development version of the Android app. Offi
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the current Android code on a real phone, help requests together with a phone app, and Safari. An earlier version of the app worked directly between two real phones.
+**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the current Android code on a real phone, help requests together with a phone app, messages from a computer to a real phone, and Safari. An earlier version of the app worked directly between two real phones.
 
 ## How messages are protected
 

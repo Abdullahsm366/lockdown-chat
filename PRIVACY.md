@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.3), the local server program (version 0.8) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.6) and iPhone (version 0.4), the local server program (version 0.9), its messaging part for computers and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -14,7 +14,7 @@ This policy describes what the Lockdown Chat app for Android (version 0.4) and i
 
 ## What reaches the publisher
 
-The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects in the extra ways that you turn on. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
+The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The local server program and its messaging part send us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
 
 The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there.
 
@@ -67,13 +67,16 @@ Room messages are signed by their sender but not encrypted. They can be read by 
 
 ## Help and rescue requests
 
-The chat page of servers from version 0.8 lets you publish a request: rescue, medical, water, food, help or general. The Android app 0.4 and the iPhone app 0.3 cannot publish one yet. They show other people's requests as ordinary room messages.
+The Android app from version 0.5, the iPhone app from version 0.4 and the chat page of servers from version 0.8 let you publish a request: rescue, medical, water, food, help or general. Earlier versions show other people's requests as ordinary room messages.
 
 - A request is public and not encrypted. Its type, the number of people, the place, the details and your name can be read by everyone on the network, by everyone who runs a server on it, and by the phones that pass it on. If a server or a phone sends by radio, anyone in range can read it too, and range can extend well beyond the neighborhood.
 - It reaches everyone without asking them, including people who chose to receive no one new.
 - It cannot be taken back once published. Write only what a helper needs to reach you.
-- Your phone's position is never added by itself. The chat page cannot read it, and the apps named above do not offer it. An app that offers it adds it only when you press the button for it, for that one request.
+- Your phone's position is never added by itself. The app looks for it only when you press the location button in the form of a request, for a minute and a half at most, and adds it to that request alone, to about one meter, with its accuracy. It does not keep it for another request. If you publish, everyone who can read the request can read your position. The chat page cannot read it.
 - When you end a request, the chat page and the apps that know requests delete its place and details. Earlier messages of that request stay on servers until their period ends, and stay in apps that show requests as ordinary messages.
+- The app keeps requests and offers of help encrypted on your phone. When a phone learns that a request ended, it deletes the place, the position and the details. The rest, such as the type, the name, the times and the offers, is deleted about 8 days later. A request that nobody ended is deleted within about 8 days of its last update. If the list of requests is full, a further one appears as an ordinary room message, and its place and details then stay in the chat like any message.
+- If you answer someone's offer of help, they can write to you and call you. When the request ends, they need your acceptance again unless you choose to keep them. If you offer help, the person who asked can write to you and call you until their request ends, and after it only if you choose to keep them or write to them again.
+- If passing on messages is turned on, the app also passes on rescue and medical requests from people you blocked. It lists them without a sound.
 - An offer of help is private. It is encrypted to the person who asked, and holds your arrival time and a short text if you write them. Servers can see who wrote to whom and when, as with any private message.
 - You see how many servers near you report a copy of your request, not who read it.
 - A server owner sees the requests, and can hide one or block a person on their own server only. Neighboring servers still get the request.
@@ -107,7 +110,7 @@ Push-to-talk starts with version 0.3 of the Android app and version 0.2 of the i
 
 - Your voice goes to the one person you chose, encrypted between the two phones, through the neighborhood's servers. The servers cannot hear it, but whoever runs them can know who talks to whom and when.
 - Unless you cancel, the recording is then sent and kept like any voice message. If you cancel, it is not sent, but what the other person already heard live cannot be taken back.
-- Someone's voice plays by itself only if you allowed that person. It can then play while the app is not on screen, and people near your phone may hear it. It does not play when your phone is on silent.
+- Someone's voice plays by itself only if you allowed that person. It can then play while the app is not on screen, but not while the app is locked unless you allow that, and people near your phone may hear it. It does not play when your phone is on silent.
 - Your phone stores whom you allowed, whether you muted all voice, and whether you talk with two taps. Others are not told that you muted them.
 
 ## Finding servers on your Wi-Fi
@@ -144,7 +147,7 @@ You can send a Wi-Fi name and password in a private chat, from the app or from t
 - Name, public key and last-seen time: about 30 days after the person was last seen on the network.
 - Whether this server let the person in: with their name, for the same 30 days.
 - Blocked people: until the server owner removes the block.
-- Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
+- Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
 
 The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten.
 
@@ -178,7 +181,7 @@ Each server counts the period from when its own copy arrived, so a copy may rema
 
 A server announces itself from the start, so that phones and other servers can find it. It never announces a member's name or a message.
 
-- To everyone on its local network, every few seconds: the server's name, its local addresses, a fixed local name such as lockdown-a1b2c3.local, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share.
+- To everyone on its local network, every few seconds: the server's name, its local addresses, fixed local names made from its identity number, such as lockdown-a1b2c3.local, that number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share.
 - To everyone in Bluetooth range, only while the owner has Bluetooth turned on: the server's name and address, part of its identity number, and whether joining is open.
 - If the computer broadcasts its own Wi-Fi network, the program suggests the server's name as the network name. Everyone in range can see a network's name.
 
@@ -209,7 +212,7 @@ You cannot choose from the app or the chat page whether a server sends your mess
 
 ## Extra ways to connect in the Android app
 
-From version 0.3, the Android app can also connect in other ways. All of them are off until you turn them on. The app remembers the ones that run by themselves, and the LoRa device or radio modem you chose, and uses them again the next time it runs. The hotspot, touching phones, sound, a radio by cable and carrying by hand start only when you start them.
+From version 0.3, the Android app can also connect in other ways. All of them are off until you turn them on, except the one over the same network, which the next section describes from version 0.6. The app remembers the ones that run by themselves, and the LoRa device or radio modem you chose, and uses them again the next time it runs. The hotspot, touching phones, sound, a radio by cable and carrying by hand start only when you start them.
 
 - Directly over the same network, Wi-Fi Direct, Wi-Fi Aware, long range Bluetooth: the phone announces a random number, not your name. A phone with the app that connects then gets your name and public key, and the two exchange messages, as with normal Bluetooth.
 - Wi-Fi Direct also opens a small network on your phone and announces its password, so any device in range can join it. The app's private messages stay encrypted there.
@@ -221,11 +224,32 @@ From version 0.3, the Android app can also connect in other ways. All of them ar
 
 While LoRa, a two-way radio or sound is on, your text messages go that way by themselves. A private message waits about a minute first if there is a faster way to the person, and is not sent this way if it arrives by then. Your room messages always go. To prevent this, turn it off.
 
+## Phones on the same Wi-Fi on Android
+
+From version 0.6 the Android app connects directly to other devices with Lockdown Chat on the same Wi-Fi or cable network, without a server. After a new installation this is on from the start, while "Show my name to people nearby" is on. If you update from an earlier version, the app asks you once first. Think of it before you join a network that strangers use, such as in a café, a hotel or at work.
+
+- The app announces a random number on that network, not your name or identity. Others on the network can see that a phone at your local address uses Lockdown Chat.
+- Devices with the app connect by themselves, without asking you, and exchange names and public keys. The public key is your lasting identity in the app. So everyone on that network who has the app can learn your name and recognize you later.
+- This connection is not encrypted itself. Someone who watches the network may read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. The content of private messages and of voice messages in private chats stays encrypted.
+- It carries messages, voice messages, push-to-talk recordings and help requests, and other people's too if passing on messages is turned on. It does not carry photos, files or calls.
+- It stops when you turn off its own switch, turn on hidden mode, or stop all sending and receiving. Turning off "Show my name to people nearby" stops it too, unless you turned its own switch on yourself.
+
+## The lock of the Android app
+
+From version 0.6 of the Android app you can lock it with a number of 6 to 12 digits, and also open it with a fingerprint or face that Android counts as strong. The lock is off until you turn it on. The app sends nothing about it to anyone.
+
+- The number itself is not stored. The app stores a value calculated from it, from which it cannot be read directly, in its encrypted database on your phone, with the number of wrong attempts since the last right one and how long to wait before the next.
+- Android checks the fingerprint or face itself. The app never receives a fingerprint or a picture of your face. It keeps a key in the phone's key store that works only after Android's own check, and erases it when you turn this or the lock off.
+- While the lock is on, notifications show no names and no text, only the kind, such as a message, a call or a request for rescue, and the list of recent apps does not show what was open. While the app is locked, messages and calls still arrive and you can answer a call. The call screen does not show the caller's name while the app is locked. Voices of push-to-talk do not play by themselves then, unless you allow it.
+- Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page. Everyone on the network can read it. The app adds no place or position to it. If you were in hidden mode or had stopped sending, the app says so and ends that before it sends. When you open the app, it tells you that a request went out.
+- The lock is not more encryption. It keeps someone who holds your unlocked phone out of the app.
+- If you forget the number and the fingerprint or face does not work, nobody can open the app, including the publisher. You would have to delete it, and with it your messages and your identity.
+
 ## Your phone passes on other people's messages
 
 - This feature is on from the start. Your phone carries other people's messages for up to 7 days, up to about 2,000 messages or 16 MB.
 - Your phone can read only the public ones. In the same way, other people's phones carry your messages.
-- Your phone automatically allows phones connected to it directly, over Bluetooth or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
+- Your phone automatically allows phones connected to it directly, over Bluetooth, the same Wi-Fi or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
 - To stop carrying messages for others: Settings, then "Relay messages for others". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire.
 
 ## Updates
@@ -242,13 +266,14 @@ Neither the app nor the server contacts GitHub or the publisher to look for upda
 ## Android permissions
 
 - Nearby devices, nearby Wi-Fi devices and local network: to find phones and servers and connect to them. The app asks for nearby Wi-Fi devices only when you turn on a way that needs it.
-- Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search and direct Wi-Fi connections on older versions. The app does not read, store or send your location.
+- Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search and direct Wi-Fi connections on older versions. The app reads your position only when you press the location button in a request for help, as described above. Listing networks and searching for devices does not read, store or send it.
 - NFC: only while the screen for touching two phones is open. Android does not ask you about this one.
 - Camera: for video calls, and to read QR codes. The app does not save this picture. To take a photo or video to send, the app opens your phone's camera app.
 - Microphone: during a call, while you record a voice message, while you use push-to-talk, and while you have turned on messages by sound or a two-way radio by cable. In those last two the app listens for the signal of other devices, does not record or save speech, and stops when you leave the app. Not at any other time.
 - Installing apps: only to install an update of this app after you tap it. Android asks for this permission then, and asks you again before it installs.
 - Starting with the phone: if you allowed someone's voice to play by itself, the app reminds you after a restart to open it. It does not open the microphone.
-- Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it.
+- Fingerprint or face: only if you turn on the lock of the app and choose this. Android does the check.
+- Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification, and so may the type, place and details of a request for help with the name of the person who asked, or what someone wrote when offering you help; you control this in your phone's settings, and the lock of the app leaves only the kind. A shared Wi-Fi password does not appear in it.
 
 ## The iPhone app
 
@@ -264,17 +289,80 @@ What this policy says about the app applies to the iPhone app too, except as fol
 - Your messages and the files in the app are left out of iCloud and computer backups. The system adds its own protection after a restart until you first unlock the phone.
 - Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, to read a server's code, for video calls, and to take a photo or video that you choose to send; the microphone, during a call, while you record a voice message, and for sound in a video you take; adding to Photos, only when you save a picture or video there; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message, or the name of the person calling, may appear in them.
 - When you pick from your photos, the app receives only what you picked and cannot see the rest of your library.
-- The app does not ask for your location, and does not use mobile data to reach a server.
-- iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices and the servers on your own Wi-Fi.
+- Location: the app asks for it only when you press the location button in a request for help. It does not read it at any other time, and does not remember that you pressed the button.
+- An alarm for a request for help may show its type, its place and the name of the person who asked, also on a locked screen if your settings allow it. The iPhone pauses the app soon after you leave it, and then a request that comes over Wi-Fi gives no alarm until you open the app again.
+- The app does not use mobile data to reach a server.
+- iPhones do not let apps list nearby Wi-Fi networks, so the radar shows only Bluetooth devices, and the servers and phones with the app on your own Wi-Fi.
 - Deleting the app deletes your messages and the files in it. The iPhone may keep your old keys in the Keychain. If you install the app again, it erases them when it first opens and creates a new identity.
 
+## Phones on the same Wi-Fi on iPhone
+
+From version 0.4.4 the iPhone app connects directly to other phones with the app on the same Wi-Fi network, without a server. This is on from the start, while you let people nearby see your name. After an update from an earlier version, the app tells you once and lets you turn it off. Think of it before you join a Wi-Fi network that strangers use.
+
+- The app announces a random number on that network, not your name or identity. The number changes when this way starts again. The iPhone may add its own local name, which it makes from the name of the phone in its settings. If your name is in it and you do not want it seen, change the name of the phone. Others on the network can see that a phone at your local address uses Lockdown Chat.
+- Phones with the app connect by themselves, without asking you, and exchange names and public keys. So everyone on that network who has the app can learn your name.
+- This connection is not encrypted itself. Someone who watches the network may read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. The content of private messages and voice messages in private chats stays encrypted.
+- It carries messages, voice messages and help requests, and other people's too if passing on messages is turned on. It does not carry photos, files or calls.
+- It stops when you turn off its own switch or "Show my name to people nearby", turn on hidden mode, or stop all sending and receiving.
+
+## The lock of the iPhone app
+
+From version 0.4.3 of the iPhone app you can lock it with a number, and also open it with Face ID, Touch ID or Optic ID. The lock is off until you turn it on. The app sends nothing about it to anyone.
+
+- The number itself is not stored. The app stores a value calculated from it, from which it cannot be read directly, in its encrypted database on your phone, with the number of wrong attempts since the last right one.
+- The iPhone checks the face or fingerprint itself. The app never receives a picture of your face or your fingerprint. It keeps a random value in the Keychain that the iPhone hands over only after its own check, and erases it when you turn this or the lock off.
+- While the lock is on, notifications show no names and no text, only the kind, such as a message, a call or a request for rescue. While the app is locked, messages and calls still arrive and you can answer a call. The call screen does not show the caller's name while the app is locked.
+- Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page, and can add the phone's position to it. Everyone on the network can read it. If you were in hidden mode or had stopped sending, this ends when the request goes out. When you open the app, it tells you about the request and what it changed.
+- The lock is not more encryption. It keeps someone who holds your unlocked phone out of the app.
+- If you forget the number and the face or fingerprint does not work, nobody can open the app, including the publisher. You would have to delete it, and with it your messages and your identity.
+
+## Messages on a computer
+
+The program for computers can be a server, a messaging program for one person, or both. This section is about the messaging part. It starts only if someone chooses it on that computer. What this policy says about messages, the neighborhood room, requests, servers and the record of calls and devices applies here too. This version has no calls and cannot record voice messages, but it plays those you receive.
+
+What stays on the computer:
+
+- Your account is in the program and not in the browser: your keys, your name, the people the program has learned about with their public keys, the people you accepted, refused or blocked, your messages and voice messages, requests and offers of help, message requests for 30 days, the servers you joined with their addresses and join codes, and messages carried for others.
+- The program does not delete messages by age. It keeps up to 20,000 private messages with people you write to and 2,000 with others, and up to 5,000 room messages from people you write to and 2,000 from others. Beyond that, older ones are deleted. This version has no button that deletes a chat, a message or the account. To delete everything, close the program and delete its folder, called LockdownChat, from the settings folder of your account on the computer.
+- This is stored encrypted. On Windows, your Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever copies the whole folder can read everything.
+- Not encrypted are a few small files: what this computer is used for, how the browser reaches the program, a technical log that starts anew each time the program starts, and update files, which hold nothing personal.
+- The program does not save photos and files that you receive. It fetches them again from the server when you open them. A copy stays on the computer only if you save it from the browser.
+- The recovery code is your account. Whoever has it can write in your name and open private messages that reach them, on any computer, and can read what is stored here if they also have the folder.
+
+The page in the browser:
+
+- Only a browser on the same computer can open the page, and only after the program itself opened it there. The browser keeps a key that lets that tab in, until you close the tab or the program, and remembers your language. It does not store your account or your messages.
+- Anyone who uses your account on the computer can open the page, unless you turn on the lock. The lock works like the lock of the control page described below, and is off until you turn it on.
+- If you allow notices from the browser, they may show the name of the person who asks for help and the place. For messages they say only that one arrived.
+
+What people around you can see:
+
+- Without a server, the program connects directly to devices with Lockdown Chat on the same network and over Bluetooth. Both ways are on from the start. The devices connect by themselves, without asking you, and exchange names and public keys. So everyone on that network who has the app can learn your name. Turn this off before you join a network that strangers use.
+- On the network, the program announces a random number that changes each time this way starts. The announcement also carries its local address, but not your name or the name of the computer.
+- These direct connections are not encrypted themselves. Someone who watches the network may read names, public keys, room messages and help requests, and see who writes to whom and when. The content of private messages stays encrypted.
+- The program passes on other people's messages, up to 2,000 messages or 24 MB, for up to 7 days. It also lets devices connected to it directly collect your encrypted mail from the server and bring it to you, for up to an hour at a time. This version has no separate switch for passing on.
+- Each way has its own switch. Hidden mode ends the direct connections, and so does stopping all sending and receiving.
+- The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed.
+- The radar shows nearby Wi-Fi networks and Bluetooth devices. The program looks for Wi-Fi networks only while the radar is open, and stores neither.
+
+Before it sends a JPEG, PNG or WebP picture, the page draws it again, which leaves out the hidden data about the place, the time and the device. Everything else, such as GIF and HEIC pictures, videos and documents, is sent as it is, with any hidden data in it. For pictures and videos the page tells you so before you send. The name of the file is always sent.
+
+Updates: if this computer is only for messages, the program asks the server it is connected to for a newer version when it connects and then every half hour. The question does not contain your name, your identity or your version. Nothing is downloaded or installed until you ask for it, and an update that is not signed with the publisher's key is refused.
+
+Starting with the computer: on Windows, the program sets itself to start when you sign in, as soon as you create an account, so that messages arrive while the browser is closed. You can turn this off in "My account".
+
+If you join a Wi-Fi network or broadcast one from the program, the same applies as in "Control of the server computer" below.
+
 ## The chat page in a browser
+
+This section is about the page that a server gives to other people's browsers, not about the messaging part of the program described above.
 
 - The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you.
 - The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser.
 - The page keeps your keys and your last 1,500 messages, including voice messages you received, message requests and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
 - It also keeps help requests, offers of help and your choice of sound for them, in the same way.
 - "Move my account" shows a text that holds your private keys and the lists of people you accepted, refused or blocked, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
+- Before it sends a picture, the page draws it again, which leaves out the hidden data about the place, the time and the device. If the browser cannot do that, the page asks you before it sends the picture as it is. Videos are sent as they are, after a notice that they may contain the place where they were taken. GIF pictures and other files are sent as they are, without a notice. The name of the file is sent too.
 - Clearing the site's data in the browser deletes your identity and messages there.
 
 If the server owner adds the Wi-Fi password to the QR code, everyone who scans the code can read it.
@@ -289,6 +377,18 @@ This part concerns the server owner. These actions happen only when the owner as
 - The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, encrypted as described above, until the owner removes them.
 - Keeping the server running: this option is off at first. When the owner turns it on, the program starts when they sign in to the computer and holds off automatic sleep. Turning it off undoes both.
 - The server stores its own last local addresses, to warn the owner when the address changes.
+
+## The lock of the control page
+
+This part concerns the server owner. From version 0.9 the owner can lock the control page with a PIN or a password, and add a face or fingerprint check. The lock is off until the owner turns it on. All of this stays on the owner's computer. It is not sent to members, to neighboring servers or to the publisher.
+
+- The program does not store the PIN or password itself. It stores a value calculated from it, from which it cannot be read directly, in the encrypted database.
+- The face or fingerprint check is done by the computer's own system. The program never receives a fingerprint or a picture of a face. It stores only a public key, its number and a counter. The matching secret key stays with the system or the browser, under the server's name. Some systems and browsers may copy such keys to the owner's account with their maker, depending on their settings.
+- The program also stores how many wrong attempts were made since the last right one, and until when it makes the next one wait.
+- While the page is open, the browser keeps a temporary key in that tab. It stops working when the page is locked, when it has not been used for the time the owner chose, or when the program restarts.
+- Turning the lock off erases the stored value and the public keys from the program's database. The key in the system or the browser stays until the owner deletes it there.
+- The recovery code opens the page and turns the lock off, so whoever has this code can do that at this computer. The publisher cannot open the lock.
+- The lock covers the control page only. The server goes on working while the page is locked. It does not stop someone who uses the owner's account on the computer and changes the program or its files.
 
 ## Deletion, and what cannot be deleted
 

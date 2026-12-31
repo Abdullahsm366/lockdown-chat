@@ -122,7 +122,7 @@ func partOf(kind string) string {
 	switch kind {
 	case "joined", "more_joined":
 		return "joins"
-	case "bad_code", "join_closed", "rate_limited", "bad_signature", "blocked_try", "peer_refused":
+	case "bad_code", "join_closed", "rate_limited", "bad_signature", "blocked_try", "peer_refused", "lock_wrong":
 		return "refused"
 	case "call", "missed":
 		return "calls"

@@ -68,7 +68,7 @@ func openStore(dir string, keep time.Duration) (_ *Store, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s.db = &DB{raw, v}
+	s.db, s.pageSize = &DB{raw, v}, raw.Info().PageSize
 	err = s.db.Update(func(tx *Tx) error {
 		fresh := tx.Tx.Bucket(bMeta) == nil
 		for _, b := range allBuckets {

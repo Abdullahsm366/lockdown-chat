@@ -10,7 +10,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
-	"fmt"
 	"math/big"
 	"net"
 	"sort"
@@ -132,7 +131,7 @@ func listen(port int) (net.Listener, int, error) {
 	var err error
 	for p := port; p < port+10; p++ {
 		var l net.Listener
-		if l, err = net.Listen("tcp", fmt.Sprintf(":%d", p)); err == nil {
+		if l, err = listenAlone(p); err == nil {
 			return l, l.Addr().(*net.TCPAddr).Port, nil
 		}
 	}

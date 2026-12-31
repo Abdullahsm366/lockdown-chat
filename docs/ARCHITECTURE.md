@@ -1,6 +1,6 @@
 # Architecture and user journeys
 
-By Abdullah sm. Status on 31 December 2026: this describes the code of server 0.7.0 and of the Android app 0.4.0. The help requests of server 0.8.0 are described in the [protocol](../server/docs/PROTOCOL.md). Official builds are on the Releases page.
+By Abdullah sm. Status on 31 December 2026: this describes the code of server 0.7.0 and of the Android app 0.4.0. The help requests of server 0.8.0 are described in the [protocol](../server/docs/PROTOCOL.md), and what later versions add in the [user guide](USER-GUIDE.md). Official builds are on the Releases page.
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. Every house can run a server, and no central server exists whose failure would stop the rest. It is not ready for everyday use. The apps have hardly been tried on real phones, no neighbourhood of real houses has been linked, and the known gaps are listed below.
 

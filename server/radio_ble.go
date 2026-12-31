@@ -31,7 +31,11 @@ type bleRadio struct {
 	a  *bluetooth.Adapter
 	mu sync.Mutex
 	at map[string]bluetooth.Address
+
+	all bool
 }
+
+func (r *bleRadio) hearAll() { r.all = true }
 
 func openRadio() (radio, error) {
 	r := &bleRadio{a: bluetooth.DefaultAdapter, at: map[string]bluetooth.Address{}}
@@ -43,6 +47,9 @@ func (r *bleRadio) Scan(ctx context.Context, found func(sighting)) error {
 	defer stop()
 	return r.a.Scan(func(_ *bluetooth.Adapter, s bluetooth.ScanResult) {
 		if !s.HasServiceUUID(bleService) {
+			if r.all {
+				found(sighting{Key: s.Address.String(), RSSI: int(s.RSSI), Name: s.LocalName(), Other: true})
+			}
 			return
 		}
 		addr := s.Address.String()

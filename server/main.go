@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version = "0.8.0"
+	version = "0.10.1"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
@@ -37,6 +37,9 @@ func main() {
 	err := run()
 	if err == nil && next != nil {
 		err = next.Do()
+	}
+	if err == nil && userNext != nil {
+		err = userNext()
 	}
 	if err != nil {
 		log.Print(err)
@@ -61,6 +64,8 @@ func run() error {
 	mdns := flag.Bool("discovery", true, "announce and find servers on the local network")
 	keep := flag.Int("keep-days", 7, "days to keep undelivered messages")
 	noBrowser := flag.Bool("no-browser", false, "do not open the control page")
+	mode := flag.String("mode", "", "user: messages for the person at this computer; server: the server")
+	userAt := flag.Int("user-port", userPort, "port of the page for messages, on this computer only")
 	helper := flag.String("helper", "", "internal: used by the program itself")
 	ver := flag.Bool("version", false, "print the version and stop")
 	flag.Parse()
@@ -74,6 +79,19 @@ func run() error {
 	if *keep < 1 {
 		return fmt.Errorf("keep-days must be 1 or more")
 	}
+	own := false // started with an option of the server
+	flag.Visit(func(f *flag.Flag) { own = own || f.Name != "mode" && f.Name != "user-port" && f.Name != "no-browser" })
+	if user, also := chooseMode(*mode, userDir(base), *data, own, *noBrowser); user {
+		if also {
+			if err := spawnSelf("-mode", "server", "-no-browser"); err != nil {
+				log.Print("server: ", err)
+			}
+		}
+		return runUser(userDir(base), *userAt, *noBrowser)
+	}
+	if !own { // the next start would not know this server's own options
+		openMessages = func() error { return alsoMessages(userDir(base)) }
+	}
 	if err := os.MkdirAll(*data, 0o700); err != nil {
 		return err
 	}
@@ -86,7 +104,7 @@ func run() error {
 		if rerr != nil {
 			return fmt.Errorf("server is already running, but its port is unknown: %w", rerr)
 		}
-		u := "http://127.0.0.1:" + strings.TrimSpace(string(raw)) + "/admin"
+		u := "http://localhost:" + strings.TrimSpace(string(raw)) + "/admin"
 		fmt.Println("Already running:", u)
 		if !*noBrowser {
 			openBrowser(u)
@@ -154,7 +172,7 @@ func run() error {
 		go mesh.up.ImportBeside(filepath.Dir(exe))
 		beside = filepath.Join(filepath.Dir(exe), "app.apk")
 	}
-	app := &App{exe: exe, apkBeside: beside, bridge: bridge, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
+	app := &App{exe: exe, apkBeside: beside, bridge: bridge, hotspot: &Hotspot{}, lock: newLock(st, hub.record), st: st, hub: hub, mesh: mesh, httpPort: p, tlsPort: tp, certFP: fp, apk: filepath.Join(*data, "app.apk")}
 	var once sync.Once
 	app.stop = func() { once.Do(func() { time.Sleep(300 * time.Millisecond); cancel() }) }
 	app.mdns, app.announce = &Discovery{app: app}, *mdns
@@ -215,7 +233,7 @@ func run() error {
 		}
 	})
 
-	admin := fmt.Sprintf("http://127.0.0.1:%d/admin", p)
+	admin := fmt.Sprintf("http://localhost:%d/admin", p)
 	fmt.Println("Control page (this computer only):", admin)
 	if addrs := localAddrs(); len(addrs) > 0 {
 		u := app.joinURL(addrs[0].IP)

@@ -29,10 +29,22 @@ const agoOf = (q) => { const m = Math.max(0, Math.round((timeOf(q) - bornAt(q)) 
 function sweepHelp() {
   let n = 0;
   for (const [key, q] of Object.entries(help)) {
-    if (timeOf(q) > bornAt(q) + (NEED.ended(q.s) || NEED.urgent(q.c) ? 8 * DAY : lifeOf(q))) { delete help[key]; n++; }
+    if (timeOf(q) > bornAt(q) + (NEED.ended(q.s) || NEED.urgent(q.c) ? 8 * DAY : lifeOf(q))) { delete help[key]; helpOver(q); n++; }
     else if (NEED.ended(q.s) && q.offers && needTime() - bornAt(q) > 2 * HOUR) { delete q.offers; n++; }
   }
   if (n) saveHelp();
+}
+
+// Whom I offered help is accepted only until their request ends or I withdraw. Whoever I write to after that stays.
+function helpOver(q) {
+  const was = q.lent;
+  delete q.lent;
+  if (!was) return;
+  const other = Object.values(help).find((x) => x !== q && x.from === q.from && x.my?.on && !NEED.ended(x.s));
+  if (other) { other.lent ||= was; return; }
+  delete accepted[q.from]; delete kept[q.from];
+  if (was !== "new") barred[q.from] = was;
+  save("accepted", accepted); save("cards", kept); save("barred", barred);
 }
 
 // ---- what arrives ----
@@ -40,12 +52,13 @@ function takeNeed(e, n) { // true once it is saved, or not worth keeping
   const key = e.from + "|" + n.r, old = help[key], self = e.from === myId();
   const q = { ...n, from: e.from, id: e.id, created: e.created, came: self ? needTime() : clock(), ...(self && { st: "stored", reach: 1 }) };
   if (old && (old.id === q.id || !NEED.beats(q, old, clock() + DAY)) || !old && gone(q)) return true;
-  if (old) for (const k of ["hid", "offers", "my", "met", "rang"]) if (old[k] !== undefined) q[k] = old[k];
+  if (old) for (const k of ["hid", "offers", "my", "met", "rang", "lent"]) if (old[k] !== undefined) q[k] = old[k];
   const before = { ...help }, first = !old && !NEED.ended(q.s);
   help[key] = q;
   if (!self) makeRoom(q);
-  if (first && help[key] && !msgs.some((x) => x.need === key)) { msgs.push({ id: e.id, from: e.from, to: "room", at: Math.min(e.created, clock()), need: key, ...(self && { mine: true }) }); keep(); }
+  if (first && help[key] && !msgs.some((x) => x.need === key)) { msgs.push({ id: e.id, from: e.from, to: "room", at: Math.min(e.created, clock()), text: n.place || n.details || NEED.name[n.c], need: key, ...(self && { mine: true }) }); keep(); }
   if (!saveHelp()) { help = before; warn(t("Browser storage is full, so the new message was not saved.")); return false; }
+  if (NEED.ended(q.s) && q.lent) { helpOver(q); saveHelp(); }
   if (help[key] && !self && !NEED.ended(q.s) && !stale(q) && !isBlocked(q) && !q.hid && (!old || NEED.urgent(q.c) && !q.rang)) alarm(key, q);
   drawPeople(); drawTalk();
   return true;
@@ -55,7 +68,7 @@ function makeRoom(q) {
   const done = NEED.ended(q.s), weight = (x) => (NEED.urgent(x.c) && !done ? 2 : 0) + (known(x.from) ? 1 : 0);
   const all = Object.entries(help).filter(([, x]) => NEED.ended(x.s) === done && !isMine(x)).sort(([, a], [, b]) => weight(a) - weight(b) || bornAt(a) - bornAt(b));
   const his = all.filter(([, x]) => x.from === q.from);
-  for (const [l, most] of [[his, done ? 20 : 3], [all, done ? 2000 : 500]]) for (const [key] of l.slice(0, Math.max(0, l.length - most))) delete help[key];
+  for (const [l, most] of [[his, done ? 20 : 3], [all, done ? 2000 : 500]]) for (const [key, x] of l.slice(0, Math.max(0, l.length - most))) { delete help[key]; if (x.lent) helpOver(x); }
 }
 
 function takeOffer(e, p) {
@@ -147,7 +160,7 @@ function newNeed() {
   help[key] = { from: myId(), r, v: 0, c: f.c, s: "open", place: cut(f.place, 80), details: cut(f.details, 240), ...(f.c !== "help" && f.c !== "general" && { n: f.n }) };
   view.form = null; view.at = "det"; view.key = key;
   publish(key, {});
-  msgs.push({ id: help[key].id, from: myId(), to: "room", at: clock(), mine: true, need: key }); keep();
+  msgs.push({ id: help[key].id, from: myId(), to: "room", at: clock(), mine: true, text: help[key].place || help[key].details || NEED.name[f.c], need: key }); keep();
   drawHead();
 }
 function finish(key) {
@@ -176,8 +189,10 @@ function sendOffer(key, on, eta, text) {
   const q = help[key], id = LDC.hex(LDC.randomBytes(16));
   const env = envelope(LDC.PRIVATE, q.from, { k: "offer", r: q.r, s: on ? "on" : "off", ...(on && eta && { eta }), ...(on && text && { text }) }, id);
   if (!env) { warn(explain("unknown_recipient")); return; }
-  accept(q.from); // they may answer
+  if (on && !accepted[q.from] && !q.lent) q.lent = barred[q.from] || "new"; // what they were before
+  if (on) accept(q.from); // they may answer until their request ends
   q.my = { on, id, env, st: "wait" };
+  if (!on) helpOver(q);
   saveHelp();
   if (ready) tell({ t: "send", env });
   draw();

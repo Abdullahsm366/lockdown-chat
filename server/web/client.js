@@ -445,11 +445,32 @@ function sendPayload(payload, extra) {
   return true;
 }
 
+// plainPicture draws a picture again, which leaves out what cameras write into the file: the place, the time and the
+// device. It gives nothing when the browser cannot do that.
+async function plainPicture(f) {
+  const type = f.type === "image/png" || f.type === "image/webp" ? f.type : "image/jpeg";
+  try {
+    const b = await createImageBitmap(f, { imageOrientation: "from-image" }), c = document.createElement("canvas");
+    c.width = b.width; c.height = b.height;
+    c.getContext("2d").drawImage(b, 0, 0);
+    b.close();
+    const out = await new Promise((ok) => c.toBlob(ok, type, 0.92));
+    if (!out || out.type !== type) return null;
+    return new File([out], type === f.type ? f.name : f.name.replace(/\.[^.]*$/, "") + ".jpg", { type });
+  } catch { return null; }
+}
+
 async function sendFile(f) {
   if (!ready) return warn(t("Not connected to the server right now."));
   if (f.size > 25 * 1048576 - 16) return warn(explain("too_large"));
   if (!f.size) return warn(t("The file is empty."));
   const chat = current;
+  if (/^image\/(?!gif|svg)/.test(f.type) || /\.(jpe?g|hei[cf]|avif|tiff?)$/i.test(f.name)) {
+    const plain = await plainPicture(f);
+    if (!plain && !confirm(t("The place and time of this picture could not be removed from the file. Send it anyway?"))) return;
+    if (plain) f = plain;
+    if (f.size > 25 * 1048576 - 16) return warn(explain("too_large"));
+  } else if ((/^video\//.test(f.type) || /\.(mp4|m4v|mov|3gp|3g2|mkv|avi|webm)$/i.test(f.name)) && !confirm(t("A video file can contain the place where it was taken. Send it?"))) return;
   warn(t("Uploading the file…"));
   try {
     const key = LDC.randomBytes(32), data = LDC.sealFile(key, new Uint8Array(await f.arrayBuffer()));

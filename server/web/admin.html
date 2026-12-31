@@ -14,12 +14,22 @@
     <img class="logo" src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat">
     <span class="grow"></span>
     <select class="lang" aria-label="Language"></select>
-    <button id="stop">Stop server</button>
+    <button id="stop" hidden>Stop server</button>
   </div>
   <div class="hero"><h1 id="name"></h1><p id="status" role="status"></p></div>
   <img class="scene" src="/art/scene.svg" alt="">
 </header>
-<main class="desk">
+<div id="gate" hidden><section class="panel" aria-labelledby="gH">
+  <svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+  <h2 id="gH">The control page is locked</h2>
+  <form id="gForm" class="stack"><label for="gPin" id="gLabel"></label><input type="password" id="gPin" class="ltr" maxlength="128" autocomplete="off"><button class="main">Unlock</button></form>
+  <p id="gErr" class="bad" role="alert" hidden></p>
+  <button id="gBio" hidden>Open with face or fingerprint</button>
+  <button id="gForgot" class="link">I forgot it</button>
+  <form id="gRec" class="stack" hidden><label for="gRc">Recovery code</label><input type="text" id="gRc" class="ltr" autocomplete="off"><button>Open and turn off the lock</button></form>
+  <p class="soft foot2">The server is running, and messages arrive.</p>
+</section></div>
+<main class="desk" hidden>
 <nav class="menu noprint" aria-label="Pages">
   <a href="#home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
   <a href="#requests"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18a9 9 0 100-18M12 8.500a3.500 3.500 0 100 7a3.500 3.500 0 100-7M5.700 5.700l3.800 3.800M14.500 14.500l3.800 3.800M18.300 5.700l-3.800 3.800M9.500 14.500l-3.800 3.800"/></svg>Requests<i id="needDot" hidden></i></a>
@@ -218,6 +228,38 @@
 </section>
 
 <section id="page-security" class="page two" hidden>
+  <section class="panel stack lockPanel" aria-labelledby="lkH">
+    <div class="lockTop"><h2 id="lkH">Lock the control page</h2><span class="grow soft" id="lkState" role="status"></span><button id="lkNow" class="main" hidden>Lock now</button></div>
+    <div class="ways">
+      <details class="way" id="lPin">
+        <summary><span class="dot"></span><b>PIN or password</b><span class="now"></span><button class="switch" role="switch" aria-label="PIN or password"></button></summary>
+        <div class="stack">
+          <form id="pinForm" class="stack">
+            <div class="row"><label class="choice"><input type="radio" name="pinKind" value="pin" checked><span>PIN</span></label><label class="choice"><input type="radio" name="pinKind" value="word"><span>Password</span></label></div>
+            <small id="pinRule"></small>
+            <div><label for="p1">Type it</label><input type="password" id="p1" class="ltr" maxlength="128" autocomplete="new-password"></div>
+            <div><label for="p2">Type it again</label><input type="password" id="p2" class="ltr" maxlength="128" autocomplete="new-password"></div>
+            <div id="pRecBox" class="stack"><label class="choice"><input type="checkbox" id="pRec"><span>I wrote the recovery code on paper<small>It is the only way in if you forget.</small></span></label>
+            <div><button type="button" id="pShow">Show me the recovery code</button></div></div>
+            <p id="pErr" class="bad" role="alert" hidden></p>
+            <div class="row"><button class="main" id="pOk"></button></div>
+          </form>
+          <div id="pinOn"><button id="pNew">Change it</button></div>
+        </div>
+      </details>
+      <details class="way" id="lBio">
+        <summary><span class="dot"></span><b>Face or fingerprint</b><span class="now"></span><button class="switch" role="switch" aria-label="Face or fingerprint"></button></summary>
+        <div class="stack">
+          <p>Windows or macOS checks it on this computer. This server never sees or stores your face or fingerprint.</p>
+          <small>Windows: set up Windows Hello in the Windows settings first. Face needs a camera made for Windows Hello. Without a suitable camera or reader, Windows asks for its own PIN. Linux: not available, use the PIN or password.</small>
+          <small>Turning this off erases it here only. The passkey named “Lockdown Chat” stays in the system or browser until you delete it there, and depending on their settings they may copy it to your account with their maker.</small>
+          <p id="bErr" class="bad" role="alert" hidden></p>
+        </div>
+      </details>
+    </div>
+    <div class="lockMore" id="lkMore" hidden><label for="after">Lock when not used for</label><select id="after"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">one hour</option></select></div>
+    <small>The lock is for this page only. While it is locked the server keeps running and messages arrive, also after a power cut. It does not stop someone who uses your own account on this computer and changes the program's files, so lock the computer too.</small>
+  </section>
   <section class="panel stack">
     <h2>Security log</h2>
     <small id="evNote"></small>
@@ -269,6 +311,11 @@
     <h2>Start-up</h2>
     <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake<small id="alwaysNote"></small></span></label>
       </section>
+  <section class="panel stack" id="messagesBox" hidden>
+    <h2>Messages from this computer</h2>
+    <p>Write to people from this computer too, with an account of your own. It opens in a new tab.</p>
+    <button id="openMessages">Open messages</button>
+  </section>
   <section class="panel stack">
     <h2>Updates</h2>
     <p id="upState" role="status"></p>
@@ -305,6 +352,12 @@
   </details>
   <div class="row"><button id="print">Print as a poster</button><button id="moreClose" class="main">Done</button></div>
 </dialog>
+<dialog id="sureBox"><form id="sureForm" class="stack">
+  <h2 id="sureH"></h2>
+  <input type="password" id="surePin" class="ltr" maxlength="128" autocomplete="off" aria-labelledby="sureH">
+  <p id="sureErr" class="bad" role="alert" hidden></p>
+  <div class="row"><button class="main">Continue</button><button type="button" id="sureNo">Cancel</button></div>
+</form></dialog>
 <footer class="foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 <script src="/lang.js"></script>
 <script src="/i18n.js"></script>

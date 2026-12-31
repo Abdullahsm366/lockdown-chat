@@ -99,10 +99,15 @@ Reserve the computer's address in the router's settings (DHCP). If the address c
 
 The data folder is `%AppData%\LockdownChatServer` on Windows, `~/Library/Application Support/LockdownChatServer` on macOS and `~/.config/LockdownChatServer` on Linux. It holds the server's keys. Do not send it to anyone.
 
+## Messages from this computer
+
+The same program can also be used to write to people, with an account on this computer. On a computer without a server it opens for messages at the first start. Next to a server, press "Open messages" in the settings of the control page. The two run separately, each with its own data. The page opens only on this computer. An account works on one device at a time for now, and there are no calls from the computer yet.
+
 ## Security
 
-The "Security" page of the control page has three things, for this computer only:
+The "Security" page of the control page has these things, for this computer only:
 
+- **The lock of the control page** is off until you turn it on. Choose a PIN or a password, and add face or fingerprint if you like; either one opens the page. The page locks by itself when it is not used, and while it is locked the server keeps running. Face and fingerprint work through Windows Hello or Touch ID, at the address `http://localhost`, not on Linux. After five wrong attempts you have to wait, longer each time. If you forget the PIN, the recovery code opens the page and turns the lock off. The lock keeps other people at this computer out of the page. It does not stop someone who uses your own account and changes the program's files.
 - **The security log** is always on: who joined, blocks, refused logins, changed rules, linked computers and updates. Entries are erased after 30 days.
 - **Calls and devices** is off until you turn it on: who called whom, when, for how long, voice or video, and the IP address, MAC address, model, system and app version of each login. Members are told in the app and must agree before they connect. Apps from before this version connect without being recorded, so the list is never complete. Calls and messages themselves are never recorded, and the server cannot read them.
 - **Stored data** is encrypted. On Windows the key is tied to your Windows account. **Write the recovery code down**: you need it after Windows is installed again, or on another computer. On macOS and Linux the key is a file in the data folder, so use the system's own disk encryption against theft.

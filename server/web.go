@@ -51,6 +51,7 @@ type App struct {
 	local     *LocalName
 	bridge    *Bridge
 	hotspot   *Hotspot
+	lock      *Lock
 	stop      func()
 	upMu      sync.Mutex
 	uploads   map[string]*blobPut // file id -> the PUT in progress
@@ -413,8 +414,8 @@ func (a *App) routes() http.Handler {
 	}
 	mux.HandleFunc("GET /admin", a.localOnly(a.html("admin.html")))
 	mux.HandleFunc("GET /admin/admin.js", page("admin.js"))
-	mux.HandleFunc("GET /admin/api/state", a.localOnly(a.adminState))
-	mux.HandleFunc("GET /admin/api/qr", a.localOnly(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /admin/api/state", a.unlocked(a.adminState))
+	mux.HandleFunc("GET /admin/api/qr", a.unlocked(func(w http.ResponseWriter, r *http.Request) {
 		text := ""
 		if r.URL.Query().Get("wifi") != "" {
 			if name, pass := a.wifiFor(r.URL.Query().Get("ip")); name != "" {
@@ -431,8 +432,10 @@ func (a *App) routes() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(png)
 	}))
-	mux.HandleFunc("POST /admin/update", a.localOnly(a.mesh.up.takeBundle))
-	mux.HandleFunc("POST /admin/api/{action}", a.localOnly(a.adminAction))
+	mux.HandleFunc("POST /admin/update", a.unlocked(a.mesh.up.takeBundle))
+	mux.HandleFunc("POST /admin/api/{action}", a.unlocked(a.adminAction))
+	mux.HandleFunc("GET /admin/lock", a.localOnly(a.lockView))
+	mux.HandleFunc("POST /admin/lock/{action}", a.localOnly(a.lockAction))
 	return headers(mux)
 }
 
@@ -464,8 +467,8 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	reply(w, obj{"requests": needs, "requestsOpen": open, "id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
-		"signal": a.signalView(), "always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
-		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "updates": a.mesh.up.View()})
+		"signal": a.signalView(), "always": s.Always, "messages": openMessages != nil, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
+		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "lock": a.lock.View(lockToken(r)), "updates": a.mesh.up.View()})
 }
 
 // needList shows the owner the requests that have not ended, and how many there are.
@@ -614,6 +617,10 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "recovery":
+		if err := a.lock.Sure(lockToken(r)); err != nil { // the code opens the lock for good
+			bad(err.Error())
+			return
+		}
 		if err = a.st.UpdateSettings(func(s *Settings) { s.CodeSeen = true }); err == nil {
 			a.hub.record.Add(Line{Kind: "code_shown"})
 			reply(w, obj{"code": recoveryCode(a.st.db.v.key)})
@@ -667,6 +674,16 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = a.st.UpdateSettings(func(s *Settings) { s.Always = in.On })
+	case "messages":
+		if openMessages == nil {
+			bad("unknown")
+			return
+		}
+		if err = openMessages(); err != nil {
+			log.Print("messages: ", err)
+			bad("denied")
+			return
+		}
 	case "address.ok":
 		err = a.st.UpdateSettings(func(s *Settings) { s.OldIP = "" })
 	case "settings":

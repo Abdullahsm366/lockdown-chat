@@ -18,12 +18,15 @@ import (
 // A fault in system code ends the helper and not the server.
 func runHelper(name string) error {
 	runtime.LockOSThread() // Windows ties its runtime to the thread that opened it
-	if name == "radio" {
+	if name == "radio" || name == "radio.all" {
 		r, err := openRadio()
 		if err != nil {
 			return err
 		}
-		if err := serveRadio(os.Stdin, os.Stdout, r); err != io.EOF {
+		if b, ok := r.(interface{ hearAll() }); ok && name == "radio.all" {
+			b.hearAll()
+		}
+		if err := serveRadio(os.Stdin, os.Stdout, r, name == "radio.all"); err != io.EOF {
 			return err
 		}
 		return nil

@@ -95,7 +95,7 @@ func runBridge(t *testing.T, b *Bridge, r radio) {
 	r1, w1 := io.Pipe()
 	r2, w2 := io.Pipe()
 	done := make(chan struct{}, 2)
-	go func() { serveRadio(r1, w2, r); w2.Close(); done <- struct{}{} }()
+	go func() { serveRadio(r1, w2, r, false); w2.Close(); done <- struct{}{} }()
 	go func() { b.attach(context.Background(), r2, w1); done <- struct{}{} }()
 	t.Cleanup(func() { w1.Close(); r2.Close(); <-done; <-done })
 }

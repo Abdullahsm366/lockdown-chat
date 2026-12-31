@@ -9,7 +9,9 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
-const ERR = { bad_key: t("The key is 16 letters and digits. Check it."), bad_addr: t("Enter a valid IP address, such as 192.168.1.20"), bad_name: t("Enter a name."), too_long: t("The network name or password is too long."),
+const ERR = { wrong_pin: t("That is not right."), wait: t("Too many wrong attempts. Wait a little."), wrong_code: t("This is not the recovery code of this server. Check it letter by letter."), code_first: t("Show the recovery code first, and write it on paper."),
+  pin_short: t("Use at least 6 digits, and only digits."), word_short: t("Use at least 8 characters."), pin_easy: t("This is easy to guess. Choose another."), bio_failed: t("It did not work. Try again."), cancelled: t("Nothing was changed."), bad_request: t("Something changed meanwhile. Try again."),
+  bad_key: t("The key is 16 letters and digits. Check it."), bad_addr: t("Enter a valid IP address, such as 192.168.1.20"), bad_name: t("Enter a name."), too_long: t("The network name or password is too long."),
   bad_ssid: t("The network name is empty or not accepted."), bad_password: t("This password is not accepted. Use 8 to 63 English letters or digits."),
   not_connected: t("The computer did not connect. Check the password, and that the network is near."), no_wifi: t("This computer has no working Wi-Fi."), wifi_off: t("Wi-Fi is turned off on this computer. Turn it on in the system, then try again."),
   enterprise: t("This network needs special settings. Connect to it from the system settings, and it will then show here."), unsupported: t("This system does not allow that."),
@@ -20,9 +22,31 @@ const ERR = { bad_key: t("The key is 16 letters and digits. Check it."), bad_add
   denied: t("The system refused. Do it from the system settings."), wifi_failed: t("That did not work. Details are in the server's log file."),
   location: t("Windows hides nearby networks until you allow location for desktop apps.") };
 
+// The key of the open lock stays in this tab. A cookie would go to every program on this computer that has a web page.
+let lockKey = sessionStorage.getItem("lock") || "", used = false, usedAt = Date.now(), gated = true;
+const keepKey = (key) => { lockKey = key || ""; if (key) sessionStorage.setItem("lock", key); else sessionStorage.removeItem("lock"); };
+for (const e of ["pointerdown", "keydown", "wheel", "input"]) addEventListener(e, () => { used = true; usedAt = Date.now(); }, { capture: true, passive: true });
+async function call(path, body) {
+  const h = { "X-LDC-Admin": "1" };
+  if (lockKey) h["X-LDC-Key"] = lockKey;
+  if (used) h["X-LDC-Used"] = "1";
+  used = false;
+  const r = await fetch(path, body === undefined ? { headers: h } : { method: "POST", headers: h, body });
+  if (r.status === 401 && !gated) location.reload(); // takes what was shown off the page too
+  return r;
+}
+async function post(path, body) { // asks for the PIN again when the server wants it
+  for (;;) {
+    const r = await call(path, JSON.stringify(body));
+    if (r.status !== 400) return r;
+    const code = (await r.text()).trim();
+    if (code !== "sure" || !await makeSure()) return { ok: false, status: 400, text: async () => code === "sure" ? "cancelled" : code };
+  }
+}
+
 async function ask(action, body) { // gives back the answer, or the error in words
   try {
-    const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
+    const r = await post("/admin/api/" + action, body);
     if (r.ok) return { ok: true, out: await r.json() };
     const code = (await r.text()).trim();
     return { code, text: ERR[code] || t("The request failed: {0}", code) };
@@ -31,7 +55,7 @@ async function ask(action, body) { // gives back the answer, or the error in wor
 function oops(text) { if (text && $("moreBox").open) $("moreBox").close(); $("oops").textContent = text; $("oops").hidden = !text; if (text) $("oops").scrollIntoView({ block: "center" }); }
 async function act(action, body = {}) {
   try {
-    const r = await fetch("/admin/api/" + action, { method: "POST", headers: { "X-LDC-Admin": "1" }, body: JSON.stringify(body) });
+    const r = await post("/admin/api/" + action, body);
     if (!r.ok) { const c = (await r.text()).trim(); oops(ERR[c] || t("The request failed: {0}", c)); return false; }
   } catch { oops(t("The server is not responding.")); return false; }
   oops("");
@@ -109,6 +133,7 @@ function draw() {
   $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
 
   drawNext(s);
+  $("messagesBox").hidden = !s.messages;
   $("always").checked = s.always;
   $("alwaysNote").textContent = s.system === "windows" ? t("After a power cut, it starts when someone signs in to Windows.") : t("After a power cut, it starts when someone signs in to this computer.");
   $("moved").hidden = !s.oldIP;
@@ -137,8 +162,8 @@ function draw() {
     if (key !== lastJoin) { // reload the images only when their content changes
       lastJoin = key;
       const v = Date.now();
-      $("qr").src = `/admin/api/qr?ip=${a.ip}&v=${v}`;
-      if (a.wifi) $("wifiQr").src = `/admin/api/qr?wifi=1&ip=${a.ip}&v=${v}`;
+      picture("qr", `/admin/api/qr?ip=${a.ip}&v=${v}`);
+      if (a.wifi) picture("wifiQr", `/admin/api/qr?wifi=1&ip=${a.ip}&v=${v}`);
     }
     $("wifiFig").hidden = !a.wifi;
     $("qrCap").textContent = a.wifi ? t("2. Then scan to open the chat") : t("Scan it with the phone's camera, on the same network");
@@ -185,6 +210,7 @@ function draw() {
   $("guardNote").textContent = s.guard === "plain" ? t("The key is a file in the same folder, which only this user account can open. It protects against a copied database file, but not against someone who takes the whole disk or folder. Turn on the system's own disk encryption for that.")
     : t("The key is tied to this Windows account. Someone who takes the disk or copies the folder cannot open the data. After Windows is installed again, or on another computer, you need the recovery code.");
   drawLogs();
+  drawLock(s);
   $("check").textContent = s.signal.check;
   drawUpdates(s);
   $("apk").textContent = s.updates.android ? t("Phones can get the Android app {0} from this server without internet.", s.updates.android.version) : s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, name its file app.apk and put it next to this program, or here: {0}", ltr(s.apkPath));
@@ -307,20 +333,35 @@ async function scan() {
   wifiSay(r.ok ? (nets.length ? "" : t("No nearby network was found.")) : r.text, false, r.code);
 }
 
+async function picture(id, url) {
+  const r = await call(url).catch(() => null);
+  if (!r || !r.ok) return;
+  const was = $(id).src;
+  $(id).src = URL.createObjectURL(await r.blob());
+  if (was.startsWith("blob:")) URL.revokeObjectURL(was);
+}
+
 async function refresh() {
   try {
-    const r = await fetch("/admin/api/state");
+    if (gated) {
+      const v = await (await call("/admin/lock")).json();
+      if (!v.open) { $("lost").hidden = true; return showGate(v); }
+    }
+    const r = await call("/admin/api/state");
     if (!r.ok) throw new Error(r.status);
+    if (gated) openGate();
     const was = state && state.version;
     state = await r.json();
     if (was && was !== state.version) { location.reload(); return; } // this page belongs to the earlier version
     $("lost").hidden = true;
     draw();
-  } catch { if (!stopped && !updating) $("lost").hidden = false; }
+  } catch { if (!stopped && !updating) { $("lost").hidden = false; if ($("gate").hidden) document.querySelector(".desk").hidden = false; } }
 }
 
 // ---- security page ----
-const REASON = { bad_code: t("Wrong join code"), join_closed: t("Tried to join while joining is closed"), rate_limited: t("Too many attempts"), bad_signature: t("Refused: the identity could not be proven"),
+const REASON = { lock_on: t("You turned on the lock of the control page"), lock_off: t("You turned off the lock of the control page"), lock_pin: t("The PIN or password of the control page was changed"),
+  lock_bio_on: t("Face or fingerprint was added to the lock"), lock_bio_off: t("Face or fingerprint was removed from the lock"), lock_wrong: t("Wrong PIN or password on the control page"), lock_rescued: t("The lock was turned off with the recovery code"),
+  bad_code: t("Wrong join code"), join_closed: t("Tried to join while joining is closed"), rate_limited: t("Too many attempts"), bad_signature: t("Refused: the identity could not be proven"),
   blocked_try: t("Blocked person tried to connect: {0}"), peer_refused: t("A computer with another network key was refused"), joined: t("Joined: {0}"), more_joined: t("More people joined from one address"),
   blocked: t("You blocked {0}"), unblocked: t("You unblocked {0}"), join_rule: t("Joining changed to: {0}"), code_changed: t("The join code was changed"), netkey_changed: t("The neighbourhood key was changed"),
   request_hidden: t("You hid a request of {0}"), request_shown: t("You showed a request of {0} again"),
@@ -389,6 +430,7 @@ $("addPeer").onclick = async () => { if (await act("peer.add", { addr: $("peer")
 $("addr").onchange = draw;
 $("signal").onchange = () => act("announce", { on: $("signal").checked }).then((ok) => { if (!ok) refresh(); });
 $("always").onchange = () => act("always", { on: $("always").checked }).then((ok) => { if (!ok) refresh(); });
+$("openMessages").onclick = () => act("messages");
 $("movedOk").onclick = () => act("address.ok");
 $("find").oninput = draw;
 $("scan").onclick = scan;
@@ -436,7 +478,7 @@ $("upFile").onchange = async () => {
   $("upFile").value = "";
   $("upPick").disabled = true;
   try {
-    const r = await fetch("/admin/update", { method: "POST", headers: { "X-LDC-Admin": "1" }, body: file });
+    const r = await call("/admin/update", file);
     const code = r.ok ? "" : (await r.text()).trim();
     oops(r.ok ? "" : ERR[code] || t("The request failed: {0}", code));
   } catch { oops(t("The server is not responding.")); }
@@ -465,6 +507,160 @@ $("stop").onclick = async () => {
     $("status").textContent = t("The server has stopped. To start it again, open the program.");
   }
 };
+// ---- the lock of this page ----
+let waitTimer = 0;
+const say = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+async function lock(action, body = {}) {
+  try {
+    const r = await post("/admin/lock/" + action, body);
+    if (!r.ok) { const code = (await r.text()).trim(); return { code, text: ERR[code] || t("The request failed: {0}", code) }; }
+    const out = await r.json();
+    if (out.key) keepKey(out.key);
+    return { ok: true, out };
+  } catch { return { code: "", text: t("The server is not responding.") }; }
+}
+const typeIt = (word) => word ? t("Type your password") : t("Type your PIN");
+function showGate(v) {
+  const first = $("gate").hidden;
+  $("gate").hidden = false; document.querySelector(".desk").hidden = true; $("stop").hidden = true;
+  $("name").textContent = v.name;
+  $("gLabel").textContent = typeIt(v.word);
+  $("gPin").inputMode = v.word ? "text" : "numeric";
+  $("gBio").hidden = !v.bio;
+  if (first) {
+    if (v.bio && location.hostname !== "localhost") { location.hostname = "localhost"; return; } // the browser checks a face or finger only there
+    $("gPin").focus({ preventScroll: true });
+  }
+  if (v.wait && !waitTimer) countDown(v.wait);
+}
+function openGate() {
+  gated = false; usedAt = Date.now(); noWait();
+  $("gate").hidden = true; document.querySelector(".desk").hidden = false; $("stop").hidden = false;
+}
+function noWait() { clearInterval(waitTimer); waitTimer = 0; $("gForm").querySelector("button").disabled = false; }
+function countDown(sec) {
+  const end = Date.now() + sec * 1000;
+  const tick = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left > 0) say("gErr", t("Too many wrong attempts. Try again in {0}.", ltr(span(left)))); else { noWait(); say("gErr", ""); }
+  };
+  noWait(); $("gForm").querySelector("button").disabled = true;
+  waitTimer = setInterval(tick, 500); tick();
+}
+$("gForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (waitTimer) return;
+  const r = await lock("open", { pin: $("gPin").value });
+  $("gPin").value = "";
+  say("gErr", r.ok ? "" : r.text);
+  refresh();
+};
+$("gBio").onclick = async () => { const text = await passkey(false); if (text) { noWait(); say("gErr", text); } refresh(); };
+$("gForgot").onclick = () => { $("gRec").hidden = !$("gRec").hidden; if (!$("gRec").hidden) $("gRc").focus(); };
+$("gRec").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await lock("rescue", { code: $("gRc").value });
+  if (r.ok) $("gRc").value = ""; else { noWait(); say("gErr", r.text); }
+  refresh();
+};
+let sureAsk = null;
+function makeSure() {
+  $("sureH").textContent = typeIt(state.lock.word); $("surePin").value = ""; say("sureErr", "");
+  $("surePin").inputMode = state.lock.word ? "text" : "numeric";
+  $("sureBox").showModal();
+  return new Promise((done) => { sureAsk = done; });
+}
+$("sureForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await lock("open", { pin: $("surePin").value });
+  $("surePin").value = "";
+  if (!r.ok) return say("sureErr", r.text);
+  const done = sureAsk; sureAsk = null;
+  $("sureBox").close();
+  if (done) done(true);
+};
+$("sureNo").onclick = () => $("sureBox").close();
+$("sureBox").onclose = () => { if (sureAsk) sureAsk(false); sureAsk = null; };
+
+const from64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), to64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+async function passkey(fresh) { // gives back what went wrong, or nothing
+  if (!window.PublicKeyCredential || fresh && !await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) return t("This browser finds no face or fingerprint check that is ready on this computer. Set it up in the system first, or try Chrome or Edge.");
+  const q = await lock("ask", { new: fresh });
+  if (!q.ok) return q.text;
+  const challenge = from64(q.out.challenge), ids = q.out.ids.map((id) => ({ type: "public-key", id: from64(id), transports: ["internal"] }));
+  let bio;
+  try {
+    if (fresh) {
+      const c = await navigator.credentials.create({ publicKey: { challenge, rp: { id: "localhost", name: "Lockdown Chat" }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: state.name, displayName: state.name },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], attestation: "none", excludeCredentials: ids, timeout: 120000,
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" } } });
+      bio = { id: to64(c.rawId), client: to64(c.response.clientDataJSON), auth: to64(c.response.getAuthenticatorData()), key: to64(c.response.getPublicKey()) };
+    } else {
+      const c = await navigator.credentials.get({ publicKey: { challenge, rpId: "localhost", allowCredentials: ids, userVerification: "required", timeout: 120000 } });
+      bio = { id: to64(c.rawId), client: to64(c.response.clientDataJSON), auth: to64(c.response.authenticatorData), sig: to64(c.response.signature) };
+    }
+  } catch (e) { return e.name === "InvalidStateError" ? t("It is already on for this browser.") : t("The system did not confirm it. Try again."); }
+  const r = await lock(fresh ? "bio.on" : "open.bio", { bio });
+  return r.ok ? "" : r.text;
+}
+
+let changing = false;
+function drawLock(s) {
+  const l = s.lock;
+  way("lPin", l.on, l.on ? l.word ? t("On: password") : t("On: PIN") : t("Off. Start with this."));
+  way("lBio", l.bio, l.bio ? t("On") : l.on ? t("Off") : t("After the PIN or password"));
+  $("lBio").classList.toggle("no", !l.on); $("lBio").querySelector(".switch").disabled = !l.on;
+  for (const [id, on] of [["lPin", l.on], ["lBio", l.bio]]) $(id).querySelector(".switch").setAttribute("aria-checked", on);
+  $("lkState").textContent = !l.on ? t("Off. Whoever uses this computer can open this page.") : l.bio ? t("On. Either way opens it.") : t("On.");
+  $("lkNow").hidden = $("lkMore").hidden = !l.on;
+  if (document.activeElement !== $("after")) $("after").value = l.minutes;
+  $("pinForm").hidden = l.on && !changing; $("pinOn").hidden = !$("pinForm").hidden;
+  $("pRecBox").hidden = l.on;
+  $("pOk").textContent = l.on ? t("Save") : t("Turn on the lock");
+  pinRule();
+}
+const isWord = () => document.querySelector("input[name=pinKind]:checked").value === "word";
+function pinRule() {
+  $("pinRule").textContent = isWord() ? t("At least 8 characters.") : t("At least 6 digits.");
+  $("p1").inputMode = $("p2").inputMode = isWord() ? "text" : "numeric";
+}
+document.querySelectorAll("input[name=pinKind]").forEach((x) => { x.onchange = pinRule; });
+$("pinForm").oninput = () => say("pErr", "");
+$("pShow").onclick = async () => { if ($("codeText").hidden) await $("codeShow").onclick(); $("codeText").scrollIntoView({ block: "center" }); };
+$("pinForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if ($("p1").value !== $("p2").value) return say("pErr", t("The two are not the same."));
+  if (!state.lock.on && !$("pRec").checked) return say("pErr", t("Write the recovery code first, then tick the box."));
+  const r = await lock("pin", { pin: $("p1").value, word: isWord() });
+  say("pErr", r.ok ? "" : r.text);
+  if (!r.ok) return;
+  $("p1").value = $("p2").value = ""; $("pRec").checked = changing = false; $("lPin").open = false;
+  if (!$("codeText").hidden) $("codeShow").onclick(); // it opens the lock
+  refresh();
+};
+$("pNew").onclick = () => { changing = true; drawLock(state); $("p1").focus(); };
+$("lPin").querySelector(".switch").onclick = async (e) => {
+  e.preventDefault();
+  if (!state.lock.on) { $("lPin").open = true; $("p1").focus(); return; }
+  if (!confirm(t("Turn off the lock? The PIN or password and the fingerprint are erased."))) return;
+  const r = await lock("off");
+  if (r.ok) keepKey(""); else if (r.code !== "cancelled") oops(r.text);
+  changing = false;
+  refresh();
+};
+$("lBio").querySelector(".switch").onclick = async (e) => {
+  e.preventDefault();
+  if (state.lock.bio) { const r = await lock("bio.off"); if (!r.ok && r.code !== "cancelled") oops(r.text); }
+  else if (location.hostname !== "localhost") { location.href = `http://localhost:${location.port}/admin#security`; return; }
+  else { const text = await passkey(true); say("bErr", text); $("lBio").open = !!text; }
+  refresh();
+};
+$("lBio").querySelector("summary").addEventListener("click", (e) => { if (!state || !state.lock.on) e.preventDefault(); });
+$("after").onchange = async () => { const r = await lock("after", { minutes: +$("after").value }); if (!r.ok && r.code !== "cancelled") oops(r.text); $("after").blur(); refresh(); };
+async function shut() { await call("/admin/lock/leave", "{}").catch(() => {}); keepKey(""); location.reload(); }
+$("lkNow").onclick = shut;
+setInterval(() => { if (!gated && !stopped && state && state.lock.on && Date.now() - usedAt > state.lock.minutes * 60000) shut(); }, 5000);
+
 $("nextGo").onclick = () => nextDo && nextDo();
 addEventListener("hashchange", show);
 show();

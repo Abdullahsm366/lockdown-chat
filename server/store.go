@@ -152,17 +152,18 @@ func (s Settings) PublicName() string {
 }
 
 type Store struct {
-	db      *DB
-	old     *bolt.DB // the data of the version before, until this one has proved itself
-	oldMu   sync.Mutex
-	dir     string
-	blobDir string
-	maxLog  int64 // past this, only small envelopes are accepted
-	keep    time.Duration
-	id      string
-	key     ed25519.PrivateKey
-	mu      sync.RWMutex
-	set     Settings
+	db       *DB
+	old      *bolt.DB // the data of the version before, until this one has proved itself
+	oldMu    sync.Mutex
+	dir      string
+	blobDir  string
+	pageSize int   // read once: asking while the file grows can end the program
+	maxLog   int64 // past this, only small envelopes are accepted
+	keep     time.Duration
+	id       string
+	key      ed25519.PrivateKey
+	mu       sync.RWMutex
+	set      Settings
 
 	needV    atomic.Uint64 // changes with the help requests
 	needMu   sync.Mutex
@@ -882,7 +883,7 @@ func (s *Store) LogSize() int64 {
 	if err != nil {
 		return 0
 	}
-	return fi.Size() - int64(s.db.Stats().FreePageN)*int64(s.db.Info().PageSize)
+	return fi.Size() - int64(s.db.Stats().FreePageN)*int64(s.pageSize)
 }
 
 // Known tells whether this envelope is already stored here.

@@ -59,7 +59,7 @@ func startNode(t testing.TB, dir, addr, key string, peers ...string) *tnode {
 		t.Fatal(err)
 	}
 	hub.bridge = b0
-	n := &tnode{App: &App{bridge: b0, hotspot: &Hotspot{}, st: st, hub: hub, mesh: mesh, certFP: fp, apk: dir + "/app.apk"}, dir: dir, addr: tl.Addr().String(), http: l.Addr().String()}
+	n := &tnode{App: &App{bridge: b0, hotspot: &Hotspot{}, lock: newLock(st, hub.record), st: st, hub: hub, mesh: mesh, certFP: fp, apk: dir + "/app.apk"}, dir: dir, addr: tl.Addr().String(), http: l.Addr().String()}
 	n.mdns = &Discovery{app: n.App}
 	srv := &http.Server{Handler: n.routes()}
 	ssrv := &http.Server{Handler: headers(n.appRoutes()), TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"http/1.1"}}}
