@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 9. Server 0.6.0 implements it, apart from calls and push-to-talk, which live in the apps. Draft 9 says when a server uses slow radios (section 5), adds a login signature that names the certificate (section 3), changes how servers use `upto` (section 5), and describes how a server makes itself known (`BEACON.md`). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 10. Server 0.7.0 implements it, apart from calls and push-to-talk, which live in the apps. Draft 10 adds message requests (section 4). They are a rule for apps and add nothing to the network. It also adds the record of calls and devices that a server's owner can turn on, and how its members are told (section 3), and hidden mode (section 4). Draft 9 said when a server uses slow radios (section 5), added a login signature that names the certificate (section 3), changed how servers use `upto` (section 5), and described how a server makes itself known (`BEACON.md`). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -80,7 +80,7 @@ One envelope per HPKE context, so the sequence number is always zero. Resend the
   - It stays in both phones' message history until the message is deleted, like any other message.
 - `{"k":"receipt","ids":[message id in hex,...]}`, only inside type 2.
 
-The recipient's app sends a receipt after it has stored a type 1 message. Types 2 and 3 get none. The recipient encrypts and signs the receipt, so a server cannot forge "received".
+The recipient's app sends a receipt after it has stored a type 1 message from someone it has accepted (section 4, "Message requests"). Types 2 and 3 get none. The recipient encrypts and signs the receipt, so a server cannot forge "received".
 
 **Files:** a new random key for each file, then `ChaCha20-Poly1305(key, zero nonce, empty aad, whole file)`. The result is what gets uploaded, at most 25 MiB. Because one tag covers the whole file, it opens only when all of it has arrived. Compress video on the phone before uploading.
 
@@ -140,6 +140,31 @@ From the phone:
 - `{"t":"send","env":b64}`: accepts any correctly signed envelope, **also from someone else**, so that a phone can hand over what it carried by Bluetooth. Resend the same bytes until `stored` arrives. Repeats do no harm.
 - `{"t":"ack","seq":n}`
 - `{"t":"blob.new","req":"any text","size":n}`
+
+### The record of calls and devices
+
+The owner of a server can turn on a record of who called whom and from which device. It is off until the owner turns it on, and **this record holds nothing about a person whose app has not told them**.
+
+- While it is on, `hello` has `"log":{"v":1,"days":30}`. Without `log` there is no record.
+- **Before joining,** and before the first connection after the owner turned it on, the app shows what is recorded and who sees it, and the person chooses to go on or to leave. Suggested text:
+  "The owner of this server keeps a record of its members for {days} days: who calls whom, when, for how long, and whether it was voice or video; and for each connection the time, the IP and MAC address, and the phone's model, system and app version. The content of calls and messages is not recorded and the server cannot read it. Neighbouring servers do not get this record."
+- After the person agrees, the app sends in `auth`, on every connection to this server, what it showed them: `"log":{"v":1,"days":30}`. With it goes `"device":{"os":"Android 16","model":"Pixel 9","app":"0.4.0"}`. Each value has at most 40 characters and may be missing. Send nothing else that identifies the phone: no serial number, advertising id, phone number or IMEI. Without `log` in `hello`, send neither field.
+- The app remembers the agreement for each `serverId` with `v` and `days`, and asks again if `v` changes or `days` grows.
+- When the owner turns the record on or off, the server sends `{"t":"log","log":{"v":1,"days":30}}`, or `"log":null`, to those connected. The app shows the text. If the person agrees it sends `{"t":"log.ok","log":{"v":1,"days":30},"device":{...}}`, and otherwise it disconnects.
+- The server records a person only if `v` is its own and `days` is not less than its own. A person who does not agree does not connect. If an app connects without `log`, the server lets it in without recording, so the owner's list is never complete, and the control page says so.
+- While connected to such a server the app shows a lasting sign, for example "This server records calls", which opens the same text.
+- An app from before draft 10 ignores all this. The server lets it in and records neither its calls nor its device.
+
+What the server does with it:
+
+- **A call** is recorded when at least one of the two is connected to this server and that person's app sent `log`. If the other person is on another server or was not told, only "someone else" stands in their place. The server cannot see inside a call. It takes one from the traffic: media or reports in both directions make a call, any video makes it a video call, and signals for more than 3 seconds without media in return make an unanswered one. The kind byte of a `live` frame is not encrypted, so push-to-talk, which goes one way and has no reports, is not taken for a call.
+- Private messages are not in this record.
+- The MAC address comes from the network's own address table and is often missing. Android and iPhone usually show each Wi-Fi network a random one, so it does not prove which phone it was.
+- `device` is what the phone says about itself and proves nothing. The server removes control and direction characters and shows it as plain text.
+- Repeated entries are joined into one line with a count, and each person and address has a limit, so that a flood does not push out the rest.
+- The record stays on this server, encrypted on its disk, and is never copied to neighbours. Only the control page on the server's own computer shows it. Each entry carries the time at which it is erased, `days` after it was written, and the owner can erase all at once.
+
+Apart from this, **every server keeps a security log** for its owner for 30 days, also about people who were not asked: who joined, who was blocked and unblocked, refused logins with their IP address, linked computers, changed rules and updates. It is not copied to neighbours either. The first screen of the app says so in one line: "Every server keeps a security log for its owner for 30 days: who joined, who was blocked, and refused logins with their IP address."
 
 ### A phone that carries mail
 
@@ -258,6 +283,72 @@ Hold the button, speak, and the other person hears it at once. There is no ringi
 - One voice at a time in each direction. During a call, ignore `ptt`.
 - If both speak at once, both are heard. Two people do not need a turn system. A group would, and this version does not cover groups.
 
+### Message requests: who may write to me
+
+Everything here is decided on the device of the person who receives. There is no new message on the network, and no server learns the choice. It covers every path alike: a server, Bluetooth, a radio or a courier.
+
+**A person is accepted** when at least one of these is true:
+
+- I sent them a private message or called them.
+- I scanned their code from their own screen.
+- I accepted their request.
+- We had a private conversation on this device when the app got this rule. This is decided once, at the update. A stranger who wrote while the setting was `everyone` is not accepted by that.
+
+Being a member of the same server, being in the public room, or being near does not count. Keep the accepted as a list of its own, so that deleting old messages does not make them strangers again.
+
+**The setting "Who can write to me?"** has three values: `everyone`, `ask` (the default) and `nobody` (no one new). It concerns only people who are not accepted.
+
+**With `ask`, what a stranger sends becomes a request:**
+
+1. Take the message from the network as usual: `ack` to a server and `ACKS` or `ack.for` on other paths, at once. Otherwise it would be delivered again and again. This is done in the same way and at the same moment whether the message is kept, is over a limit, or comes from someone refused or blocked, so that the acknowledgement tells nothing. An app that sees an acknowledgement for its own message stops sending it again, and shows the person nothing.
+2. Send **no receipt** (type 2) yet.
+3. Show it apart from the conversations, under "Requests": the name, the first characters of the identity, a warning if someone accepted has the same name ("This is a different person"), and the text as plain text without links that can be pressed. For a voice message, a file, a picture or a Wi-Fi password show only the kind and the size. Do not download, play, open or preview anything, and do not show `thumb`.
+4. No ringing. At most one silent notification for each person, without the content.
+5. A call from a stranger does not ring and gets no answer of any kind, neither `ringing` nor `reject` nor `busy`. The caller's app ends it after 45 seconds as "no answer". It appears inside the request as a missed call. Ignore `ptt` from a stranger. The recording that follows is an ordinary message and falls under this rule.
+
+**Limits:** 50 people, and of each the first 5 messages. Identities cost nothing, so at most 35 of the 50 may be newcomers, meaning people whose card this device got less than a day ago. When those places are taken, a further newcomer replaces the oldest one, and someone known for longer also replaces a newcomer when all 50 are taken. What does not fit is taken from the network and dropped, without a receipt later. An app may also limit the space that all requests take together, but not below 1 MB. A request is deleted after 30 days. The requests screen says how many were dropped.
+
+**The answer:**
+
+- **Accept:** the person is accepted, the messages move into a conversation, and their receipts go out now.
+- **Refuse:** delete the request and drop what this person sends later in private.
+- **Block:** the same as refuse, and also hide what the person writes in the public room.
+- Writing to a refused person lifts the refusal. Someone blocked must be unblocked first.
+- The settings show the refused and the blocked in one list, and each can be undone. After that the person is a stranger again, or accepted if they were before.
+
+**With `nobody`,** messages and calls from strangers are taken from the network and dropped, and no request appears.
+
+**The sender is told nothing.** Pending, refused, blocked and `nobody` look the same: the message stays at "stored on the server", because no receipt comes. Do not send an error or a hint. The sender's app may say under any first message to a new person: "They will see this as a request. 'Received' appears once they accept." This does not hide everything: someone who sees the other person connected and gets no receipt can guess that they were not accepted, and someone who reads the acknowledgements on the network knows that the device took the message.
+
+A block by the owner of a server is something else: it closes that server to a person, for everyone there.
+
+### Hidden mode
+
+A person can turn on hidden mode: they write and call, and nobody can discover them. It hides from discovery and not from the people they contact, nor from whoever runs a server. It is off until the person turns it on.
+
+**On servers:**
+
+- A server that knows hidden mode has `"hide":1` in `hello`. The app then adds `"hide":true` to `auth`. While connected it can send `{"t":"hide","on":true|false}`.
+- If `hello` lacks it, the server is older and would list the person. A hidden app does not log in there by itself: it says so and lets the person choose.
+- The server does not send a hidden person's card in `members`, does not write it to the log that neighbours copy, and leaves the person out of `presence`, of `area` and of what it tells neighbours and radios. `path` and call signals to a hidden person are answered with `not_online`, exactly as for someone who is away.
+- When a person turns the mode on, nothing announces it. Whoever has their card already keeps it and sees them as away. Neighbours forget a card after 30 days.
+
+**What a hidden person sends:**
+
+- Because servers do not hand out the card, the app puts it inside the encrypted text: `"card":{...}` as an extra field in type 1 and type 2, and in `offer` and `accept`. Whoever receives it checks its signature, that its `signKey` is the sender of the envelope, and that its `ts` is not older than the card they have. Then they keep it with the conversation. Every app from draft 10 must read this field, also when it is not hidden itself.
+- The receiver sees the name and the identity as with anyone else, and message requests, refusing and blocking apply in the same way. There is no anonymous sending.
+- Do not write to the public room while hidden, because that shows the identity to everyone. Offer to leave hidden mode first.
+
+**How answers come back:**
+
+- Messages wait on the servers as usual. A server accepts an envelope for someone it does not know if that person has written to its sender and the message is still held there (`keepDays`). Whoever has the card from before can always write through a server that still knows it.
+- A call **from** a hidden person works in both directions: servers remember the way back for 60 seconds after each frame.
+- A call **to** a hidden person: the caller is told `not_online` as if they were away. The signal is still passed on when both are on the same server, so the hidden person's app can show a missed call, without ringing and without answering. The person may call back.
+
+**Without a server:** a hidden phone advertises nothing: no Bluetooth advertising, no `_lockdownpeer`, no Wi-Fi Direct or Aware, no name and no lasting identifier. It accepts no direct links, opens none by itself and does not ask others to carry its mail, because each link begins with the card. So it does not pass on other people's mail either. It may listen and may ask for servers, because that question holds only a random number. If the person connects to one particular phone or computer themselves, that device sees who they are: say so first.
+
+**Say this when the person turns it on:** "Others will not find you on the radar or in the member list, and you will look away to people who know you. People you write to or call see your name. The owner of the server still sees you in the member list and in its records, and servers see who you write to. Your phone will not pass on other people's messages while hidden."
+
 ### The three levels
 
 Each side sends a JSON report every second: `{"loss":share of audio lost,"late":ms,"kbps":received,"level":"video|voice|chat"}`. `late` is how much slower frames arrive than the fastest one of the last 30 seconds, so the clocks do not need to agree.
@@ -331,14 +422,25 @@ An `app.apk` that the owner put on the server stays the one that phones download
 
 **The app** checks the package name, the version code, and that the signing certificate is its own, then gives the package to Android, which asks the user.
 
-**The server** installs only when its owner presses the button on the control page. It unpacks the new program beside the present one, runs it once with `-version`, closes, and renames it into the same place, so firewall rules and the automatic start stay valid. If the new one does not come up within 90 seconds, the earlier one is put back. The earlier one is kept until the new one has run for 10 minutes; if the new one is started more than 4 times without getting that far, the earlier one comes back by itself. A version must therefore leave data that the version before it can still read.
+**The server** installs only when its owner presses the button on the control page. It unpacks the new program beside the present one, runs it once with `-version`, closes, and renames it into the same place, so firewall rules and the automatic start stay valid. If the new one does not come up within 90 seconds, the earlier one is put back. The earlier one is kept until the new one has run for 10 minutes; if the new one is started more than 4 times without getting that far, the earlier one comes back by itself. A version must therefore keep what the version before it can read until those 10 minutes are over (0.7.0 does this with a copy). After that, going back from 0.7.0 to an earlier version is not possible.
 
-## 7. Known security limits
+## 7. What a server keeps on its disk
+
+From 0.7.0 the database (`server2.db`) is encrypted. Before that it was not.
+
+- Every value is sealed with AES-256-GCM, a new random 96-bit nonce for each write, and its place (table and key) as associated data, so that a value moved elsewhere does not open. Ids of people and servers inside keys are encrypted so that the same id gives the same bytes. That includes names, settings with the join code, network key and Wi-Fi password, the public room, the server's own keys and certificate, all logs, and who has mail from whom.
+- **Not encrypted:** the number and size of entries, positions in the logs, message ids, the names and sizes of uploaded files (their content is encrypted by the sender, and the names are random), the update files, `app.apk`, and the technical log file `server.log`, which begins anew at each start.
+- **The key** is in `data.key`. On Windows it is protected by the user account (DPAPI): someone who copies the folder, or takes the disk without knowing the Windows password, cannot open it. On macOS and Linux it is a plain file that only the user can read. There it protects a copy of the database alone, and **not** someone who takes the whole folder or the whole computer. Full-disk encryption does that.
+- It never protects against a program or a person who is already signed in as this user, because the server has to start by itself after a power cut.
+- **If the key is lost,** or the folder is moved to another Windows account, the server stops with a message and changes nothing. It never makes a new identity on top of data that is there. The control page shows a recovery code of 56 characters. Written into `recovery.txt` in the folder, it restores the key. Once the data has opened, the server writes over that file and deletes it, because it would open the data for anyone who copies the folder.
+- **Moving old data:** the first start copies `server.db` into a new file, syncs it, and only then gives it its name, so a power cut leaves the old data as it was. The old file stays for the first 10 minutes for the way back, then it is written over and deleted. On an SSD, parts of it can survive that.
+
+## 8. Known security limits
 
 - Whoever has the update key can offer a program to every device. It is kept outside the code. Losing it means that people must install the next version by hand.
 - An update that a device refuses is not reported to anyone.
 - The join rule protects one server, not the neighbourhood. Whoever joins through an open server cannot enter a server with a code, but can still read and write the public room that all linked servers share, and can write to its members.
-- A server sees who writes to or calls whom, and when. It does not see private content.
+- A server sees who writes to or calls whom, and when. It does not see private content. Its owner can turn on a record of calls and devices (section 3). The server program tells members, but a changed program could record without telling them.
 - Everyone who holds the network key is trusted to run the network. They can flood it, claim that a person is present, or drop messages. They cannot read private messages or forge anyone's.
 - Someone who breaks into a recipient's device reads what is on it, and any recorded messages from about the last 37 days (the life of the keys). Older ones are protected because the keys were erased. This is coarser than Signal's Double Ratchet, which changes keys with every message. It was chosen because it needs no session and no answer from the other side, so it works when an envelope arrives by several paths or days later.
 - Ed25519 signatures are classical. A future quantum computer could impersonate an identity at that time, but could not decrypt today's messages.

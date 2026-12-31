@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version = "0.6.0"
+	version = "0.7.0"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
@@ -96,7 +96,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer st.db.Close()
+	defer st.Close()
 	if f, err := os.OpenFile(filepath.Join(*data, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 		defer f.Close()
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
@@ -119,7 +119,7 @@ func run() error {
 		return err
 	}
 
-	cert, fp, err := loadCert(*data)
+	cert, fp, err := loadCert(st)
 	if err != nil {
 		return err
 	}
@@ -144,6 +144,7 @@ func run() error {
 		return err
 	}
 	hub.bridge = bridge
+	hub.record.Started()
 	hub.radios = newRadios(hub)
 	if err := mesh.up.Load(); err != nil {
 		return err
@@ -180,6 +181,7 @@ func run() error {
 		})
 	}
 	links.Go(func() { bridge.Run(ctx) })
+	links.Go(func() { hub.record.Run(ctx.Done()) })
 	links.Go(func() { hub.radios.Run(ctx) })
 
 	srv := &http.Server{Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
@@ -207,6 +209,11 @@ func run() error {
 	}()
 
 	mesh.up.Started(exe)
+	time.AfterFunc(wellAfter, func() {
+		if err := st.Settle(); err != nil {
+			log.Print("old data: ", err)
+		}
+	})
 
 	admin := fmt.Sprintf("http://127.0.0.1:%d/admin", p)
 	fmt.Println("Control page (this computer only):", admin)

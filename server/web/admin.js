@@ -81,6 +81,7 @@ function drawNext(s) {
     : !s.members.length ? [t("Scan the code with your phone"), t("Write a name on the phone, and it joins."), "", null]
     : fresh ? [t("Version {0} is ready", fresh && s.updates.server.version), t("Messages stay saved."), t("See the update"), go("options")]
     : !s.always ? [t("Keep the server running"), t("It starts with the computer and does not let it sleep."), t("Turn it on"), () => act("always", { on: true })]
+    : s.guard !== "plain" && !s.codeSeen ? [t("Write down the recovery code"), t("Without it, the data is lost if Windows is installed again."), t("Show it"), go("security")]
     : !s.links.length ? [t("Link a neighbour's computer"), t("Each linked home carries messages further."), t("Link"), go("neighbours")]
     : ["", "", "", null];
   $("next").hidden = !text;
@@ -94,9 +95,10 @@ function way(id, on, now) {
   $(id).querySelector(".now").textContent = now;
 }
 function show() {
-  const at = ["home", "people", "network", "neighbours", "options"].find((p) => "#" + p === location.hash) || "home";
+  const at = ["home", "people", "network", "neighbours", "security", "options"].find((p) => "#" + p === location.hash) || "home";
   document.querySelectorAll(".page").forEach((p) => { p.hidden = p.id !== "page-" + at; });
   document.querySelectorAll(".menu a").forEach((a) => { if (a.hash === "#" + at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  drawLogs();
 }
 
 function draw() {
@@ -165,7 +167,7 @@ function draw() {
   $("count").textContent = t("({0} in the neighbourhood)", s.members.length);
   fill("members", list.slice(0, 100).map((m) => item(m.name, m.online, () => {
     if (confirm(t("Block {0} on this server? They can still use other servers.", m.name))) act("block", { id: m.id });
-  }, t("Block"), m.online ? "" : ago(m.seen))), t(q ? "No one with this name." : "No one has joined yet."));
+  }, t("Block"), [m.hidden ? t("hidden from others") : "", m.online ? "" : ago(m.seen)].filter(Boolean).join(" · "))), t(q ? "No one with this name." : "No one has joined yet."));
   if (list.length > 100) $("members").append(el("li", "soft", t("Showing 100 people. Use search for the rest.")));
   const top = [...s.members].sort((x, y) => y.online - x.online || y.seen - x.seen).slice(0, 6);
   $("hPeople").replaceChildren(...top.map((m) => { const li = item(m.name, m.online, null, ""); li.append(el("small", "", m.online ? t("connected") : ago(m.seen))); return li; }), ...(top.length ? [] : [el("li", "soft", t("No one has joined yet."))]));
@@ -177,6 +179,11 @@ function draw() {
   $("signal").checked = s.signal.on; $("signal").disabled = !s.signal.possible;
   $("signalNow").textContent = !s.signal.possible ? t("Broadcasting was turned off when the program was started.") : !s.signal.on ? t("Off. Phones join by the code or by typing the address, and linked computers may need this one's address too.")
     : t("Broadcasting now: {0}", [s.hideName ? "Lockdown Chat" : s.name, ...s.addrs.slice(0, 2).map((x) => x.ip)].join(" · ")) + (btOn(s) ? " " + t("Also over Bluetooth, if this computer's Bluetooth can advertise.") : "");
+  $("record").checked = s.record;
+  $("evNote").textContent = t("Always on. Entries are erased after {0} days, and stay on this computer.", s.recordDays);
+  $("guardNote").textContent = s.guard === "plain" ? t("The key is a file in the same folder, which only this user account can open. It protects against a copied database file, but not against someone who takes the whole disk or folder. Turn on the system's own disk encryption for that.")
+    : t("The key is tied to this Windows account. Someone who takes the disk or copies the folder cannot open the data. After Windows is installed again, or on another computer, you need the recovery code.");
+  drawLogs();
   $("check").textContent = s.signal.check;
   drawUpdates(s);
   $("apk").textContent = s.updates.android ? t("Phones can get the Android app {0} from this server without internet.", s.updates.android.version) : s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, name its file app.apk and put it next to this program, or here: {0}", ltr(s.apkPath));
@@ -288,6 +295,64 @@ async function refresh() {
     draw();
   } catch { if (!stopped && !updating) $("lost").hidden = false; }
 }
+
+// ---- security page ----
+const REASON = { bad_code: t("Wrong join code"), join_closed: t("Tried to join while joining is closed"), rate_limited: t("Too many attempts"), bad_signature: t("Refused: the identity could not be proven"),
+  blocked_try: t("Blocked person tried to connect: {0}"), peer_refused: t("A computer with another network key was refused"), joined: t("Joined: {0}"), more_joined: t("More people joined from one address"),
+  blocked: t("You blocked {0}"), unblocked: t("You unblocked {0}"), join_rule: t("Joining changed to: {0}"), code_changed: t("The join code was changed"), netkey_changed: t("The neighbourhood key was changed"),
+  linked: t("Linked with the computer {0}"), version: t("Version {0} runs for the first time"), started: t("The server started"), cleared: t("You erased this list: {0}"), code_shown: t("The recovery code was shown"),
+  record_on: t("The record of calls and devices was turned on"), record_off: t("The record of calls and devices was turned off") };
+const NOTE = { open: t("anyone"), code: t("with the code"), closed: t("no one new"), events: t("security log"), calls: t("calls"), devices: t("devices") };
+const stamp = (at) => new Date(at).toLocaleString(LANG, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const isolate = (s) => "\u2068" + s + "\u2069"; // a name cannot turn the words around it
+function logLine(l, text, note) {
+  const li = el("li"), box = el("span", "grow", text + (l.n > 1 ? " · " + t("{0} times", l.n) : ""));
+  if (note) box.append(el("small", "", " " + note));
+  const time = el("time", "", stamp(l.last));
+  time.dateTime = new Date(l.last).toISOString();
+  li.append(box, time);
+  return li;
+}
+const span = (sec) => Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+const who = (id, name) => id ? isolate(name || id.slice(0, 6)) : t("someone else");
+const DRAW = {
+  events: (l) => logLine(l, (REASON[l.kind] || l.kind).replace("{0}", () => NOTE[l.note] || isolate(l.name || l.note || (l.id || "").slice(0, 6))), l.ip ? ltr(l.ip) : l.note === "bluetooth" ? t("Bluetooth") : ""),
+  calls: (l) => logLine(l, t("{0} called {1}", who(l.id, l.name), who(l.toId, l.toName)), l.kind === "missed" ? t("no answer") : (l.video ? t("video") : t("voice")) + " · " + ltr(span(l.sec || 0))),
+  devices: (l) => logLine(l, isolate(l.name || l.id.slice(0, 6)), [l.model, l.os, l.app && t("app {0}", l.app)].filter(Boolean).map(isolate).concat(ltr(l.ip), l.mac ? ltr(l.mac) : t("MAC not known")).join(" · ")),
+};
+const EMPTY = { events: t("Nothing has happened yet."), calls: t("No calls recorded."), devices: t("No devices recorded.") };
+let logsAt = 0;
+async function drawLogs(force) {
+  if ($("page-security").hidden || !state || !force && Date.now() - logsAt < 2500) return;
+  logsAt = Date.now();
+  for (const list of ["events", "calls", "devices"]) {
+    if (list !== "events" && !$(list === "calls" ? "callBox" : "deviceBox").open && !force) continue;
+    const r = await ask("lines", { mode: list });
+    if (!r.ok || $(list).dataset.was === JSON.stringify(r.out)) continue; // leave the scroll position alone
+    $(list).dataset.was = JSON.stringify(r.out);
+    $(list).replaceChildren(...(r.out.length ? r.out.map(DRAW[list]) : [el("li", "soft", EMPTY[list])]));
+  }
+}
+for (const id of ["callBox", "deviceBox"]) $(id).ontoggle = () => drawLogs(true);
+for (const [id, list] of [["evClear", "events"], ["callClear", "calls"], ["deviceClear", "devices"]]) $(id).onclick = async () => {
+  if (confirm(t("Erase this list now? It cannot be brought back.")) && await act("lines.clear", { mode: list })) drawLogs(true);
+};
+$("record").onchange = async () => {
+  const on = $("record").checked;
+  if (on && !confirm(t("Turn on the record? Everyone who is connected is told now, and everyone else before they connect. Someone who does not agree cannot use this server. Older apps still connect, and nothing is recorded about them."))) { $("record").checked = false; return; }
+  if (!await act("record", { on })) refresh();
+};
+$("codeShow").onclick = async () => {
+  if (!$("codeText").hidden) { $("codeText").hidden = $("codeNote").hidden = $("codeCopy").hidden = true; $("codeText").textContent = ""; $("codeShow").textContent = t("Show the recovery code"); return; }
+  const r = await ask("recovery", {});
+  if (!r.ok) return oops(r.text);
+  $("codeText").textContent = r.out.code;
+  $("codeText").hidden = $("codeNote").hidden = false;
+  $("codeCopy").hidden = !navigator.clipboard;
+  $("codeShow").textContent = t("Hide the recovery code");
+  refresh();
+};
+$("codeCopy").onclick = () => navigator.clipboard.writeText($("codeText").textContent).then(() => { $("codeCopy").textContent = t("Copied"); setTimeout(() => { $("codeCopy").textContent = t("Copy"); }, 2000); });
 
 for (const id of ["sname", "wname", "wpass", "hide", "apName"]) $(id).oninput = () => { $(id).dataset.edited = "1"; };
 const saved = (...ids) => ids.forEach((id) => delete $(id).dataset.edited);

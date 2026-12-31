@@ -1,12 +1,13 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.2), the local server program (version 0.6) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.2), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
 - The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking.
 - Private messages are encrypted between you and the recipient. The neighborhood room is not secret: everyone on the network can read it.
 - Messages are kept on neighborhood servers for 7 days by default, and these servers copy them to each other.
+- A server owner can turn on a record of who calls whom and from which device, without the content. An app that knows about this record tells you before you join, and nothing is recorded about people whose app did not tell them.
 - Your name is visible to people around you and to neighborhood members, and your phone passes on other people's messages unless you turn that off.
 - No independent expert has reviewed the encryption yet. Do not rely on it alone if exposure of your messages would put you or others in danger.
 
@@ -41,6 +42,16 @@ Private keys are stored encrypted. The app does not add its own encryption to me
 - Your card (your name and public key) can travel with your messages to the phones that carry them, and stays stored there.
 - The radar shows the names of surrounding Wi-Fi networks and Bluetooth devices as those devices broadcast them. They are displayed, not stored.
 
+## Hidden mode
+
+Hidden mode needs server version 0.7 or later, and an app or chat page that offers it. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous.
+
+- While it is on, you do not appear in the member list, as connected, or on the radar, and your server does not copy your name and public key to neighboring servers. To people who know you, you look away.
+- People you write to or call see your name and identity.
+- The server owner still sees you in their list and records, and servers can see whom you write to.
+- People who already have your name and public key keep them. Neighboring servers that have them forget them after about 30 days.
+- While hidden, your phone does not pass on other people's messages. If you choose to connect directly to a particular phone or computer, that device sees who you are.
+
 ## The neighborhood room is not secret
 
 Room messages are signed by their sender but not encrypted. They can be read by every member, by everyone who runs a server on the network, by the phones that pass them on, and by people who join later while the messages are still kept. The same applies to files sent there. Do not post anything you would not want everyone to know.
@@ -53,10 +64,17 @@ However, whoever carries the message can see the identity of the sender and the 
 
 A name does not prove who someone is. Compare the "safety number" face to face to be sure. Anyone who gets into your unlocked phone, or the recipient's, can read the messages stored on it.
 
+## Message requests
+
+Message requests are in the chat page of servers from version 0.7.
+
+- If someone you have not written to, called or accepted writes to you, their message waits as a request. You accept, refuse or block, or choose to receive no one new. A request is deleted after 30 days.
+- The lists of people you accepted, refused or blocked stay in that browser. They are not sent to the server, and the other person is not told. They see only that the message was not marked as received, and may guess the reason.
+
 ## Calls and voice messages
 
 - Voice and video calls are encrypted between the two phones and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes.
-- The app does not record calls and the server does not store them. The other person may record with other means.
+- The app does not record the sound or picture of calls and the server does not store them. A server owner can turn on a record of who called whom and when, described below. The other person may record with other means.
 - If a call is not answered, a missed-call notice may stay in the chat. It is kept and copied like any private message.
 - A voice message is recorded only while you record it in the app, and is kept in the chat. In a private chat it is encrypted. In the neighborhood room everyone can hear it.
 
@@ -102,10 +120,29 @@ You can send a Wi-Fi name and password in a private chat, from the app or from t
 - Name, public key and last-seen time: about 30 days after the person was last seen on the network.
 - Whether this server let the person in: with their name, for the same 30 days.
 - Blocked people: until the server owner removes the block.
+- Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules and updates. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
 
 The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten.
 
-The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address temporarily, to connect and to prevent flooding, and does not store it in its database.
+The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address only in the security log, when a login or a computer is refused, and in the record described below.
+
+What the server stores in its database is encrypted on the computer's disk. This does not hide it from the server owner. On Windows, the owner's Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever takes the whole computer or copies the whole folder can open the data. The control page shows the owner a recovery code. Anyone who has this code and the folder can open the data. Private messages have their own encryption as well, and the server does not have its key.
+
+Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, and a technical log file that starts anew each time the program starts. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD.
+
+## The record of calls and devices
+
+A server owner can turn on a record of calls and devices. It is off until they do. While it is on, the server keeps for 30 days:
+
+- For each call: who called whom, when, for how long, and whether it was voice or video. The server works this out from the traffic, so it can be wrong.
+- For each connection: the time, the network address (IP), the device's hardware address (MAC) if the network shows it, and the device's model, system and app version. Phones usually show each Wi-Fi network a random hardware address.
+
+It does not include private messages or anything that was said, shown or written. The server cannot read or hear that.
+
+- Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server.
+- Nothing is recorded about people whose app did not tell them, such as earlier versions of the app. In a call with someone who agreed, "someone else" stands in their place.
+- Only the server owner sees the record, on the control page of their computer. It is not copied to neighboring servers. The owner can erase it at any time.
+- This describes the official version. A server changed by someone else could keep a record without telling you.
 
 ## Copies between neighborhood servers
 
@@ -210,8 +247,8 @@ What this policy says about the app applies to the iPhone app too, except as fol
 
 - The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you.
 - The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser.
-- The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
-- "Move my account" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
+- The page keeps your keys and your last 1,500 messages, including voice messages you received, message requests and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
+- "Move my account" shows a text that holds your private keys and the lists of people you accepted, refused or blocked, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
 
 If the server owner adds the Wi-Fi password to the QR code, everyone who scans the code can read it.
@@ -223,7 +260,7 @@ This part concerns the server owner. These actions happen only when the owner as
 - Searching for networks: the results appear on the control page and the program does not store them. Windows may ask for location permission, because it treats nearby networks as a location. The program does not read the computer's location.
 - Joining a network: the program hands the password to the operating system, which may save it. The program does not save it.
 - Broadcasting a network: the program holds its name and password while it is running and does not write them to its database. On Linux the system keeps them until the network is stopped. They also appear in the QR code, so everyone who scans it can read them.
-- The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, without encryption, until the owner removes them.
+- The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, encrypted as described above, until the owner removes them.
 - Keeping the server running: this option is off at first. When the owner turns it on, the program starts when they sign in to the computer and holds off automatic sleep. Turning it off undoes both.
 - The server stores its own last local addresses, to warn the owner when the address changes.
 
@@ -232,12 +269,12 @@ This part concerns the server owner. These actions happen only when the owner as
 - You can delete any private chat from your phone, along with its files in the app. Copies you saved to your phone stay. This version has no button that deletes only the room's messages.
 - Deleting from your phone does not delete the message from the recipient's phone or from servers, and does not stop a message that has not arrived yet. A message cannot be taken back once sent.
 - Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered.
-- Blocking works on your phone only. A block by a server owner works on that server only, not on the rest of the neighborhood.
+- Blocking someone works only on the phone or browser where you did it. A block by a server owner works on that server only, not on the rest of the neighborhood.
 - The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. What is on a server is deleted when its period ends; for anything else, ask the server owner.
 
 ## People who run a server
 
-The server owner, not the publisher, controls the data kept on their device, how long it is kept and who can join. They are responsible for protecting it and for complying with their country's rules about it.
+The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, and who can join. They are responsible for protecting it and for complying with their country's rules about it.
 
 ## Open source and modified copies
 

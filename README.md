@@ -23,7 +23,7 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.6.0 is on the Releases page. The Android app has no public download yet. The code here is a development version of it, so wait for the first release before you use it with other people.
+Server 0.6.0 is on the Releases page. The server code here is 0.7.0, which is not released yet. The Android app has no public download yet. The code here is a development version of it, so wait for the first release before you use it with other people.
 
 | Tested | How |
 |---|---|

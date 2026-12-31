@@ -5,7 +5,7 @@ const LANG = LANGUAGE.code, DICT = LANGUAGE.text;
 const missing = new Set();
 function t(s, ...a) {
   if (DICT) { if (DICT[s] === undefined) missing.add(s); s = DICT[s] ?? s; }
-  return s.replace(/\{(\d)\}/g, (_, i) => a[i]);
+  return s.replace(/\{(\d)\}/g, (m, i) => a[i] ?? m);
 }
 // Keeps numbers and paths left to right inside right-to-left text.
 const ltr = (s) => "\u2066" + s + "\u2069";

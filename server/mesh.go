@@ -410,6 +410,7 @@ func (m *Mesh) ServeWS(w http.ResponseWriter, r *http.Request) {
 	}
 	if !hmac.Equal([]byte(a.Mac), []byte(peerMac(set.NetKey, "c", nonce, a.Nonce, m.st.id, a.ID, m.fp))) {
 		m.hub.take(m.hub.fails, "peer "+ip, 20, 20.0/60)
+		m.hub.record.Add(Line{Kind: "peer_refused", IP: ip})
 		writeJSON(ctx, ws, peerMsg{T: "error", Err: "wrong_net_key"})
 		ws.Close(websocket.StatusPolicyViolation, "wrong_net_key")
 		return
@@ -442,6 +443,7 @@ func (m *Mesh) serve(ctx context.Context, ws *websocket.Conn, who peerMsg, diale
 	m.peers[p.id] = p
 	m.mu.Unlock()
 	log.Printf("linked to server %s", p.id[:8])
+	m.hub.record.Add(Line{Kind: "linked", ID: p.id, Name: p.name})
 
 	defer func() {
 		m.mu.Lock()
@@ -706,7 +708,7 @@ func (m *Mesh) handle(p *peer, msg peerMsg) bool {
 	case "rel":
 		m.up.heard(p, msg)
 	case "live":
-		m.SendLive(msg.O, msg.From, msg.ID, msg.P, msg.Data, msg.Hops)
+		m.SendLive(msg.O, msg.From, msg.ID, msg.P, msg.Data, msg.Hops, msg.Src)
 	case "path":
 		if len(msg.Trail) <= maxHops+2 {
 			m.onPath(msg)

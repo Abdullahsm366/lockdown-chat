@@ -341,7 +341,7 @@ func (t *phoneTalk) deliver(k tag) {
 	if err != nil {
 		return
 	}
-	if m, ok := t.b.hub.st.Member(hex.EncodeToString(env.From[:])); ok {
+	if m, ok := t.b.hub.st.Member(hex.EncodeToString(env.From[:])); ok && !m.Hidden {
 		t.mu.Lock()
 		first := !t.cards[m.Sig]
 		t.cards[m.Sig] = true
@@ -372,7 +372,8 @@ func (t *phoneTalk) login(p []byte) error {
 	if h.Online()[id] {
 		return errLinkOnline
 	}
-	if m, _ := h.st.Member(id); !m.Admitted && (h.st.Settings().Join != "open" || !h.take(h.news, "bluetooth", newPerHour, newPerHour/3600)) {
+	m, _ := h.st.Member(id)
+	if !m.Admitted && (h.st.Settings().Join != "open" || !h.take(h.news, "bluetooth", newPerHour, newPerHour/3600)) {
 		return errLinkRefused // a join code can be typed only over Wi-Fi
 	}
 	fx, err := h.st.Login(id, a.Card)
@@ -381,6 +382,9 @@ func (t *phoneTalk) login(p []byte) error {
 	}
 	if err != nil {
 		return err
+	}
+	if !m.Admitted {
+		h.record.Add(Line{Kind: "joined", ID: id, Name: a.Card.Name, Note: "bluetooth"})
 	}
 	t.mu.Lock()
 	t.id = id
