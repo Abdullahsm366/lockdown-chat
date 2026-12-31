@@ -142,7 +142,6 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
-        severalDevices()
         newPeople(sara)
         back()
         askingForHelp(badr, sara)
@@ -154,17 +153,20 @@ final class ServerFlowTests: XCTestCase {
     }
 
     /// The pages about several devices. The server of this test knows only one device for each person, and the app says so.
-    private func severalDevices() {
+    private func severalDevices(_ prove: () -> Void) {
+        tap(app.tabBars.buttons["Settings"], "settings")
         for _ in 0..<5 where !app.buttons["devices"].isHittable { app.swipeUp() }
         tap(app.buttons["devices"], "my devices")
         tap(app.buttons["recovery"], "recovery code")
+        XCTAssertFalse(app.staticTexts["recoveryCode"].exists, "asked first"); prove()
         XCTAssertTrue(app.staticTexts["recoveryCode"].waitForExistence(timeout: 20)); shot("43-recovery"); back()
         XCTAssertTrue(app.buttons["devAdd"].waitForExistence(timeout: 10)); shot("44-devices")
-        tap(app.buttons["devAdd"], "link a device")
+        tap(app.buttons["devAdd"], "link a device"); prove()
         tap(app.buttons["linkShow"], "show a code")
         XCTAssertTrue(app.staticTexts["linkProblem"].waitForExistence(timeout: 20)); shot("45-link-old-server"); back()
-        tap(app.buttons["merge"], "join two accounts")
+        tap(app.buttons["merge"], "join two accounts"); prove()
         tap(app.buttons["mergeGoes"], "the other stays"); shot("46-merge"); back(); back()
+        app.swipeDown()
     }
 
     /// Somebody new writes, the history shows the calls, and hidden mode keeps the way out of the room.
@@ -299,6 +301,7 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Behind the lock"].waitForExistence(timeout: 20))
+        severalDevices { enter("482913") }
         settings(); XCTAssertTrue(app.secureTextFields["lockNumber"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["lockOff"].exists)
         enter("482913"); tap(app.buttons["lockOff"], "turn off")
         XCTAssertTrue(app.secureTextFields["lockNew"].waitForExistence(timeout: 10)); back()

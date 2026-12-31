@@ -24,21 +24,21 @@ final class LinkingTests: XCTestCase {
         new.begin { [unowned self] in wire.append((main, $0)) }
         wire = []
         [new, main].forEach { $0.handle(["t": "link.open", "r": main.code.code, "met": true]) }
-        run()
+        pass()
         return Pair(new: new, main: main, dev: dev, acct: acct)
     }
-    private func run() { while !wire.isEmpty { let (to, f) = wire.removeFirst(); to.handle(f) } }
+    private func pass() { while !wire.isEmpty { let (to, f) = wire.removeFirst(); to.handle(f) } }
 
     func testTypedOnBothSides() throws {
         let p = try pair()
         XCTAssertTrue(p.new.asksDigits); XCTAssertTrue(p.main.asksDigits); XCTAssertNil(p.main.digits)
-        XCTAssertTrue(p.main.type(try XCTUnwrap(p.new.digits))); run()
+        XCTAssertTrue(p.main.type(try XCTUnwrap(p.new.digits))); pass()
         XCTAssertEqual(p.main.step, .reply); XCTAssertEqual(p.new.name, "", "not before the check here")
         XCTAssertFalse(p.new.type("1")); XCTAssertEqual(p.new.wrong, 1)
         XCTAssertTrue(p.new.type(try XCTUnwrap(p.main.digits)))
         XCTAssertEqual(p.new.step, .confirm); XCTAssertEqual(p.new.name, "Sara"); XCTAssertEqual(p.new.label, "Windows home"); XCTAssertEqual(p.new.chats, 12)
         XCTAssertEqual(added, 0)
-        p.new.agree(); run()
+        p.new.agree(); pass()
         XCTAssertEqual(p.new.step, .done); XCTAssertEqual(p.main.step, .done); XCTAssertEqual(added, 1)
         XCTAssertEqual(joined?.list.has(p.dev.id), true); XCTAssertEqual(joined?.names[p.acct.id], "Windows home"); XCTAssertNil(joined?.merge)
     }
@@ -46,9 +46,9 @@ final class LinkingTests: XCTestCase {
     func testAScannedCodeAsksOnce() throws {
         let p = try pair(.merge, scan: true)
         XCTAssertFalse(p.new.asksDigits)
-        XCTAssertTrue(p.main.type(try XCTUnwrap(p.new.digits))); run()
+        XCTAssertTrue(p.main.type(try XCTUnwrap(p.new.digits))); pass()
         XCTAssertEqual(p.new.step, .confirm)
-        p.new.agree(); run()
+        p.new.agree(); pass()
         XCTAssertEqual(p.main.step, .done)
         XCTAssertEqual(joined?.merge?.from, p.dev.id); XCTAssertEqual(joined?.merge?.ts, joined?.list.devices.first?.ts, "one time in both")
     }
@@ -60,8 +60,8 @@ final class LinkingTests: XCTestCase {
         var proved = false
         p.main.ended = { proved = $0 }
         for _ in 0..<3 { p.main.type("x") }
-        XCTAssertEqual(p.main.why, "digits"); XCTAssertTrue(proved); run(); XCTAssertEqual(p.new.step, .failed)
-        let s = try pair(); s.new.stop(); run()
+        XCTAssertEqual(p.main.why, "digits"); XCTAssertTrue(proved); pass(); XCTAssertEqual(p.new.step, .failed)
+        let s = try pair(); s.new.stop(); pass()
         XCTAssertEqual(s.main.why, "stopped"); XCTAssertEqual(added, 0)
     }
 

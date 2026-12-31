@@ -124,8 +124,8 @@ struct RecoveryView: View {
             }
             Text(tr("rec_not")).font(.second).foregroundStyle(Color(.inkSoft))
         }
-        // The page hides when the app is left
-        .onChange(of: m.front) { if !m.front { m.path.removeAll { $0 == .recovery } } }
+        // The page closes when the app is left. While the phone asks for its passcode the app is not in front either, and shows no code yet.
+        .onChange(of: m.front) { if !m.front, code != nil { m.path.removeAll { $0 == .recovery } } }
     }
 }
 

@@ -3,7 +3,8 @@ import XCTest
 
 /// One person on several devices, and what others see of it. The phones talk over simulated Bluetooth, without a server.
 final class MultiTests: XCTestCase {
-    private typealias Net = MeshTests.Net, Phone = MeshTests.Net.Phone
+    private typealias Net = MeshTests.Net
+    private typealias Phone = MeshTests.Net.Phone
 
     /// What a server that has no list of this person answers.
     private func began(_ p: Phone) { p.engine.devices.handle(["t": "devs", "id": p.me.id, "list": [JSON]()]) }
