@@ -142,6 +142,7 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
+        severalDevices()
         newPeople(sara)
         back()
         askingForHelp(badr, sara)
@@ -150,6 +151,20 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
         ownPicture(badr, sara)
+    }
+
+    /// The pages about several devices. The server of this test knows only one device for each person, and the app says so.
+    private func severalDevices() {
+        for _ in 0..<5 where !app.buttons["devices"].isHittable { app.swipeUp() }
+        tap(app.buttons["devices"], "my devices")
+        tap(app.buttons["recovery"], "recovery code")
+        XCTAssertTrue(app.staticTexts["recoveryCode"].waitForExistence(timeout: 20)); shot("43-recovery"); back()
+        XCTAssertTrue(app.buttons["devAdd"].waitForExistence(timeout: 10)); shot("44-devices")
+        tap(app.buttons["devAdd"], "link a device")
+        tap(app.buttons["linkShow"], "show a code")
+        XCTAssertTrue(app.staticTexts["linkProblem"].waitForExistence(timeout: 20)); shot("45-link-old-server"); back()
+        tap(app.buttons["merge"], "join two accounts")
+        tap(app.buttons["mergeGoes"], "the other stays"); shot("46-merge"); back(); back()
     }
 
     /// Somebody new writes, the history shows the calls, and hidden mode keeps the way out of the room.

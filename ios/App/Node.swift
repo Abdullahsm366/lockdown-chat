@@ -74,7 +74,7 @@ final class Node {
             files = try Transfers(Self.dir, store, queue: queue, now: { [unowned self] in self.now() }, host: .init(
                 server: { [unowned self] in self.phase == .online ? self.client : nil },
                 waiting: { [unowned self] in self.store.outgoing().compactMap(\.file).filter { self.packing[$0.blob] == nil && Transfers.has(Self.dir, $0) } },
-                uploaded: { [unowned self] in self.uploaded($0, $1) }, changed: { [unowned self] in self.publish() }))
+                uploaded: { [unowned self] in self.uploaded($0, $1) }, changed: { [unowned self] in self.voicesCame(); self.publish() }))
         } catch {
             // Nothing is replaced: the phone may be locked since it restarted. Try again soon.
             failed = true; publish()
@@ -87,8 +87,9 @@ final class Node {
         files.adopt(store.files())
         // A video whose shrinking was cut short
         for m in store.outgoing() where m.file.map({ files.isGone($0) }) != false { store.deleteMessage(m.key) }
-        files.sweep(Set(store.files().map(\.blob)))
         engine = Engine(me, store) { [unowned self] in self.now() }
+        openDevices()
+        files.sweep(inUse)
         engine.hidden = store["stealth"] == "1"
         engine.relay = store["relay"] != "0" && !engine.hidden
         engine.who = store["who"].flatMap(Engine.Who.init) ?? .ask
@@ -100,6 +101,7 @@ final class Node {
         engine.onHelpClock = { [unowned self] in self.helpTime = $0 }
         engine.onRequest = { [unowned self] in self.asked($0, $1) }
         openLive()
+        away.forEach { files.fetch($0.value) }
         var beside = PhoneLan.Host(card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }, changed: { [unowned self] in $0 ? self.touch() : self.publish() })
         beside.live = { [unowned self] in self.lived($0, $1) }
         beside.file = { [unowned self] in self.files.onDirect($0, $1, $2) }
@@ -117,13 +119,136 @@ final class Node {
             busy: { [unowned self] in self.liveOn }, given: { [unowned self] in self.store.isBlocked($0) ? nil : self.store.given($0, $1) })
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
-        housekeeping()
+        if !keeping { keeping = true; housekeeping() }
+        engine.devices.tidy()
         lockOn = store["lock"] != nil; locked = lockOn
         off = store["off"] == "1"; servers = store["way:server"] != "0"
         // Whoever comes from an older version is told once about a way that now runs by itself
         if store["asked"] != "1" { store["told:lan"] = "1" }
         if store["asked"] == "1" { begin() }
         touch()
+    }
+    private var keeping = false
+
+    // MARK: Several devices of one person
+
+    private var linking: Linking?, linkClient: ServerClient?, linkServer: ServerInfo?
+    /// Voice messages whose sound is on its way, by their key.
+    private var away: [String: FileNote] = [:]
+    /// What belonged to an account that was erased. Something may still hold on to it for a moment.
+    private var gone: [Any] = []
+    private var inUse: Set<String> { Set(store.files().map(\.blob)).union(away.values.map(\.blob)) }
+
+    private func openDevices() {
+        let d = engine.devices
+        away = Dictionary(d.away, uniquingKeysWith: { a, _ in a })
+        d.changed = { [unowned self] in if self.engine.devices.wasTold { self.queue.async { self.startOver() } } else { self.touch() } }
+        d.added = { [unowned self] name in
+            let c = UNMutableNotificationContent()
+            c.title = tr("dev_new"); c.body = self.lockOn ? "" : name ?? ""; c.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "device", content: c, trigger: nil))
+        }
+        d.set = { [unowned self] name, who, hidden in
+            // Later, because this may close the connection that is being read
+            self.on { n in
+                n.engine.who = who; n.store["who"] = who.rawValue
+                if !name.isEmpty, name != n.store["name"] { n.publishCard(name) }
+                if hidden != n.engine.hidden { n.hide(hidden) }
+                n.publish()
+            }
+        }
+        d.joined = { [unowned self] name in
+            self.on { n in
+                if let s = n.linkServer { n.store.putServer(s, n.now()) }
+                n.publishCard(name)
+            }
+        }
+        d.voiceFile = { [unowned self] key, n in self.away[key] = n; self.files.fetch(n) }
+    }
+    private func voicesCame() {
+        guard engine != nil else { return }
+        for (key, n) in away where files.has(n) {
+            away[key] = nil
+            if let d = files.open(n), engine.devices.voiceCame(key, d) { touch() }
+            files.delete(n.blob)
+        }
+    }
+
+    /// Looks for computers before the first start, for a phone that joins an account.
+    func look() { on { $0.lan.start() } }
+    /// Links a device or joins two accounts. `isNew` is true on the device that joins, which connects only for this.
+    /// Without a `code` this phone shows one.
+    func link(merge: Bool, isNew: Bool, server: ServerInfo? = nil, code: String? = nil) { on { n in
+        n.dropLink()
+        n.linkProblem = nil
+        defer { n.publish() }
+        var typed: LinkCode?
+        if let code { typed = LinkCode.from(code); if typed == nil { n.linkProblem = "bad_link_code"; return } }
+        guard let s = server ?? (n.phase == .online ? n.current : nil), let id = s.id else { n.linkProblem = "no_server_now"; return }
+        do {
+            // A name for the time before the account gives its own
+            if n.engine.myCard == nil { n.engine.myCard = try n.me.card("iPhone", n.now()) }
+            let l = try n.engine.devices.link(merge ? .merge : .link, isNew: isNew, server: id, typed: typed, label: "iPhone")
+            n.linking = l; n.linkServer = isNew && !merge ? s : nil
+            l.changed = { [weak n, weak l] in
+                guard let n, let l, n.linking === l else { return }
+                if l.step == .done { n.queue.asyncAfter(deadline: .now() + 2) { [weak n] in if n?.linking === l { n?.closeLink() } } }
+                n.publish()
+            }
+            guard isNew else { n.client?.link(l); return }
+            let c = ServerClient(n.engine, s, queue: n.queue, card: { [unowned n] in n.engine.myCard! }, linking: l, events: .init())
+            n.linkClient = c
+            c.connect()
+        } catch let e as Devices.Refusal { n.linkProblem = e.rawValue } catch let e as LinkProblem { n.linkProblem = e.word } catch { n.linkProblem = "link_failed" }
+    } }
+    private var linkProblem: String?
+    func linkDigits(_ d: String) { on { $0.linking?.type(d); $0.publish() } }
+    func linkAgree() { on { $0.linking?.agree(); $0.publish() } }
+    /// Ends an attempt, or closes the page about one that has ended.
+    func endLink() { on { $0.dropLink(); $0.linkProblem = nil; $0.publish() } }
+    private func closeLink() { linkClient?.close(); linkClient = nil }
+    private func dropLink() {
+        let l = linking
+        linking = nil
+        l?.stop()
+        // The other device is told, which takes a moment
+        if let c = linkClient { linkClient = nil; queue.asyncAfter(deadline: .now() + 0.5) { c.close() } }
+    }
+    func removeDevice(_ id: String) { on { $0.engine.devices.remove(id); $0.touch() } }
+    func stopMerge(_ from: String) { on { $0.engine.devices.stopMerge(from); $0.touch() } }
+    func closeDeviceNotice() { on { $0.engine.devices.closeNotice(); $0.publish() } }
+    func recoveryCode() async -> String? { await ask(nil) { $0.engine.devices.recovery } }
+
+    /// Only before this phone has a name. False if the code has a typing error.
+    func restore(_ code: String) async -> Bool {
+        await ask(false) { n in
+            guard n.store["name"] == nil, let new = try? Recovery.identity(code, now: n.now()), (try? Keys.save(new)) != nil else { return false }
+            n.dropLink()
+            n.gone.append([n.engine as Any, n.store as Any, n.mesh as Any, n.phones as Any, n.calls as Any, n.ptt as Any, n.files as Any])
+            n.store["back"] = "1"
+            n.engine = nil
+            n.boot()
+            return true
+        }
+    }
+    /// Erases the account from this phone, as if the app were new.
+    func erase() { on { $0.startOver() } }
+    private func startOver() {
+        guard engine != nil else { return }
+        dropLink(); linkProblem = nil
+        if calls.view != nil { calls.hangUp() }
+        ptt.silence()
+        running = false
+        leaveServers(); mesh.stop(); phones.stop(); invite = nil; current = nil; problem = nil; halted = []; cannotHide = []
+        packing.values.forEach { $0.cancel() }; packing = [:]; away = [:]; card = nil; openChat = nil; recording = nil
+        gone.append([engine as Any, store as Any, mesh as Any, phones as Any, calls as Any, ptt as Any, files as Any])
+        engine = nil
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        Keys.erase(); Keys.eraseDatabase()
+        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "Lockdown", directoryHint: .isDirectory))
+        output(NodeState())
+        // What was on its way out of the queue finishes first
+        queue.asyncAfter(deadline: .now() + 0.3) { self.boot() }
     }
 
     private var way: LiveWay!
@@ -140,7 +265,7 @@ final class Node {
     private func lived(_ from: String, _ data: Data) { if !ptt.onLive(from, data) { calls.onLive(from, data) } }
 
     private func housekeeping() {
-        queue.asyncAfter(deadline: .now() + 3600) { self.store.cleanup(self.now()); self.files.sweep(Set(self.store.files().map(\.blob))); self.rotate(); self.housekeeping(); self.touch() }
+        queue.asyncAfter(deadline: .now() + 3600) { if self.engine != nil { self.store.cleanup(self.now()); self.files.sweep(self.inUse); self.rotate(); self.engine.devices.tidy(); self.touch() }; self.housekeeping() }
     }
 
     private func rotate() {
@@ -265,14 +390,17 @@ final class Node {
     /// Nobody can discover a hidden person. Bluetooth stays off, because each link begins with the card.
     func setStealth(_ v: Bool) { on { n in
         guard n.engine.hidden != v else { return }
-        n.store["stealth"] = v ? "1" : "0"
-        n.engine.hidden = v; n.engine.relay = n.store["relay"] != "0" && !v
-        n.refreshNear(); n.unhidden = nil
-        if !v { n.halted.subtract(n.cannotHide); n.cannotHide = [] }
-        // A server that does not know the mode is left at once, and asked about when it is tried again
-        if n.client?.hide(v) != true { n.dropServer(); n.attempts = 0; n.reconnect(0.2) }
+        n.hide(v); n.engine.devices.shareSettings()
         n.publish()
     } }
+    private func hide(_ v: Bool) {
+        store["stealth"] = v ? "1" : "0"
+        engine.hidden = v; engine.relay = store["relay"] != "0" && !v
+        refreshNear(); unhidden = nil
+        if !v { halted.subtract(cannotHide); cannotHide = [] }
+        // A server that does not know the mode is left at once, and asked about when it is tried again
+        if client?.hide(v) != true { dropServer(); attempts = 0; reconnect(0.2) }
+    }
     /// A server is too old to hide anyone. Go there seen by all, or stay away.
     func answerUnhidden(_ go: Bool) { on { n in
         guard let s = n.unhidden else { return }
@@ -280,11 +408,11 @@ final class Node {
         if go { if let id = s.id { n.halted.remove(id) }; n.setStealth(false); n.on { $0.dropServer(); $0.attempts = 0; $0.dial(s) } }
         n.publish()
     } }
-    func setWho(_ w: Engine.Who) { on { $0.store["who"] = w.rawValue; $0.engine.who = w; $0.publish() } }
+    func setWho(_ w: Engine.Who) { on { $0.store["who"] = w.rawValue; $0.engine.who = w; $0.engine.devices.shareSettings(); $0.publish() } }
     func accept(_ id: String) { on { $0.engine.welcome(id); $0.touch() } }
     func forgetDropped() { on { if $0.store.requests().isEmpty { $0.store["dropped"] = nil; $0.publish() } } }
     func refuse(_ id: String) { on { $0.engine.refuse(id); $0.touch() } }
-    func forgive(_ id: String) { on { $0.store.setRefused(id, false); $0.touch() } }
+    func forgive(_ id: String) { on { $0.engine.forgive(id); $0.touch() } }
     func deleteCall(_ id: String?) { on { n in if let id { n.store.deleteCall(id) } else { n.store.clearCallLog() }; n.touch() } }
 
     /// Reads the database without blocking the screen.
@@ -292,7 +420,7 @@ final class Node {
         await withCheckedContinuation { c in queue.async { c.resume(returning: self.store.map(block) ?? fallback) } }
     }
 
-    func setName(_ name: String) { on { n in let t = name.trimmingCharacters(in: .whitespacesAndNewlines); if Card.validName(t) { n.publishCard(t) } } }
+    func setName(_ name: String) { on { n in let t = name.trimmingCharacters(in: .whitespacesAndNewlines); if Card.validName(t) { n.publishCard(t); n.engine.devices.shareSettings() } } }
     /// After the welcome pages. The system asks for its permissions from here.
     func start() { on { $0.store["asked"] = "1"; $0.begin(); $0.publish() } }
     private func begin() {
@@ -430,6 +558,7 @@ final class Node {
     func muteVoice(_ v: Bool) { on { n in n.voiceMuted = v; n.store["ptt:muted"] = v ? "1" : "0"; if v { n.ptt.silence() }; n.publish() } }
 
     func call(_ id: String, video: Bool) { on { n in
+        if n.engine.devices.needsFirst(id) { Task { @MainActor [weak model = n.model] in model?.needs = "call_first" }; return }
         n.ended = nil
         if n.phase == .online || (!n.store.isBlocked(id) && n.phones.canLive(id)) { n.calls.dial(id, video: video) } else { var v = CallView(id: "", peer: id, outgoing: true, phase: .ended, video: video); v.end = .offline; n.ended = v }
         n.publish()
@@ -537,6 +666,7 @@ final class Node {
     private func markRead(_ chat: String) {
         guard store.unread(chat) > 0 else { return }
         store.markRead(chat)
+        engine.devices.shareRead(chat)
         UNUserNotificationCenter.current().getDeliveredNotifications { all in
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: all.filter { $0.request.content.threadIdentifier == chat }.map(\.request.identifier))
         }
@@ -603,7 +733,7 @@ final class Node {
             self.store["keepDays"] = String(days)
             self.store.putServer(full, self.now())
             self.current = full; self.phase = .online; self.problem = self.clocksDiffer ? "e_clock" : nil; self.attempts = 0; self.nextServer = 0
-            self.touch(); self.files.next()
+            self.touch(); self.files.next(); self.away.values.forEach { self.files.fetch($0) }
         }
         e.presence = { [weak self] in self?.online = $0; self?.publish() }
         e.changed = { [weak self] in self?.touch() }
@@ -674,6 +804,9 @@ final class Node {
         case "unknown_recipient": "e_unknown"
         case "queue_full", "storage_full": "e_queue"
         case "bad_version": "e_ver"
+        case "device_removed": "e_removed"
+        case "old_login": "e_login"
+        case "bad_merge", "merge_circle", "is_merged", "merge_stopped", "unknown_merge": "e_merge"
         case "bad_server", "bad_request", "bad_card", "bad_signature", "server_error": "e_other"
         default: nil
         }
@@ -718,16 +851,21 @@ final class Node {
         var s = NodeState()
         s.failed = failed
         guard engine != nil else { return s }
-        let blocked = store.blocked(), near = mesh.people.filter { !blocked.contains($0.id) }, router = phones.people.filter { !blocked.contains($0.id) }
+        let blocked = store.blocked(), d = engine.devices
+        // A device of somebody stands for its person, and my own are not shown
+        func others(_ all: [Card]) -> [Card] { all.filter { !d.isMe($0.id) && !blocked.contains($0.id) && !blocked.contains(store.person($0.id)) } }
+        let near = others(mesh.people), router = others(phones.people), who = { [store] (c: Card) in store!.person(c.id) }
         let people = near + router.filter { p in !near.contains { $0.id == p.id } }
-        s.loaded = true; s.lock = store["lock"]; s.myId = me.id; s.myName = card?.name
+        s.loaded = true; s.lock = store["lock"]; s.myId = me.id; s.account = d.account; s.myName = store["name"]; s.asked = store["asked"] == "1"
+        s.devices = d.rows; s.newDevices = d.fresh.filter { $0.id != me.id }.map { NewDevice(id: $0.id, name: $0.name, canClose: $0.canClose) }; s.merges = d.waiting.map { MergeRow($0, name: store.card($0.from == d.account ? $0.to : $0.from)?.name, goes: $0.from == d.account) }
+        s.isLinked = d.isLinked; s.isRemoved = d.isRemoved; s.untold = d.isUntold; s.linkProblem = linkProblem; s.link = linking.map(LinkState.init)
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
         s.talk = ptt.view; s.autoPlay = autoPlay; s.voiceMuted = voiceMuted
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = off ? .off : phase; s.serversOff = !servers; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.beside = Set(router.map(\.id).filter { phones.canBlob($0) }); s.callDirect = calls.view.map { way.isDirect($0.device) } ?? false; s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(who)); s.bluetoothPeople = Set(near.map(who)); s.wifiPeople = Set(router.map(who)); s.beside = Set(router.map(\.id).filter { phones.canBlob($0) }); s.callDirect = calls.view.map { way.isDirect($0.device) } ?? false; s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
         s.bluetooth = mesh.phase; s.lockAsk = store["told:ask"]; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
@@ -739,7 +877,7 @@ final class Node {
 
     private func blips(_ people: [Card]) -> [Blip] {
         let overBluetooth = Set(mesh.people.map(\.id))
-        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr(overBluetooth.contains($0.id) ? "d_ble" : "d_lan"), person: $0.id) }
+        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr(overBluetooth.contains($0.id) ? "d_ble" : "d_lan"), person: store.person($0.id)) }
         out += mesh.computers.filter { lan.found[$0.id] == nil }.map { Blip(id: "s:\($0.id)", kind: .server, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr("d_srv_ble")) }
         out += lan.found.values.map { Blip(id: "s:\($0.id!)", kind: .server, name: $0.name, rssi: nil, detail: tr($0.id == current?.id && phase == .online ? "d_srv_on" : "d_srv")) }
         if phase == .online, let c = current, lan.found[c.id ?? ""] == nil { out.append(Blip(id: "s:\(c.id ?? "")", kind: .server, name: c.name, rssi: nil, detail: tr("d_srv_on"))) }
@@ -753,6 +891,7 @@ final class Node {
 func shownText(_ m: Message) -> String {
     switch m.kind {
     case .missed: tr(m.mine ? "missed_mine" : "missed")
+    case .joined: tr("merge_line")
     case .unsupported: tr("unsupported")
     case .help: tr("help_one")
     case .voice: tr("voice_msg", minutes(m.voiceMs))

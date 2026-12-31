@@ -11,11 +11,12 @@ struct RootView: View {
                 Tint.sky.ignoresSafeArea()
                 if m.state.failed { Text(tr("locked")).font(.text).foregroundStyle(.white).multilineTextAlignment(.center).padding(32) }
             }
-        } else if m.state.myName == nil || m.welcoming { Welcome() } else {
+        } else if m.state.isRemoved { RemovedView() } else if m.state.myName == nil || !m.state.asked || m.welcoming { Welcome() } else {
             // Above the pages and not over them: an inset does not reach the pages of the tabs
             VStack(spacing: 0) {
                 if m.state.off { OffBar().zIndex(1) } else if m.state.noWay { NoWayBar().zIndex(1) }
                 if m.folded, let v = m.state.call { CallBar(v: v).zIndex(1) }
+                DeviceBars().zIndex(1)
                 if m.state.recording != nil && m.path.last != .recorded { RecordBar().zIndex(1) }
                 NavigationStack(path: $m.path) {
                     TabView(selection: $m.tab) {
@@ -32,6 +33,9 @@ struct RootView: View {
                         case .join: JoinView()
                         case .tech: TechView()
                         case .lock: LockSettingsView()
+                        case .devices: DevicesView()
+                        case .link(let merge): LinkPage(merge: merge)
+                        case .recovery: RecoveryView()
                         case .licenses: LicensesView()
                         case .legal(let w): LegalView(which: w)
                         case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)
@@ -119,9 +123,15 @@ private struct Welcome: View {
                     Text(tr("welcome_body")).font(.text).foregroundStyle(Tint.radarMuted)
                     Text(tr("security_log")).font(.second).foregroundStyle(Tint.radarMuted)
                     Button(tr("start")) { m.welcoming = true; step = m.state.myName == nil ? 1 : 2 }.buttonStyle(PrimaryButton(onSky: true)).padding(.top, 12)
+                    if m.state.myName == nil {
+                        Button(tr("link_new")) { m.welcoming = true; step = 3 }.buttonStyle(QuietButton(color: .white)).accessibilityIdentifier("haveAccount")
+                        Button(tr("rec_have")) { m.welcoming = true; step = 4 }.buttonStyle(QuietButton(color: .white)).accessibilityIdentifier("haveCode")
+                    }
                     ByLine().foregroundStyle(Tint.radarMuted)
                 }.foregroundStyle(.white).padding(24)
             }.background { Tint.sky.ignoresSafeArea() }
+        case 3: JoinAccount(back: { m.welcoming = false; step = 0 }, done: { step = 2 })
+        case 4: RestoreView(back: { m.welcoming = false; step = 0 }, done: { step = 1 })
         case 1:
             Sheet(title: tr("name_title")) {
                 Text(tr("name_label")).font(.strong)

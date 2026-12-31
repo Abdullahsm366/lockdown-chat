@@ -17,6 +17,12 @@ final class DeviceTests: XCTestCase {
         for _ in 0..<50 { let k = Crypto.random(32); XCTAssertEqual(Recovery.key(Recovery.code(k)), k) }
     }
 
+    func testAnAccountComesBack() throws {
+        let me = try Identity.generate(now: 1), code = Recovery.code(me.signSeed)
+        XCTAssertEqual(try Recovery.identity(code.lowercased().replacingOccurrences(of: "-", with: " "), now: 5)?.id, me.id)
+        XCTAssertNil(try Recovery.identity(String(code.dropLast()), now: 5))
+    }
+
     func testTheList() throws {
         let v = try vector(), o = try XCTUnwrap(v["list"] as? JSON), l = try XCTUnwrap(DeviceList.from(o)), acct = try person(v.str("accountSeed")), dev = try person(v.str("deviceSeed"))
         XCTAssertEqual(l.text, v.str("listText")); XCTAssertEqual(DeviceList.Device.text(l.acct, l.devices[0].id, l.devices[0].ts), v.str("consentText"))

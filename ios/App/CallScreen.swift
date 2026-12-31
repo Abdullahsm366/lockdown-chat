@@ -31,7 +31,7 @@ struct CallScreen: View {
             }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark)
-        .overlay(alignment: .top) { if let n = m.needs { Notice(title: tr(n), text: "", button: tr("open_settings"), action: openSettings).onTapGesture { m.needs = nil } } }
+        .overlay(alignment: .top) { if let n = m.needs { Notice(title: tr(n), text: "", button: n.hasPrefix("need_") ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.needs = nil } } }
     }
 }
 

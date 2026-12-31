@@ -5,7 +5,7 @@ public struct LinkCode: Equatable {
     static let letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
     public let code: String
     /// Only in a scanned code.
-    var server: String?, use: LinkEnd.Use?, account: Data?
+    public internal(set) var server: String?, use: LinkEnd.Use?, account: Data?
 
     static func random() -> LinkCode { LinkCode(code: String((0..<8).map { _ in letters.randomElement()! })) }
     /// In two halves, to read it out.
@@ -68,8 +68,8 @@ public final class Linking {
     public private(set) var name = "", label = "", devices = 0, chats = 0
     public private(set) var wrong = 0
     public let isNew: Bool, isShown: Bool, code: LinkCode
-    let use: LinkEnd.Use
-    var changed: () -> Void = {}
+    public let use: LinkEnd.Use
+    public var changed: () -> Void = {}
     /// The last call. `proved` is true when somebody got as far as the digits here and failed.
     var ended: (_ proved: Bool) -> Void = { _ in }
     private let me: Identity, server: String, end: LinkEnd, host: Host, now: () -> Int64

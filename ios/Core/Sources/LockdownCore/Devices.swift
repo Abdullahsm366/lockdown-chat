@@ -3,6 +3,10 @@ import Foundation
 
 /// The key of the account in letters, to bring it back on another device. Whoever has it is this person.
 public enum Recovery {
+    /// The account of this code, with a new key for messages. Nil if the code has a typing error.
+    public static func identity(_ code: String, now: Int64) throws -> Identity? {
+        try key(code).map { try Identity(signSeed: $0, boxKeys: [BoxKey(seed: Crypto.random(32), created: now, retired: 0)]) }
+    }
     private static let letters = Array("ABCDEFGHJKMNPQRSTVWXYZ0123456789".utf8)
     private static func sum(_ key: Data) -> Data { Crypto.sha256("LDC1-recovery\n".data, key).part(0, 3) }
 

@@ -12,13 +12,34 @@ struct Blip: Identifiable, Equatable {
     var person: String?
 }
 
+/// One attempt to link a device or to join two accounts.
+struct LinkState: Equatable {
+    let step: Linking.Step, why: String, merge: Bool, isNew: Bool, shown: Bool, code: String, qr: String, digits: String?, asks: Bool, wrong: Int, name: String, label: String, chats: Int
+    init(_ l: Linking) {
+        step = l.step; why = l.why; merge = l.use == .merge; isNew = l.isNew; shown = l.isShown; code = l.code.spoken; qr = l.qr; digits = l.digits; asks = l.asksDigits; wrong = l.wrong; name = l.name; label = l.label; chats = l.chats
+    }
+}
+struct NewDevice: Identifiable, Equatable { let id: String, name: String?, canClose: Bool }
+/// Two accounts that are about to become one. `goes` is true when mine is the one that goes.
+struct MergeRow: Identifiable, Equatable {
+    let id: String, from: String, name: String?, at: Int64, twice: Bool, goes: Bool
+    init(_ w: Devices.Waiting, name: String?, goes: Bool) { id = w.id; from = w.from; self.name = name; at = w.at; twice = w.twice; self.goes = goes }
+}
+
 struct RecordAsk: Equatable { let server: String, rule: RecordRule }
 
 /// Everything the screens need. They know nothing about transports.
 struct NodeState {
     var loaded = false
     var failed = false
-    var myId = "", myName: String?
+    /// The key of this phone, and the account it belongs to: the same, unless this phone is linked to another device.
+    var myId = "", account = "", myName: String?
+    /// The welcome pages are done.
+    var asked = false
+    var devices: [Devices.Row] = [], newDevices: [NewDevice] = [], merges: [MergeRow] = [], isLinked = false, isRemoved = false
+    /// Servers have not taken the newest list of devices.
+    var untold = false
+    var link: LinkState?, linkProblem: String?
     var visible = true, relay = true, keepDays = 7
     var off: Bool { phase == .off }
     /// The person does not use home servers.
@@ -67,7 +88,7 @@ struct NodeState {
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock, devices, link(merge: Bool), recovery }
 enum Tab: Hashable { case radar, chats, help, hood, settings }
 
 @MainActor @Observable
@@ -108,6 +129,8 @@ final class AppModel {
     }
 
     private func show(_ s: NodeState) {
+        // The account was erased
+        if !s.loaded, state.loaded { path = []; tab = .radar; welcoming = false; folded = false; lock = AppLock(nil, now: 0); Face.erase() }
         if s.loaded, !state.loaded { lock = AppLock(s.lock, now: AppLock.clock()) }
         let new = s.call?.id != nil && s.call?.id != state.call?.id
         state = s

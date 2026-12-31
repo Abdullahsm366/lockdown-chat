@@ -407,6 +407,7 @@ public final class Store {
     }
     public func dropServer(_ id: String) { run("DELETE FROM servers WHERE id=?", id); run("DELETE FROM cursors WHERE server=?", id) }
 
+    func keys(_ begin: String) -> [String] { q("SELECT k FROM kv WHERE k GLOB ?", begin + "*") { $0.str(0) } }
     public subscript(_ k: String) -> String? {
         get { q("SELECT v FROM kv WHERE k=?", k) { $0.str(0) }.first }
         set { if let newValue { run("REPLACE INTO kv VALUES(?,?)", k, newValue) } else { run("DELETE FROM kv WHERE k=?", k) } }

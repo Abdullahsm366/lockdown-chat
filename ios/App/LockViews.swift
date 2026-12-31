@@ -105,7 +105,7 @@ private struct LockPage: View {
 }
 
 /// The number, or the face or fingerprint.
-private struct Prove: View {
+struct Prove: View {
     @Environment(AppModel.self) private var m
     /// Shows the question of the system by itself, once for each time the app locks.
     var asks = false

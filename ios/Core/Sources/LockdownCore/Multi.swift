@@ -264,7 +264,8 @@ public final class Devices {
 
     private func list(for person: String) -> DeviceList? { store.list(person) }
     /// Their app would take this device for a stranger, so the first device sends in its place.
-    func needsFirst(_ person: String) -> Bool { isLinked && list(for: person) == nil }
+    /// Their app knows no lists, so only the first device of this account can speak to them.
+    public func needsFirst(_ person: String) -> Bool { isLinked && list(for: person) == nil }
 
     /// A body in the name of my account, with my list for somebody who may not have it.
     func signed(_ body: JSON, for device: String, m: String = "", to: Int64 = 0) -> JSON {
@@ -482,6 +483,23 @@ public final class Devices {
     func awaits(_ key: String, _ body: JSON, _ f: FileNote) {
         store["voice:\(key)"] = String(decoding: encode(Self.bare(body)), as: UTF8.self)
         voiceFile(key, f)
+    }
+
+    /// Voice messages whose sound is still on a server.
+    public var away: [(key: String, file: FileNote)] {
+        store.keys("voice:").compactMap { k in
+            let key = String(k.dropFirst(6))
+            guard store.message(key) != nil, let body = store[k].flatMap({ decode($0.data) }), let f = engine.reading(body, from: account)?.away else { store[k] = nil; return nil }
+            return (key, f)
+        }
+    }
+    /// The sound came. False if it is none.
+    @discardableResult
+    public func voiceCame(_ key: String, _ sound: Data) -> Bool {
+        store["voice:\(key)"] = nil
+        guard store.message(key) != nil, VoiceClip.unpack(sound) != nil else { return false }
+        store.putMedia(key, sound, heard: false)
+        return true
     }
 
     /// Asks for what this device missed: a linked one asks the first, and the first asks the others.

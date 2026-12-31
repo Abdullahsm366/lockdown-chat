@@ -71,38 +71,50 @@ struct HoodView: View {
     }
 }
 
-/// Scans the code on the home computer.
-struct JoinView: View {
-    @Environment(AppModel.self) private var m
+/// The camera, looking for a code. `found` returns true for one that it takes.
+struct Camera: View {
+    var other = "scan_wrong"
+    let found: (String) -> Bool
     @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     @State private var refused = false
     @State private var wrong = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if allowed && !refused {
+                Scanner { t in if found(t) { return true }; wrong = true; return false } failed: { refused = true }
+                    .aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 20))
+                if wrong { Text(tr(other)).font(.strong).foregroundStyle(Color(.danger)) }
+            } else {
+                Text(tr("scan_nocam")).font(.text)
+                if refused { Button(tr("open_settings"), action: openSettings).buttonStyle(QuietButton()) }
+            }
+        }.task { if !allowed { allowed = await AVCaptureDevice.requestAccess(for: .video); refused = !allowed } }
+    }
+}
+
+struct JoinView: View {
+    @Environment(AppModel.self) private var m
+    var body: some View {
+        SubPage(title: tr("scan_server")) { ScanServer { m.node.connect($0); m.path = []; m.tab = .hood } }
+    }
+}
+
+/// Scans the code on the home computer.
+struct ScanServer: View {
+    let join: (ServerInfo) -> Void
     @State private var wifi: ServerInfo?
     @State private var copied = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let w = wifi { network(w) } else if allowed && !refused {
-                    Text(tr("scan_where")).font(.text)
-                    Scanner { text in
-                        guard let s = ServerInfo.fromQR(text) else { wrong = true; return false }
-                        if s.ssid != nil { wifi = s } else { join(s) }
-                        return true
-                    } failed: { refused = true }
-                    .aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 20))
-                    if wrong { Text(tr("scan_wrong")).font(.strong).foregroundStyle(Color(.danger)) }
-                } else {
-                    Text(tr("scan_nocam")).font(.text)
-                    if refused { Button(tr("open_settings"), action: openSettings).buttonStyle(QuietButton()) }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+        if let w = wifi { network(w) } else {
+            Text(tr("scan_where")).font(.text)
+            Camera { text in
+                guard let s = ServerInfo.fromQR(text) else { return false }
+                if s.ssid != nil { wifi = s } else { join(s) }
+                return true
+            }
         }
-        .background(Color(.bg)).foregroundStyle(Color(.ink)).navigationTitle(tr("scan_server")).navigationBarTitleDisplayMode(.inline)
-        .task { if !allowed { allowed = await AVCaptureDevice.requestAccess(for: .video); refused = !allowed } }
     }
-
-    private func join(_ s: ServerInfo) { m.node.connect(s); m.path = []; m.tab = .hood }
 
     /// The app cannot join a Wi-Fi by itself, so it shows what the person needs.
     @ViewBuilder private func network(_ w: ServerInfo) -> some View {
@@ -179,6 +191,7 @@ struct SettingsView: View {
                     Picker(tr("who_title"), selection: Binding(get: { s.who }, set: { m.node.setWho($0) })) { ForEach(Engine.Who.allCases, id: \.self) { Text(tr("who_\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("who")
                     Text(tr("who_\(s.who.rawValue)_b")).font(.second).foregroundStyle(Color(.inkSoft))
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                Button(tr("devices")) { m.path.append(.devices) }.buttonStyle(QuietButton()).accessibilityIdentifier("devices")
                 Button(tr("lock")) { m.path.append(.lock) }.buttonStyle(QuietButton()).accessibilityIdentifier("lock")
                 Button(tr("hidden_people")) { m.path.append(.hidden) }.buttonStyle(QuietButton())
                 Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))

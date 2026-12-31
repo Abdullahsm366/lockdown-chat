@@ -18,7 +18,7 @@ struct ChatsView: View {
     var body: some View {
         let s = m.state, talked = Set(s.chats.map(\.id))
         let match = { (n: String) in query.isEmpty || n.localizedCaseInsensitiveContains(query) }
-        let people = s.names.filter { $0.key != s.myId && !talked.contains($0.key) && !s.blocked.contains($0.key) && !s.refused.contains($0.key) }
+        let people = s.names.filter { $0.key != s.myId && $0.key != s.account && !talked.contains($0.key) && !s.blocked.contains($0.key) && !s.refused.contains($0.key) }
         let rest = people.filter { match($0.value) }.sorted {
             let a = s.online.contains($0.key) || s.nearby.contains($0.key), b = s.online.contains($1.key) || s.nearby.contains($1.key)
             return a != b ? a : $0.value.localizedStandardCompare($1.value) == .orderedAscending
@@ -94,11 +94,11 @@ struct ConversationView: View {
                 LazyVStack(spacing: isRoom ? 18 : 10) {
                     if isRoom { if list.isEmpty { Text(tr("room_empty")).font(.text).foregroundStyle(Color(.inkSoft)).frame(maxWidth: .infinity, alignment: .leading) } }
                     else { Label(tr("encrypted"), systemImage: "lock").font(.small).foregroundStyle(Color(.inkSoft)) }
-                    ForEach(list) { x in if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender], fresh: unheard.contains(x.key)) } else { Bubble(x: x, fresh: unheard.contains(x.key)) { m.path.append(.message(x.key)) } } }
+                    ForEach(list) { x in if x.kind == .joined { Text(shownText(x)).font(.small).foregroundStyle(Color(.inkSoft)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 8) } else if isRoom { RoomRow(x: x, name: x.mine ? s.myName : s.names[x.sender], fresh: unheard.contains(x.key)) } else { Bubble(x: x, fresh: unheard.contains(x.key)) { m.path.append(.message(x.key)) } } }
                 }.padding(16)
             }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
             if !isRoom, s.talk.from != nil { Label(tr("ptt_from", s.names[s.talk.from ?? ""] ?? tr("unknown_person")), systemImage: "waveform").font(.strong).foregroundStyle(Color(.bluetooth)).padding(12) }
-            if let p = m.needs { Notice(title: tr(p), text: "", button: tr("open_settings"), action: openSettings).onTapGesture { m.needs = nil } }
+            if let p = m.needs { Notice(title: tr(p), text: "", button: p.hasPrefix("need_") ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.needs = nil } }
             if let p = m.voice.problem { Notice(title: tr(p), text: "", button: p == "need_mic" ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.voice.problem = nil } }
             if isRoom && s.stealth { Notice(title: tr("stealth_room"), text: "", button: tr("stealth_leave")) { m.node.setStealth(false) } }
             composer(enabled: isRoom ? !s.stealth : (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom ? (s.noRoute(chat) ? tr("no_route_b") : nil) : name != nil && !blocked && !list.contains { !$0.mine || $0.status == .delivered } ? tr("first_note") : nil)
@@ -204,7 +204,7 @@ private struct Bubble: View {
                         .font(.small).foregroundStyle(statusColor(x)).multilineTextAlignment(.trailing).padding(6).frame(minHeight: 32).contentShape(.rect)
                 }.buttonStyle(.plain)
             } else {
-                Text(verbatim: x.via == ServerClient.via ? clock(x.time) : "\(clock(x.time)) · \(tr(x.via == Node.wifi ? "via_lan" : "via_ble"))").font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 6).padding(.vertical, 4)
+                Text(verbatim: x.via == ServerClient.via ? clock(x.time) : "\(clock(x.time)) · \(tr(x.via == Node.wifi ? "via_lan" : x.via == "device" ? "via_device" : "via_ble"))").font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 6).padding(.vertical, 4)
             }
         }.frame(maxWidth: .infinity, alignment: x.mine ? .trailing : .leading)
     }
@@ -267,7 +267,7 @@ struct SafetyView: View {
         SubPage(title: tr("safety")) {
             Text(m.state.names[id] ?? tr("unknown_person")).font(.heading)
             Text(tr("safety_body")).font(.text).foregroundStyle(Color(.inkSoft))
-            if let a = Bytes.unhex(m.state.myId), let b = Bytes.unhex(id) {
+            if let a = Bytes.unhex(m.state.account), let b = Bytes.unhex(id) {
                 let g = Crypto.safetyNumber(a, b).split(separator: " ").map(String.init)
                 Grid(horizontalSpacing: 18, verticalSpacing: 10) {
                     GridRow { ForEach(0..<3) { Text(verbatim: g[$0]) } }
