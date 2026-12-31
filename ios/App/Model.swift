@@ -12,6 +12,8 @@ struct Blip: Identifiable, Equatable {
     var person: String?
 }
 
+struct RecordAsk: Equatable { let server: String, rule: RecordRule }
+
 /// Everything the screens need. They know nothing about transports.
 struct NodeState {
     var loaded = false
@@ -31,6 +33,11 @@ struct NodeState {
     var blips: [Blip] = []
     /// A computer reached us over Bluetooth and the person has not decided about it yet.
     var invite: Card?
+    /// Hidden mode, and the server too old for it that we would join.
+    var stealth = false, unhidden: String?, dropped = 0
+    var who = Engine.Who.ask, requests: [RequestRow] = [], refused: Set<String> = []
+    /// A server records its members. First the question, then the lasting sign.
+    var record: RecordAsk?, recording: RecordRule?
     var names: [String: String] = [:]
     var chats: [ChatRow] = [], roomLast: Message?, roomUnread = 0, carrying = 0
     var call: CallView?
@@ -42,7 +49,7 @@ struct NodeState {
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String) }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded }
 enum Tab: Hashable { case radar, chats, hood, settings }
 
 @MainActor @Observable
@@ -85,7 +92,7 @@ final class AppModel {
         return true
     }
 
-    func openChat(_ id: String) { tab = .chats; path = [.chat(id)] }
+    func openChat(_ id: String) { tab = .chats; path = [id == Node.requests ? .requests : .chat(id)] }
 
     func active(_ on: Bool) {
         node.setForeground(on)

@@ -152,6 +152,7 @@ private struct Scanner: UIViewRepresentable {
 struct SettingsView: View {
     @Environment(AppModel.self) private var m
     @State private var name = ""
+    @State private var hiding = false
     var body: some View {
         let s = m.state, clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         ScrollView {
@@ -161,6 +162,14 @@ struct SettingsView: View {
                 TextField("", text: $name).modifier(Field()).accessibilityLabel(tr("name"))
                 if clean != s.myName { Button(tr("save_name")) { m.node.setName(clean) }.buttonStyle(PrimaryButton()).disabled(!Card.validName(clean)) }
                 Switcher(title: tr("visible"), sub: tr(s.visible ? "visible_on" : "visible_off"), on: Binding(get: { s.visible }, set: { m.node.setVisible($0) }))
+                Switcher(title: tr("stealth"), sub: tr(s.stealth ? "stealth_on" : "stealth_off"), on: Binding(get: { s.stealth }, set: { if $0 { hiding = true } else { m.node.setStealth(false) } })).accessibilityIdentifier("stealth")
+                    .alert(tr("stealth_ask"), isPresented: $hiding) { Button(tr("cancel"), role: .cancel) {}; Button(tr("stealth_go")) { m.node.setStealth(true) } } message: { Text(tr("stealth_b")) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tr("who_title")).font(.strong)
+                    Picker(tr("who_title"), selection: Binding(get: { s.who }, set: { m.node.setWho($0) })) { ForEach(Engine.Who.allCases, id: \.self) { Text(tr("who_\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("who")
+                    Text(tr("who_\(s.who.rawValue)_b")).font(.second).foregroundStyle(Color(.inkSoft))
+                }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                Button(tr("hidden_people")) { m.path.append(.hidden) }.buttonStyle(QuietButton())
                 Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))
                 if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }
                 if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }

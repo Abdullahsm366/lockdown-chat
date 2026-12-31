@@ -11,6 +11,13 @@ public struct CallView: Equatable {
     /// They talked, even if it is over now.
     public var answered = false
     public var route: [PathLink]?, videoKbps = 0, end: CallEnd?
+    /// Once it is over: how long they talked, and how long ago it began.
+    public var seconds = 0, ago: Int64 = 0
+    /// For the call history.
+    public func row(_ now: Int64) -> CallRow {
+        let result: CallRow.Result = answered ? .answered : outgoing ? (end == .rejected ? .declined : end == .busy ? .busy : end == .offline ? .offline : .unanswered) : end == .hungUp ? .declined : .missed
+        return CallRow(id: id, peer: peer, outgoing: outgoing, video: video, time: now - ago, seconds: seconds, result: result)
+    }
     public init(id: String, peer: String, outgoing: Bool, phase: CallPhase, video: Bool) { self.id = id; self.peer = peer; self.outgoing = outgoing; self.phase = phase; self.video = video }
 }
 
@@ -81,6 +88,7 @@ public final class Calls {
         guard call == nil, let best = host.best(), engine.store.card(peer) != nil else { return }
         let c = Call(Bytes.hex(Crypto.random(16)), peer, outgoing: true, video: video && best == .video, now())
         call = c
+        engine.accept(peer)
         if !c.video { c.cap = .voice }
         offer(c); tick(c); publish()
     }
@@ -161,6 +169,12 @@ public final class Calls {
         switch o.str("op") {
         case "offer":
             guard let key, engine.store.card(from) != nil, !done.contains(id), abs(age) <= Self.offerAge else { return }
+            if engine.hidden, c?.peer != from {
+                // The caller was told that I am away. It shows here as missed, and nothing goes back
+                remember(id)
+                engine.store.log(CallRow(id: id, peer: from, outgoing: false, video: theirBest == .video, time: engine.now(), seconds: 0, result: .missed))
+                return host.changed(call?.view)
+            }
             offered(id, from, key, theirBest)
         case "ringing": if let c, ours, c.phase == .dialing { c.phase = .ringing; publish() }
         case "accept":
@@ -278,8 +292,10 @@ public final class Calls {
         guard call === c else { return }
         var last = c.view
         last.phase = .ended; last.level = .chat; last.end = why
+        last.seconds = c.started > 0 ? Int((now() - c.started) / 1000) : 0; last.ago = now() - c.born
         call = nil
         remember(c.id)
+        engine.store.log(last.row(engine.now()))
         host.changed(nil)
         host.finished(last)
     }

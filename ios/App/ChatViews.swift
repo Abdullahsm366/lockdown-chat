@@ -18,7 +18,7 @@ struct ChatsView: View {
     var body: some View {
         let s = m.state, talked = Set(s.chats.map(\.id))
         let match = { (n: String) in query.isEmpty || n.localizedCaseInsensitiveContains(query) }
-        let people = s.names.filter { $0.key != s.myId && !talked.contains($0.key) && !s.blocked.contains($0.key) }
+        let people = s.names.filter { $0.key != s.myId && !talked.contains($0.key) && !s.blocked.contains($0.key) && !s.refused.contains($0.key) }
         let rest = people.filter { match($0.value) }.sorted {
             let a = s.online.contains($0.key) || s.nearby.contains($0.key), b = s.online.contains($1.key) || s.nearby.contains($1.key)
             return a != b ? a : $0.value.localizedStandardCompare($1.value) == .orderedAscending
@@ -27,6 +27,10 @@ struct ChatsView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 TabTitle(text: tr("tab_chats"))
                 Button { m.path.append(.chat(Engine.roomChat)) } label: { room(s) }.buttonStyle(.plain).accessibilityIdentifier("room")
+                if !s.requests.isEmpty {
+                    Button { m.path.append(.requests) } label: { Line(title: tr("requests"), sub: tr("requests_b")) { Image(systemName: "envelope.badge").foregroundStyle(Color(.accent)).frame(width: 48, height: 48) } trail: { Count(n: s.requests.count) } }.buttonStyle(.plain).accessibilityIdentifier("requests")
+                }
+                Button { m.path.append(.calls) } label: { Line(title: tr("calls"), sub: tr("calls_b")) { Image(systemName: "phone").foregroundStyle(Color(.accent)).frame(width: 48, height: 48) } trail: {} }.buttonStyle(.plain).accessibilityIdentifier("calls")
                 if people.count + s.chats.count > 6 {
                     TextField(tr("search_people"), text: $query).modifier(Field()).autocorrectionDisabled().padding(.horizontal, 20).padding(.bottom, 8)
                 }
@@ -96,7 +100,8 @@ struct ConversationView: View {
             if !isRoom, s.talk.from != nil { Label(tr("ptt_from", s.names[s.talk.from ?? ""] ?? tr("unknown_person")), systemImage: "waveform").font(.strong).foregroundStyle(Color(.bluetooth)).padding(12) }
             if let p = m.needs { Notice(title: tr(p), text: "", button: tr("open_settings"), action: openSettings).onTapGesture { m.needs = nil } }
             if let p = m.voice.problem { Notice(title: tr(p), text: "", button: p == "need_mic" ? tr("open_settings") : nil, action: openSettings).onTapGesture { m.voice.problem = nil } }
-            composer(enabled: isRoom || (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom && s.noRoute(chat) ? tr("no_route_b") : nil)
+            if isRoom && s.stealth { Notice(title: tr("stealth_room"), text: "", button: tr("stealth_leave")) { m.node.setStealth(false) } }
+            composer(enabled: isRoom ? !s.stealth : (name != nil && !blocked), hint: tr(isRoom ? "write_room" : blocked ? "blocked_hint" : "write"), note: isRoom ? (s.noRoute(chat) ? tr("no_route_b") : nil) : name != nil && !blocked && !list.contains { !$0.mine || $0.status == .delivered } ? tr("first_note") : nil)
         }
         .background(Color(.bg)).foregroundStyle(Color(.ink))
         .navigationBarTitleDisplayMode(.inline)

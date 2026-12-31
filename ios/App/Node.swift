@@ -24,6 +24,10 @@ final class Node {
     private var running = false, radar = false, failed = false
     private var foreground = true, leftAt = Date(), openChat: String?
     private var invite: Card?
+    /// A server too old for hidden mode, until the person decides.
+    private var unhidden: ServerInfo?
+    /// The same for a server that records its members.
+    private var record: (ServerInfo, RecordRule)?
     private var retry: DispatchWorkItem?
     private var publishing = false, revision = 0
     private var files: Transfers!, packing: [String: Task<Void, Never>] = [:]
@@ -49,7 +53,9 @@ final class Node {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
             var v = URLResourceValues(); v.isExcludedFromBackup = true
             try dir.setResourceValues(v)
-            store = try Store(path: dir.appending(path: "lockdown.db").path)
+            let db = dir.appending(path: "lockdown.db").path, new = !FileManager.default.fileExists(atPath: db)
+            if new { Keys.eraseDatabase() }
+            store = try Store(path: db, key: Keys.database(fresh: new || Store.isPlain(db)))
             // The Keychain outlives the app. Deleting the app means starting over, so an identity without its database goes too.
             if store["started"] == nil { Keys.erase() }
             if let old = try Keys.load() { me = old } else {
@@ -59,7 +65,7 @@ final class Node {
             store["started"] = "1"
             files = try Transfers(Self.dir, store, queue: queue, now: { [unowned self] in self.now() }, host: .init(
                 server: { [unowned self] in self.phase == .online ? self.client : nil },
-                waiting: { [unowned self] in self.store.outgoing().compactMap(\.file).filter { self.packing[$0.blob] == nil && Transfers.size(Self.file($0)) == $0.size } },
+                waiting: { [unowned self] in self.store.outgoing().compactMap(\.file).filter { self.packing[$0.blob] == nil && Transfers.has(Self.dir, $0) } },
                 uploaded: { [unowned self] in self.uploaded($0, $1) }, changed: { [unowned self] in self.publish() }))
         } catch {
             // Nothing is replaced: the phone may be locked since it restarted. Try again soon.
@@ -70,15 +76,19 @@ final class Node {
         failed = false
         store.cleanup(now())
         Media.clean()
+        files.adopt(store.files())
         // A video whose shrinking was cut short
-        for m in store.outgoing() where m.file.map({ Transfers.size(Self.file($0)) == $0.size }) != true { store.deleteMessage(m.key) }
+        for m in store.outgoing() where m.file.map({ files.isGone($0) }) != false { store.deleteMessage(m.key) }
         files.sweep(Set(store.files().map(\.blob)))
         engine = Engine(me, store) { [unowned self] in self.now() }
-        engine.relay = store["relay"] != "0"
+        engine.hidden = store["stealth"] == "1"
+        engine.relay = store["relay"] != "0" && !engine.hidden
+        engine.who = store["who"].flatMap(Engine.Who.init) ?? .ask
         engine.onMessage = { [unowned self] in self.arrived($0) }
+        engine.onRequest = { [unowned self] in self.asked($0, $1) }
         openLive()
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
-        if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts) }
+        if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
         if store["asked"] == "1" { begin() }
@@ -100,7 +110,7 @@ final class Node {
     private func publishCard(_ name: String) {
         let ts = max(now(), (store["nameTs"].flatMap(Int64.init) ?? 0) + 1)
         guard let c = try? me.card(name, ts) else { return }
-        card = c
+        card = c; engine.myCard = c
         store["name"] = name; store["nameTs"] = String(ts)
         // Open connections still carry the old card
         if running { mesh.stop(); refreshBluetooth(); dropServer(); reconnect(0.2) }
@@ -110,7 +120,7 @@ final class Node {
     private func arrived(_ m: Message) {
         touch()
         // Small pictures from people I talk to come by themselves
-        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, store.wroteTo(m.sender) { files.fetch(n) }
+        if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat { files.fetch(n) }
         guard m.chat != Engine.roomChat, !(foreground && openChat == m.chat) else { return }
         let c = UNMutableNotificationContent()
         c.title = store.card(m.sender)?.name ?? tr("n_unknown")
@@ -118,7 +128,41 @@ final class Node {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: m.key, content: c, trigger: nil))
     }
 
+    /// Somebody new wrote. One silent notification for each, which does not say what they sent.
+    private func asked(_ from: String, _ first: Bool) {
+        touch()
+        guard first, !foreground else { return }
+        let c = UNMutableNotificationContent()
+        c.title = tr("n_request"); c.body = tr("n_request_b"); c.threadIdentifier = Self.requests; c.interruptionLevel = .passive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "req:\(from)", content: c, trigger: nil))
+    }
+    static let requests = "requests"
+
     // MARK: Commands from the screens
+
+    /// Nobody can discover a hidden person. Bluetooth stays off, because each link begins with the card.
+    func setStealth(_ v: Bool) { on { n in
+        guard n.engine.hidden != v else { return }
+        n.store["stealth"] = v ? "1" : "0"
+        n.engine.hidden = v; n.engine.relay = n.store["relay"] != "0" && !v
+        n.refreshBluetooth(); n.unhidden = nil
+        // A server that does not know the mode is left at once, and asked about when it is tried again
+        if n.client?.hide(v) != true { n.dropServer(); n.attempts = 0; n.reconnect(0.2) }
+        n.publish()
+    } }
+    /// A server is too old to hide anyone. Go there seen by all, or stay away.
+    func answerUnhidden(_ go: Bool) { on { n in
+        guard let s = n.unhidden else { return }
+        n.unhidden = nil
+        if go { if let id = s.id { n.halted.remove(id) }; n.setStealth(false); n.on { $0.dropServer(); $0.attempts = 0; $0.dial(s) } }
+        n.publish()
+    } }
+    func setWho(_ w: Engine.Who) { on { $0.store["who"] = w.rawValue; $0.engine.who = w; $0.publish() } }
+    func accept(_ id: String) { on { $0.engine.accept(id); $0.touch() } }
+    func forgetDropped() { on { if $0.store.requests().isEmpty { $0.store["dropped"] = nil; $0.publish() } } }
+    func refuse(_ id: String) { on { $0.engine.refuse(id); $0.touch() } }
+    func forgive(_ id: String) { on { $0.store.setRefused(id, false); $0.touch() } }
+    func deleteCall(_ id: String?) { on { n in if let id { n.store.deleteCall(id) } else { n.store.clearCallLog() }; n.touch() } }
 
     /// Reads the database without blocking the screen.
     func read<T>(_ block: @escaping (Store) -> T, fallback: T) async -> T {
@@ -150,7 +194,7 @@ final class Node {
 
     func setRadar(_ v: Bool) { on { $0.radar = v; $0.mesh.setWide(v && $0.foreground); $0.publish() } }
     func setVisible(_ v: Bool) { on { $0.store["hidden"] = v ? "0" : "1"; $0.refreshBluetooth(); $0.publish() } }
-    func setRelay(_ v: Bool) { on { $0.store["relay"] = v ? "1" : "0"; $0.engine.relay = v; $0.publish() } }
+    func setRelay(_ v: Bool) { on { $0.store["relay"] = v ? "1" : "0"; $0.engine.relay = v && !$0.engine.hidden; $0.publish() } }
     func send(_ chat: String, _ text: String) {
         let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Engine.maxText))
         on { n in if n.card != nil, !t.isEmpty { n.engine.send(chat, t); n.touch() } }
@@ -164,8 +208,8 @@ final class Node {
             // Its copy on the server is gone by now, so it goes up again under a new key
             guard let old = m.file else { return }
             let new = FileNote(name: old.name, mime: old.mime, size: old.size, ms: old.ms, w: old.w, h: old.h, thumb: old.thumb)
-            guard (try? FileManager.default.moveItem(at: Self.file(old), to: Self.file(new))) != nil else { return }
-            n.hold(m.chat, new); n.files.next()
+            guard let d = Transfers.open(Self.dir, old), Transfers.keep(Self.dir, new, d) else { return }
+            n.files.delete(old.blob); n.hold(m.chat, new); n.files.next()
         default: return
         }
         n.store.deleteMessage(key); n.touch()
@@ -246,9 +290,11 @@ final class Node {
             c.body = tr(v.video ? "call_in_video" : "call_in"); c.sound = .default; c.interruptionLevel = .timeSensitive
             center.add(UNNotificationRequest(identifier: "call", content: c, trigger: nil))
         } else if rung != nil, v?.phase != .incoming { rung = nil; center.removeDeliveredNotifications(withIdentifiers: ["call"]) }
-        publish()
+        // A finished or missed call has a line in the history
+        if v == nil { touch() } else { publish() }
     }
     private func callFinished(_ v: CallView) {
+        touch()
         guard v.outgoing, v.answered == false else { return }
         if v.end == .noAnswer || v.end == .offline || v.end == .hungUp { engine.sendMissed(v.peer, v.id) }
         if v.end == .noAnswer || v.end == .offline || v.end == .busy { ended = v }
@@ -258,39 +304,43 @@ final class Node {
     // MARK: Voice and files
 
     static let dir = URL.applicationSupportDirectory.appending(path: "Lockdown/files", directoryHint: .isDirectory)
-    static func file(_ n: FileNote) -> URL { dir.appending(path: n.blob) }
 
     func heard(_ key: String) { on { $0.store.setHeard(key); $0.touch() } }
 
     /// Shows a file of mine in its conversation before it is on a server.
     private func hold(_ chat: String, _ n: FileNote) {
+        engine.accept(chat)
         store.add(Message(key: Store.out + n.blob, chat: chat, sender: me.id, mine: true, kind: .file, text: n.text, time: now(), status: .saved, via: ""))
     }
     func sendFile(_ chat: String, _ p: Picked) {
         let thumb = p.thumb.map(Media.thumb) ?? ""
         on { n in
-            let note = FileNote(name: p.name, mime: p.mime, size: p.size, ms: p.ms, w: p.w, h: p.h, thumb: thumb), name = note.blob, to = Self.file(note)
+            let note = FileNote(name: p.name, mime: p.mime, size: p.size, ms: p.ms, w: p.w, h: p.h, thumb: thumb), name = note.blob
             if p.isVideo {
+                let to = Media.fresh("mp4")
                 n.packing[name] = Task { [weak n] in
                     let ok = await Media.shrink(p, to: to) { at in n?.on { if $0.packing[name] != nil { $0.files.show(name, .init(.packing, Int64(at * 100), 100)) } } }
-                    n?.on { $0.packed(name, chat, note, ok) }
+                    n?.on { $0.packed(name, chat, note, ok ? to : nil) }
                 }
                 n.hold(chat, note)
                 n.files.show(name, .init(.packing, 0, 100))
             } else {
-                guard (try? FileManager.default.moveItem(at: p.url, to: to)) != nil else { return }
+                defer { try? FileManager.default.removeItem(at: p.url) }
+                guard let d = try? Data(contentsOf: p.url, options: .mappedIfSafe), Transfers.keep(Self.dir, note, d) else { n.problem = "e_space"; return n.publish() }
                 n.hold(chat, note); n.files.next()
             }
             n.touch()
         }
     }
-    private func packed(_ name: String, _ chat: String, _ note: FileNote, _ ok: Bool) {
+    private func packed(_ name: String, _ chat: String, _ note: FileNote, _ made: URL?) {
         packing[name] = nil
-        let size = Transfers.size(Self.file(note)) ?? 0
+        defer { if let made { try? FileManager.default.removeItem(at: made) } }
         // Taken back meanwhile
         guard store.message(Store.out + name) != nil else { return files.delete(name) }
-        guard ok, size > 0, size <= maxFile else { files.show(name, .init(.failed)); return }
-        hold(chat, note.renamed(name, size: size))
+        guard let made, let d = try? Data(contentsOf: made, options: .mappedIfSafe), !d.isEmpty, Int64(d.count) <= maxFile else { files.show(name, .init(.failed)); return }
+        let final = note.renamed(name, size: Int64(d.count))
+        guard Transfers.keep(Self.dir, final, d) else { files.show(name, .init(.failed)); return }
+        hold(chat, final)
         files.show(name, nil); touch(); files.next()
     }
     private func uploaded(_ local: String, _ note: FileNote) {
@@ -321,7 +371,22 @@ final class Node {
         }
         touch()
     }
-    func setBlocked(_ id: String, _ v: Bool) { on { $0.store.setBlocked(id, v); $0.touch() } }
+    func setBlocked(_ id: String, _ v: Bool) { on { n in
+        n.engine.block(id, v)
+        if v, n.calls.view?.peer == id { n.calls.hangUp() }
+        if v { n.ptt.silence(id) }
+        n.touch()
+    } }
+    /// The answer to what a server records. Without agreement we leave it, and nothing was recorded.
+    func answerRecord(_ yes: Bool) { on { n in
+        guard let (s, r) = n.record, let id = s.id else { return }
+        n.record = nil
+        if yes {
+            ServerClient.agree(n.store, id, r)
+            if n.phase == .online, n.current?.id == id { n.client?.agree(r) } else { n.halted.remove(id); n.dropServer(); n.attempts = 0; n.dial(s) }
+        } else if n.current?.id == id { n.halted.insert(id); n.dropServer(); n.phase = .stopped; n.problem = nil; n.reconnect(0.5) }
+        n.publish()
+    } }
     func deleteChat(_ id: String) { on { n in
         for f in n.store.files(id) { n.packing.removeValue(forKey: f.blob)?.cancel(); n.files.delete(f.blob) }
         n.store.deleteChat(id); n.touch()
@@ -376,6 +441,7 @@ final class Node {
             guard let self else { return }
             self.clocksDiffer = !self.engine.serverTime(ms)
         }
+        e.record = { [weak self] in self?.record = ($0, $1); self?.publish() }
         e.area = { [weak self] list, known in
             guard let self else { return }
             self.area = list; self.areaKnown = known
@@ -391,6 +457,7 @@ final class Node {
             self.client = nil; self.online = []; self.area = []; self.areaKnown = 0
             self.files.dropped()
             if code == "closed_by_app" { return }
+            if code == "cannot_hide" { self.unhidden = s }
             self.problem = Self.explain(code) ?? self.problem
             if !again, let id = s.id { self.halted.insert(id) }
             self.phase = again ? .searching : .stopped
@@ -398,11 +465,19 @@ final class Node {
             self.reconnect(min(2 * pow(2, Double(min(self.attempts, 5))), 60))
             self.publish()
         }
-        let c = ServerClient(engine, s, queue: queue, card: { [unowned self] in self.card! }, events: e)
+        let c = ServerClient(engine, s, queue: queue, card: { [unowned self] in self.card! }, device: Self.device, events: e)
         client = c
         c.connect()
         publish()
     }
+
+    /// For servers whose record the person agreed to. `iPhone14,5` names a model, never one phone.
+    private static let device: [String: String] = {
+        var u = utsname()
+        uname(&u)
+        let model = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }, v = ProcessInfo.processInfo.operatingSystemVersion
+        return ["os": "iOS \(v.majorVersion).\(v.minorVersion)", "model": model, "app": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""]
+    }()
 
     private func dropServer() {
         client?.close(); client = nil
@@ -439,7 +514,7 @@ final class Node {
         return answer == "1"
     }
 
-    private func refreshBluetooth() { if running && store["hidden"] != "1" { mesh.start() } else { mesh.stop() } }
+    private func refreshBluetooth() { if running && store["hidden"] != "1" && !engine.hidden { mesh.start() } else { mesh.stop() } }
 
     // MARK: To the screens
 
@@ -464,7 +539,8 @@ final class Node {
         s.transfers = files.all; s.maxFile = maxFile
         s.phase = phase; s.serverName = current?.name ?? ""; s.serverId = current?.id; s.problem = problem
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
-        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = store.blocked()
+        s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.blocked = store.blocked(); s.refused = store.refused()
+        s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
         s.bluetooth = mesh.phase; s.localDenied = lan.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)

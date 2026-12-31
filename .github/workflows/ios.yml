@@ -22,6 +22,8 @@ jobs:
       - run: cd server && go build -o "$RUNNER_TEMP/lockdown-server" .
       - name: Protocol tests, with the real server
         run: cd ios/Core && LOCKDOWN_SERVER="$RUNNER_TEMP/lockdown-server" swift test
+      - run: cat ios/Core/.build/checkouts/SQLCipher.swift/LICENSE*
+        if: always()
   app:
     runs-on: macos-26
     timeout-minutes: 45

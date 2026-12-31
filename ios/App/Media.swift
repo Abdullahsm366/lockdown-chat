@@ -94,9 +94,10 @@ enum Media {
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true]
         return CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
-    static func load(_ u: URL, _ side: Int) async -> UIImage? {
+    /// A picture of ours, opened in memory only.
+    static func load(_ n: FileNote, _ side: Int) async -> UIImage? {
         await Task.detached {
-            guard let s = CGImageSourceCreateWithURL(u as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+            guard let d = Transfers.open(Node.dir, n), let s = CGImageSourceCreateWithData(d as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
                   let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, (1...30_000).contains(w), (1...30_000).contains(h), w * h <= 64_000_000 else { return nil }
             return read(s, side)
         }.value
@@ -141,16 +142,46 @@ enum Media {
         return await Film.shrink(p.url, to: to, preset: preset, progress: progress)
     }
 
-    /// The file under its real name, for other apps.
-    static func named(_ n: FileNote, _ u: URL) -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "share/\(n.blob)", directoryHint: .isDirectory), to = dir.appending(path: n.name)
-        if FileManager.default.fileExists(atPath: to.path) { return to }
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if (try? FileManager.default.linkItem(at: u, to: to)) == nil { try? FileManager.default.copyItem(at: u, to: to) }
-        return FileManager.default.fileExists(atPath: to.path) ? to : nil
+    /// A readable copy under its real name, only while the person hands it to another app.
+    static func named(_ n: FileNote) async -> URL? {
+        await Task.detached {
+            let dir = FileManager.default.temporaryDirectory.appending(path: "share/\(n.blob)", directoryHint: .isDirectory), to = dir.appending(path: n.name)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            guard let d = Transfers.open(Node.dir, n), (try? d.write(to: to, options: [.atomic, .completeFileProtectionUnlessOpen])) != nil else { return nil }
+            return to
+        }.value
     }
     /// Copies made for sending and sharing do not outlive the session.
     static func clean() { for d in ["new", "share"] { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: d)) } }
+}
+
+/// Plays a video from memory, so that it never lies readable on the phone.
+final class MemoryFilm: NSObject, AVAssetResourceLoaderDelegate {
+    private let data: Data, type: String
+    let asset: AVURLAsset
+    init(_ d: Data, _ mime: String) {
+        data = d; type = (UTType(mimeType: mime) ?? .mpeg4Movie).identifier
+        asset = AVURLAsset(url: URL(string: "lockdown-film://film")!)
+        super.init()
+        asset.resourceLoader.setDelegate(self, queue: DispatchQueue(label: "film"))
+    }
+    func resourceLoader(_ l: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource r: AVAssetResourceLoadingRequest) -> Bool {
+        if let i = r.contentInformationRequest { i.contentType = type; i.contentLength = Int64(data.count); i.isByteRangeAccessSupported = true }
+        if let q = r.dataRequest {
+            let from = Int(q.requestedOffset), to = q.requestsAllDataToEndOfResource ? data.count : min(data.count, from + q.requestedLength)
+            guard from >= 0, from < to else { r.finishLoading(with: URLError(.badServerResponse)); return true }
+            q.respond(with: data.subdata(in: data.startIndex + from..<data.startIndex + to))
+        }
+        r.finishLoading()
+        return true
+    }
+}
+
+/// The system's own sheet for handing a file to another app.
+struct Share: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
+    func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }
 
 struct Camera: UIViewControllerRepresentable {

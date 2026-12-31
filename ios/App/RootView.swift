@@ -16,7 +16,7 @@ struct RootView: View {
                 TabView(selection: $m.tab) {
                     SwiftUI.Tab(tr("tab_radar"), systemImage: "dot.radiowaves.left.and.right", value: Tab.radar) { RadarView() }
                     SwiftUI.Tab(tr("tab_chats"), systemImage: "bubble.left.and.bubble.right", value: Tab.chats) { ChatsView() }
-                        .badge(m.state.chats.reduce(m.state.roomUnread) { $0 + $1.unread })
+                        .badge(m.state.chats.reduce(m.state.roomUnread + m.state.requests.count) { $0 + $1.unread })
                     SwiftUI.Tab(tr("tab_room"), systemImage: "house", value: Tab.hood) { HoodView() }
                     SwiftUI.Tab(tr("tab_settings"), systemImage: "gearshape", value: Tab.settings) { SettingsView() }
                 }
@@ -32,11 +32,20 @@ struct RootView: View {
                     case .safety(let id): SafetyView(id: id)
                     case .message(let k): MessageView(key: k)
                     case .file(let k): FileView(key: k)
+                    case .requests: RequestsView()
+                    case .calls: CallsView()
+                    case .hidden: HiddenView()
+                    case .recorded: SubPage(title: tr("recorded")) { if let r = m.state.recording { RecordText(server: m.state.serverName, days: r.days) } }
                     }
                 }
             }
             .tint(Color(.accent)).foregroundStyle(Color(.ink))
-            .safeAreaInset(edge: .top, spacing: 0) { if m.folded, let v = m.state.call { CallBar(v: v) } }
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
+            .alert(tr("cannot_hide", m.state.unhidden.flatMap { $0.isEmpty ? nil : $0 } ?? tr("server_word")), isPresented: Binding(get: { m.state.unhidden != nil }, set: { _ in })) {
+                Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
+                Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }
+            } message: { Text(tr("cannot_hide_b")) }
+            .sheet(isPresented: Binding(get: { m.state.record != nil }, set: { _ in })) { if let r = m.state.record { RecordView(ask: r) } }
             .overlay { if !m.folded, let v = m.state.call ?? m.state.ended { CallScreen(v: v).transition(.opacity) } }
         }
     }

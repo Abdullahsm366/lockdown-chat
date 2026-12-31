@@ -219,8 +219,39 @@ public final class Transfers {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
 
-    public func file(_ name: String) -> URL { dir.appending(path: name) }
-    private func sealed(_ name: String) -> URL { dir.appending(path: "\(name).enc") }
+    // On this phone too a file lies encrypted, with its own key, which only the encrypted database holds
+    private static func sealed(_ dir: URL, _ name: String) -> URL { dir.appending(path: "\(name).enc") }
+    private func sealed(_ name: String) -> URL { Self.sealed(dir, name) }
+    /// Where versions before 0.3.0 kept it readable.
+    private func plain(_ name: String) -> URL { dir.appending(path: name) }
+
+    public static func has(_ dir: URL, _ n: FileNote) -> Bool { size(sealed(dir, n.blob)) == n.size + Int64(Crypto.tag) }
+    /// The file itself, in memory only.
+    public static func open(_ dir: URL, _ n: FileNote) -> Data? {
+        guard let key = n.key.unb64, let d = try? Data(contentsOf: sealed(dir, n.blob), options: .mappedIfSafe) else { return nil }
+        return Crypto.openFile(key, d)
+    }
+    /// Keeps a file of mine. The key belongs to this one content.
+    @discardableResult
+    public static func keep(_ dir: URL, _ n: FileNote, _ content: Data) -> Bool {
+        guard Int64(content.count) == n.size, let key = n.key.unb64, let c = try? Crypto.sealFile(key, content) else { return false }
+        return (try? c.write(to: sealed(dir, n.blob), options: .atomic)) != nil
+    }
+    public func has(_ n: FileNote) -> Bool { Self.has(dir, n) }
+    public func open(_ n: FileNote) -> Data? { Self.open(dir, n) }
+    @discardableResult
+    public func keep(_ n: FileNote, _ content: Data) -> Bool { Self.keep(dir, n, content) }
+    /// Encrypts what an older version left readable. What cannot be done now stays and is tried next time.
+    public func adopt(_ all: [FileNote]) {
+        for n in all where Self.size(plain(n.blob)) != nil {
+            if Self.has(dir, n) { remove(plain(n.blob)); continue }
+            autoreleasepool {
+                if let d = try? Data(contentsOf: plain(n.blob), options: .mappedIfSafe), Self.keep(dir, n, d), Self.has(dir, n) { remove(plain(n.blob)) }
+            }
+        }
+    }
+    /// Nothing is left of it, readable or not.
+    public func isGone(_ n: FileNote) -> Bool { !Self.has(dir, n) && Self.size(plain(n.blob)) == nil }
     private func part(_ name: String) -> URL { dir.appending(path: "\(name).part") }
     public static func size(_ u: URL) -> Int64? { ((try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? NSNumber)?.int64Value }
     private func remove(_ u: URL) { try? FileManager.default.removeItem(at: u) }
@@ -250,11 +281,11 @@ public final class Transfers {
         let name = n.blob, total = n.size + Int64(Crypto.tag)
         sending = name
         show(name, Progress(.moving, 0, total))
-        if let t = store["ticket:\(name)"]?.split(separator: " "), t.count == 3, t[0] == s.id, let made = Int64(t[2]), made > now() - Self.ticketMs { return seal(n, s, String(t[1])) }
+        if let t = store["ticket:\(name)"]?.split(separator: " "), t.count == 3, t[0] == s.id, let made = Int64(t[2]), made > now() - Self.ticketMs { return ask(n, s, String(t[1]), total) }
         if total > s.maxBlob { return ended(name, Progress(.tooBig, 0, n.size), 0) }
         s.ticket(total) { [weak self] id, error in
             guard let self, self.sending == name else { return }
-            if let id { self.store["ticket:\(name)"] = "\(s.id) \(id) \(self.now())"; self.seal(n, s, id) }
+            if let id { self.store["ticket:\(name)"] = "\(s.id) \(id) \(self.now())"; self.ask(n, s, id, total) }
             else if error == "too_large" { self.ended(name, Progress(.tooBig, 0, n.size), 0) }
             else { self.ended(name, Progress(error == nil ? .waiting : .limit, 0, n.size), error == nil ? 15 : 900) }
         }
@@ -272,18 +303,6 @@ public final class Transfers {
         if case .refused = f { store["ticket:\(name)"] = nil }
         pause = min(pause * 2, Self.lastPause)
         ended(name, at, pause)
-    }
-
-    private func seal(_ n: FileNote, _ s: ServerClient, _ id: String) {
-        let plain = file(n.blob), to = sealed(n.blob), total = n.size + Int64(Crypto.tag)
-        worker.async { [weak self] in
-            var ok = Self.size(to) == total
-            if !ok, let key = n.key.unb64, let d = try? Data(contentsOf: plain, options: .mappedIfSafe), let c = try? Crypto.sealFile(key, d) { ok = (try? c.write(to: to, options: .atomic)) != nil && Int64(c.count) == total }
-            self?.queue.async { [weak self] in
-                guard let self, self.sending == n.blob else { return }
-                if ok { self.ask(n, s, id, total) } else { self.ended(n.blob, Progress(.failed), 0); self.stopped.insert(n.blob) }
-            }
-        }
     }
 
     private func ask(_ n: FileNote, _ s: ServerClient, _ id: String, _ total: Int64) {
@@ -319,8 +338,7 @@ public final class Transfers {
         pause = Self.firstPause
         store["ticket:\(n.blob)"] = nil
         if !stopped.contains(n.blob) {
-            remove(sealed(n.blob))
-            try? FileManager.default.moveItem(at: file(n.blob), to: file(id))
+            try? FileManager.default.moveItem(at: sealed(n.blob), to: sealed(id))
             host.uploaded(n.blob, n.renamed(id))
         }
         ended(n.blob, nil, 0)
@@ -335,7 +353,7 @@ public final class Transfers {
 
     public func fetch(_ n: FileNote) {
         let name = n.blob, total = n.size + Int64(Crypto.tag)
-        guard !fetching.contains(name), Self.size(file(name)) == nil else { return }
+        guard !fetching.contains(name), !Self.has(dir, n) else { return }
         stopped.remove(name); wanted[name] = n
         let have = Self.size(part(name)) ?? 0
         guard let place = host.server()?.place else { return show(name, Progress(.waiting, have, n.size)) }
@@ -366,13 +384,13 @@ public final class Transfers {
     }
 
     private func open(_ n: FileNote, _ total: Int64) {
-        let from = part(n.blob), to = file(n.blob)
+        let from = part(n.blob), to = sealed(n.blob)
         worker.async { [weak self] in
             let size = Self.size(from) ?? 0
             // Ended early: continue later. Otherwise it opens or it is damaged.
             var end: Progress? = size < total ? Progress(.waiting, size, n.size) : Progress(.failed)
-            if size == total, let key = n.key.unb64, let d = try? Data(contentsOf: from, options: .mappedIfSafe), let p = Crypto.openFile(key, d), (try? p.write(to: to, options: .atomic)) != nil { end = nil }
-            if size >= total { try? FileManager.default.removeItem(at: from) }
+            if size == total, let key = n.key.unb64, let d = try? Data(contentsOf: from, options: .mappedIfSafe), Crypto.openFile(key, d) != nil, rename(from.path, to.path) == 0 { end = nil }
+            else if size >= total { try? FileManager.default.removeItem(at: from) }
             self?.queue.async { [weak self] in self?.fetched(n, end) }
         }
     }
@@ -383,7 +401,7 @@ public final class Transfers {
         if end?.state == .waiting { pause = min(pause * 2, Self.lastPause); later(pause) } else { wanted[n.blob] = nil; pause = Self.firstPause }
     }
 
-    public func delete(_ name: String) { stop(name); [file(name), sealed(name), part(name)].forEach(remove); store["ticket:\(name)"] = nil }
+    public func delete(_ name: String) { stop(name); [plain(name), sealed(name), part(name)].forEach(remove); store["ticket:\(name)"] = nil }
 
     /// Removes what no message mentions any more.
     public func sweep(_ keep: Set<String>) {

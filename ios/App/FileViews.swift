@@ -59,7 +59,7 @@ struct FileCard: View {
     @State private var picture: UIImage?
 
     var body: some View {
-        let p = m.state.transfers[n.blob], here = FileManager.default.fileExists(atPath: Node.file(n).path)
+        let p = m.state.transfers[n.blob], here = Transfers.has(Node.dir, n)
         let moving = p?.state == .moving || p?.state == .packing, out = x.key.hasPrefix(Store.out)
         VStack(alignment: .leading, spacing: 6) {
             Button { m.path.append(.file(x.key)) } label: { face(here && !moving) }.buttonStyle(.plain).disabled(!here || out).accessibilityIdentifier("file")
@@ -72,7 +72,7 @@ struct FileCard: View {
         .frame(width: 240)
         .task(id: here) {
             if picture == nil { picture = Media.small(n.thumb) }
-            if here && n.isPicture, let full = await Media.load(Node.file(n), 800) { picture = full }
+            if here && n.isPicture, let full = await Media.load(n, 800) { picture = full }
         }
     }
 
@@ -121,7 +121,9 @@ struct FileView: View {
     @State private var n: FileNote?
     @State private var picture: UIImage?
     @State private var player: AVPlayer?
+    @State private var film: MemoryFilm?
     @State private var share: URL?
+    @State private var sharing = false
     @State private var zoom = 1.0
     @State private var base = 1.0
     @State private var at = CGSize.zero
@@ -136,21 +138,21 @@ struct FileView: View {
                         .simultaneousGesture(DragGesture().onChanged { g in if zoom > 1 { at = CGSize(width: from.width + g.translation.width, height: from.height + g.translation.height) } }.onEnded { _ in from = at }, isEnabled: zoom > 1)
                 } else if let player { VideoPlayer(player: player).aspectRatio(n.w > 0 && n.h > 0 ? min(max(Double(n.w) / Double(n.h), 0.5), 2.4) : 1.6, contentMode: .fit).clipShape(.rect(cornerRadius: 12)) }
                 Text(sizeOf(n.size)).font(.text).foregroundStyle(Color(.inkSoft))
-                if let share { ShareLink(item: share) { Text(tr("save_open")) }.buttonStyle(PrimaryButton()) }
+                Button(tr("save_open")) { Task { share = await Media.named(n); sharing = share != nil } }.buttonStyle(PrimaryButton())
             }
         }
         .task {
             let key = key
             guard let note = await m.node.read({ $0.message(key)?.file }, fallback: nil) else { return }
             n = note
-            let u = Node.file(note)
-            share = Media.named(note, u)
-            if note.isPicture { picture = await Media.load(u, 2400) } else if note.isVideo {
+            if note.isPicture { picture = await Media.load(note, 2400) } else if note.isVideo {
+                guard let d = await Task.detached(operation: { Transfers.open(Node.dir, note) }).value else { return }
                 try? AVAudioSession.sharedInstance().setCategory(.playback)
-                // Our copy has no ending in its name, so say what it is
-                player = AVPlayer(playerItem: AVPlayerItem(asset: AVURLAsset(url: u, options: [AVURLAssetOverrideMIMETypeKey: note.mime])))
+                let f = MemoryFilm(d, note.mime)
+                film = f; player = AVPlayer(playerItem: AVPlayerItem(asset: f.asset))
             }
         }
+        .sheet(isPresented: $sharing, onDismiss: { if let share { try? FileManager.default.removeItem(at: share.deletingLastPathComponent()) }; share = nil }) { if let share { Share(url: share) } }
         .onDisappear { player?.pause() }
     }
 }

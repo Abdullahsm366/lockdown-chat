@@ -12,7 +12,7 @@ final class MeshTests: XCTestCase {
             var sessions: [String: PeerSession] = [:]
             init(_ n: String, _ net: Net) {
                 me = try! .generate(now: net.clock); card = try! me.card(n, net.clock)
-                engine = Engine(me, store) { net.clock }
+                engine = Engine(me, store) { net.clock }; engine.who = .everyone; engine.myCard = card
             }
             func texts(_ chat: String) -> [String] { store.messages(chat).map(\.text) }
         }

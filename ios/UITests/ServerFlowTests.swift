@@ -12,7 +12,7 @@ final class ServerFlowTests: XCTestCase {
         var events = ServerClient.Events(), calls: Calls!, view: CallView?, ended: CallView?, heard = 0
         init(_ name: String) {
             let now = { Int64(Date().timeIntervalSince1970 * 1000) }
-            me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now)
+            me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now); engine.who = .everyone
             var e = ServerClient.Events()
             e.ready = { [unowned self] _, _ in self.ready = true }
             // On a slow machine the server can give up on a connection that has only begun. The app tries again, and so does Badr.
@@ -127,6 +127,28 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
+        newPeople(sara)
+    }
+
+    /// Somebody new writes, the history shows the calls, and hidden mode keeps the way out of the room.
+    private func newPeople(_ sara: String) {
+        let nora = Peer("Nora")
+        wait("Nora sees Sara") { nora.sync { nora.ready && nora.store.card(sara) != nil } }
+        let first = nora.sync { nora.engine.send(sara, "Hello, I live next door")! }
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        tap(app.buttons["requests"], "requests")
+        XCTAssertTrue(app.staticTexts["Hello, I live next door"].waitForExistence(timeout: 10)); shot("13-request")
+        XCTAssertFalse(nora.sync { nora.store.message(first.key)?.status == .delivered }, "no receipt before the answer")
+        tap(app.buttons["acceptRequest"], "accept")
+        XCTAssertTrue(app.staticTexts["Hello, I live next door"].waitForExistence(timeout: 10)); shot("14-accepted")
+        wait("the receipt reaches Nora") { nora.sync { nora.store.message(first.key)?.status == .delivered } }
+        back()
+        tap(app.buttons["calls"], "calls")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Answered'")).firstMatch.waitForExistence(timeout: 10)); shot("15-calls"); back()
+        tap(app.tabBars.buttons["Settings"], "settings")
+        tap(app.switches["stealth"].firstMatch, "hidden mode")
+        if app.buttons["Turn on"].waitForExistence(timeout: 5) { shot("16-hidden-ask"); app.buttons["Turn on"].tap() } else { shot("failure"); XCTFail("asked first") }
+        Thread.sleep(forTimeInterval: 3); shot("17-hidden")
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {
@@ -144,7 +166,7 @@ final class ServerFlowTests: XCTestCase {
             UIColor.systemTeal.setFill(); c.fill(CGRect(x: 0, y: 0, width: 900, height: 600)); UIColor.orange.setFill(); c.cgContext.fillEllipse(in: CGRect(x: 300, y: 150, width: 300, height: 300))
         }.jpegData(compressionQuality: 0.8)!
         let note = FileNote(name: "photo.jpg", mime: "image/jpeg", size: Int64(jpeg.count), w: 900, h: 600)
-        badr.sync { try! jpeg.write(to: badr.files.file(note.blob)); badr.to = sara; badr.waiting = [note]; badr.files.next() }
+        badr.sync { badr.files.keep(note, jpeg); badr.to = sara; badr.waiting = [note]; badr.files.next() }
         let picture = app.buttons["file"].firstMatch
         XCTAssertTrue(picture.waitForExistence(timeout: 15))
         wait("the picture came by itself") { picture.isEnabled }

@@ -8,6 +8,16 @@ public struct AreaServer: Identifiable, Equatable { public let id: String, name:
 /// One step of the way to another person, with its last measured round trip. -1 if there is none yet.
 public struct PathLink: Equatable { public let name: String, ms: Int }
 
+/// The owner of a server keeps a record of its members' calls and devices, for this many days. `v` changes when it holds more.
+public struct RecordRule: Equatable {
+    public let v: Int, days: Int
+    init?(_ o: Any?) {
+        guard let o = o as? JSON, let v = o.int("v"), let days = o.int("days"), v > 0, days > 0 else { return nil }
+        self.v = Int(v); self.days = Int(days)
+    }
+    public init(v: Int, days: Int) { self.v = v; self.days = days }
+}
+
 /// One session with a server. Everything runs on the engine's queue.
 ///
 /// It uses the Network framework and not URLSession, because the server's certificate is self-signed and
@@ -26,6 +36,8 @@ public final class ServerClient: Link {
         public var live: (_ from: String, _ data: Data) -> Void = { _, _ in }
         /// Nil when the server does not say who.
         public var notOnline: (_ to: String?) -> Void = { _ in }
+        /// The person has to be told what this server records, and has not agreed to it yet. Before joining, the connection ends here.
+        public var record: (_ server: ServerInfo, RecordRule) -> Void = { _, _ in }
         public var path: (_ to: String, [PathLink]) -> Void = { _, _ in }
         public init() {}
     }
@@ -34,7 +46,7 @@ public final class ServerClient: Link {
     private static let room = "room", members = "members", up = "up:"
     private static let burst = 60, maxFrame = 1 << 20
     private static let fatal: Set = ["bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced"]
-    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "old_server", "closed_by_app"]
+    private static let noRetry: Set = ["bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "old_server", "record", "cannot_hide", "closed_by_app"]
 
     public let label = ServerClient.via
     public let isServerLink = true
@@ -55,11 +67,23 @@ public final class ServerClient: Link {
     private var tokens = ServerClient.burst
     private var backoff: [String: Double] = [:]
     private var hadGrants = false
+    private var canHide = false
+    /// Hidden mode was turned on or off. False if this server does not know it.
+    public func hide(_ on: Bool) -> Bool {
+        guard canHide, ready, !closed else { return false }
+        tx(["t": "hide", "on": on])
+        return true
+    }
+    /// What this server records about me now. Nothing without my agreement.
+    public private(set) var recording: RecordRule?
+    /// The kind of phone, for a record that the person agreed to. Nothing here tells two phones of one kind apart.
+    private let device: [String: String]
     /// The largest encrypted file this server takes.
     public private(set) var maxBlob: Int64 = 25 << 20
     private var tickets: [String: (String?, String?) -> Void] = [:], asked = 0
 
-    public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, events: Events) {
+    public init(_ engine: Engine, _ info: ServerInfo, queue: DispatchQueue, card: @escaping () -> Card, device: [String: String] = [:], events: Events) {
+        self.device = device.mapValues { String($0.prefix(40)) }
         self.engine = engine; self.info = info; self.queue = queue; myCard = card; self.events = events
     }
 
@@ -144,6 +168,10 @@ public final class ServerClient: Link {
         switch o.str("t") {
         case "hello": hello(o)
         case "error": error(o)
+        case "log" where ready:
+            recording = nil
+            if let r = RecordRule(o["log"]) { if Self.agreed(store, serverId, r) { agree(r) } else { events.record(full, r) } }
+            events.changed()
         case "ready":
             guard !serverId.isEmpty, !ready else { return finish("bad_server") }
             let n = String(o.str("name").prefix(60))
@@ -236,14 +264,44 @@ public final class ServerClient: Link {
             "joinProof": info.code.map { engine.me.joinProof($0, nonce) } ?? "",
             "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)]
         if named { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
+        canHide = (o.int("hide") ?? 0) >= 1
+        if engine.hidden {
+            // An older server would show me to everyone. The person decides.
+            guard canHide else { fatalCode = "cannot_hide"; return finish(nil) }
+            auth["hide"] = true
+        }
+        if let r = RecordRule(o["log"]) {
+            guard Self.agreed(store, id, r) else { events.record(full, r); fatalCode = "record"; return finish(nil) }
+            recording = r
+            auth["log"] = 1; auth["device"] = device
+        }
         tx(auth)
+    }
+
+    // MARK: The server's record
+
+    private static func agreed(_ s: Store, _ id: String, _ r: RecordRule) -> Bool {
+        let old = (s["log:\(id)"] ?? "").split(separator: " ").compactMap { Int($0) }
+        return old.count == 2 && old[0] == r.v && old[1] >= r.days
+    }
+    /// The person read what the server records and goes on.
+    public static func agree(_ s: Store, _ id: String, _ r: RecordRule) { s["log:\(id)"] = "\(r.v) \(r.days)" }
+    /// The same while connected.
+    public func agree(_ r: RecordRule) {
+        guard ready, !closed else { return }
+        recording = r
+        tx(["t": "log.ok", "v": r.v, "device": device])
+    }
+
+    private var full: ServerInfo {
+        var s = info
+        s.id = serverId; s.name = serverName; s.fp = seenFp ?? info.fp
+        return s
     }
 
     private func started(_ keepDays: Int) {
         ready = true
         engine.attach(self)
-        var full = info
-        full.id = serverId; full.name = serverName; full.fp = seenFp ?? info.fp
         events.ready(full, keepDays)
         for c in engine.live() where store.cursor(serverId, Self.up + c.env.key) == 0 { queueUp(c) }
         store.acks().filter { store.cursor(serverId, Self.up + $0.key) == 0 }.forEach(offerAck)

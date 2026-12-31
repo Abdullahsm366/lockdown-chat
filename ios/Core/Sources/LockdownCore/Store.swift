@@ -1,8 +1,19 @@
 import Foundation
-import SQLite3
+import SQLCipher
 
 public struct ChatRow: Identifiable {
     public let id: String, name: String?, last: Message, unread: Int
+}
+
+/// What someone I have not accepted sent, until I answer.
+public struct RequestRow: Identifiable {
+    public let id: String, name: String?, messages: [Message]
+}
+
+/// A line of the call history, on this phone only.
+public struct CallRow: Identifiable, Equatable {
+    public enum Result: String { case answered, missed, declined, unanswered, busy, offline }
+    public let id: String, peer: String, outgoing: Bool, video: Bool, time: Int64, seconds: Int, result: Result
 }
 
 /// What is known about a server from a QR code, the network or manual entry.
@@ -46,11 +57,12 @@ public final class Store {
     private var cache: [String: OpaquePointer] = [:]
     private var depth = 0
 
-    /// A nil path keeps everything in memory.
-    public init(path: String?) throws {
-        guard sqlite3_open_v2(path ?? ":memory:", &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw CoreError.database("open") }
+    /// A nil path keeps everything in memory. With a key of 32 bytes the whole file is encrypted, and one from before that is converted.
+    public init(path: String?, key: Data? = nil) throws {
+        if let path, let key, Self.isPlain(path) { try Self.encrypt(path, key) }
+        db = try Self.open(path, key)
         let schema = """
-        PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
+        PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY;
         CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, signKey TEXT, boxKey TEXT, name TEXT, ts INTEGER, sig TEXT);
         CREATE TABLE IF NOT EXISTS heard(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS blocked(id TEXT PRIMARY KEY);
@@ -65,9 +77,72 @@ public final class Store {
         CREATE TABLE IF NOT EXISTS acks(k TEXT PRIMARY KEY, sig TEXT, until INTEGER);
         CREATE TABLE IF NOT EXISTS owed(sender TEXT, id TEXT, PRIMARY KEY(sender, id));
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
-        PRAGMA user_version=1;
+        CREATE TABLE IF NOT EXISTS accepted(id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS refused(id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS met(id TEXT PRIMARY KEY, at INTEGER);
+        CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, peer TEXT, outgoing INTEGER, video INTEGER, time INTEGER, seconds INTEGER, result TEXT);
         """
-        guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { throw CoreError.database(String(cString: sqlite3_errmsg(db))) }
+        do {
+            try Self.exec(db, schema)
+            // Conversations from before there were requests stay conversations
+            if (q("PRAGMA user_version") { $0.int(0) }.first ?? 0) < 2 {
+                try Self.exec(db, "BEGIN IMMEDIATE; INSERT OR IGNORE INTO accepted SELECT DISTINCT chat FROM messages WHERE chat<>'\(Engine.roomChat)'; INSERT OR IGNORE INTO met SELECT id, 0 FROM cards; PRAGMA user_version=2; COMMIT;")
+            }
+        } catch { sqlite3_close_v2(db); db = nil; throw error }
+    }
+
+    /// For tests: as a database looked before requests.
+    func forgetVersion() { try? Self.exec(db, "DROP TABLE accepted; DROP TABLE refused; DROP TABLE calls; DROP TABLE met; PRAGMA user_version=1") }
+
+    // MARK: Encryption
+
+    private static func exec(_ db: OpaquePointer?, _ sql: String) throws {
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw CoreError.database(String(cString: sqlite3_errmsg(db))) }
+    }
+    private static func open(_ path: String?, _ key: Data?) throws -> OpaquePointer? {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(path ?? ":memory:", &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { sqlite3_close_v2(db); throw CoreError.database("open") }
+        do {
+            // The key is random already, so it is used as it is. The first read fails if it is the wrong one.
+            if let key { try exec(db, "PRAGMA key=\"x'\(Bytes.hex(key))'\"") }
+            try exec(db, "SELECT COUNT(*) FROM sqlite_master")
+        } catch { sqlite3_close_v2(db); throw error }
+        return db
+    }
+    private static func value(_ db: OpaquePointer?, _ sql: String) -> String? {
+        var s: OpaquePointer?
+        defer { sqlite3_finalize(s) }
+        guard sqlite3_prepare_v2(db, sql, -1, &s, nil) == SQLITE_OK, sqlite3_step(s) == SQLITE_ROW else { return nil }
+        return sqlite3_column_text(s, 0).map { String(cString: $0) }
+    }
+
+    /// A database that anyone with the file can read. Encrypted ones begin with random bytes.
+    public static func isPlain(_ path: String) -> Bool {
+        guard let f = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? f.close() }
+        return (try? f.read(upToCount: 16)) == Data("SQLite format 3\0".utf8)
+    }
+
+    /// Writes an encrypted copy, checks it, and only then puts it in place of the old file. Whatever stops it, one whole database remains.
+    private static func encrypt(_ path: String, _ key: Data) throws {
+        let new = path + ".new", files = FileManager.default
+        for end in ["", "-wal", "-shm", "-journal"] { try? files.removeItem(atPath: new + end) }
+        let old = try open(path, nil)
+        do {
+            // Brings everything into the one file, so no part of the old database is left beside the new one
+            guard value(old, "PRAGMA journal_mode=DELETE") == "delete" else { throw CoreError.database("journal") }
+            let version = value(old, "PRAGMA user_version") ?? "0", place = new.replacingOccurrences(of: "'", with: "''")
+            try exec(old, "ATTACH DATABASE '\(place)' AS sealed KEY \"x'\(Bytes.hex(key))'\"")
+            try exec(old, "SELECT sqlcipher_export('sealed')")
+            try exec(old, "PRAGMA sealed.user_version=\(version)")
+            try exec(old, "DETACH DATABASE sealed")
+            let count = "SELECT (SELECT COUNT(*) FROM messages) || ' ' || (SELECT COUNT(*) FROM cards) || ' ' || (SELECT COUNT(*) FROM kv)"
+            let copy = try open(new, key)
+            defer { sqlite3_close_v2(copy) }
+            guard !isPlain(new), value(copy, "PRAGMA cipher_integrity_check") == nil, let a = value(old, count), a == value(copy, count) else { throw CoreError.database("copy") }
+        } catch { sqlite3_close_v2(old); throw error }
+        sqlite3_close_v2(old)
+        guard rename(new, path) == 0 else { throw CoreError.database("rename") }
     }
 
     deinit { cache.values.forEach { sqlite3_finalize($0) }; sqlite3_close(db) }
@@ -115,6 +190,7 @@ public final class Store {
         case 2: q(sql, a[0], a[1]) { _ in }
         case 3: q(sql, a[0], a[1], a[2]) { _ in }
         case 6: q(sql, a[0], a[1], a[2], a[3], a[4], a[5]) { _ in }
+        case 7: q(sql, a[0], a[1], a[2], a[3], a[4], a[5], a[6]) { _ in }
         case 8: q(sql, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]) { _ in }
         case 10: q(sql, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9]) { _ in }
         default: assertionFailure("argument count")
@@ -145,7 +221,7 @@ public final class Store {
     func hear(_ id: String) {
         run("REPLACE INTO heard VALUES(?)", id)
         for old in q("SELECT id FROM heard ORDER BY rowid DESC LIMIT -1 OFFSET 500", map: { $0.str(0) }) {
-            if q("SELECT 1 FROM messages WHERE chat=? OR sender=? LIMIT 1", old, old, map: { _ in 1 }).isEmpty { run("DELETE FROM cards WHERE id=?", old) }
+            if !isAccepted(old), q("SELECT 1 FROM messages WHERE chat=? OR sender=? LIMIT 1", old, old, map: { _ in 1 }).isEmpty { run("DELETE FROM cards WHERE id=?", old); run("DELETE FROM met WHERE id=?", old) }
             confirm(old)
         }
     }
@@ -166,6 +242,71 @@ public final class Store {
     public func isBlocked(_ id: String) -> Bool { !q("SELECT 1 FROM blocked WHERE id=?", id) { _ in 1 }.isEmpty }
     public func setBlocked(_ id: String, _ on: Bool) { run(on ? "REPLACE INTO blocked VALUES(?)" : "DELETE FROM blocked WHERE id=?", id) }
     public func blocked() -> Set<String> { Set(q("SELECT id FROM blocked") { $0.str(0) }) }
+
+    // MARK: Who may write to me
+
+    /// Someone I wrote to, called or accepted.
+    public func isAccepted(_ id: String) -> Bool { !q("SELECT 1 FROM accepted WHERE id=?", id) { _ in 1 }.isEmpty }
+    func isRefused(_ id: String) -> Bool { !q("SELECT 1 FROM refused WHERE id=?", id) { _ in 1 }.isEmpty }
+    public func refused() -> Set<String> { Set(q("SELECT id FROM refused") { $0.str(0) }) }
+    public func setRefused(_ id: String, _ on: Bool) { run(on ? "REPLACE INTO refused VALUES(?)" : "DELETE FROM refused WHERE id=?", id) }
+
+    /// Messages of a request lie in a chat of their own, whose name begins with this.
+    static let request = "req:"
+    public static let requestPeople = 50, requestEach = 5
+    static let requestAge = 30 * Engine.day
+
+    /// Places for people this phone has known for less than a day. Anyone can invent many of those, so they push out only each other.
+    static let requestNew = 35
+
+    /// When this phone first saw their card.
+    func meet(_ id: String, _ now: Int64) { run("INSERT OR IGNORE INTO met VALUES(?,?)", id, now) }
+    private func isNew(_ id: String, _ now: Int64) -> Bool { (q("SELECT at FROM met WHERE id=?", id) { $0.int(0) }.first ?? now) > now - Engine.day }
+
+    /// Whether one more message of this person fits. It may cost the oldest request of someone just as new.
+    func makeRoom(forRequest id: String, _ now: Int64) -> Bool {
+        let mine = q("SELECT COUNT(*) FROM messages WHERE chat=?", Self.request + id) { $0.int(0) }.first ?? 0
+        if mine > 0 { return mine < Self.requestEach }
+        let all = q("SELECT chat FROM messages WHERE chat LIKE 'req:%' GROUP BY chat ORDER BY MIN(rowid)") { String($0.str(0).dropFirst(Self.request.count)) }
+        let new = all.filter { isNew($0, now) }, full = all.count >= Self.requestPeople
+        guard full || (isNew(id, now) && new.count >= Self.requestNew) else { return true }
+        self["dropped"] = String(dropped + 1)
+        guard let oldest = new.first else { return false }
+        deleteChat(Self.request + oldest)
+        return true
+    }
+    /// Requests lost for want of room since the list was last empty.
+    public var dropped: Int { self["dropped"].flatMap(Int.init) ?? 0 }
+    /// The latest first, and inside each the oldest first.
+    public func requests() -> [RequestRow] {
+        q("SELECT chat FROM messages WHERE chat LIKE 'req:%' GROUP BY chat ORDER BY MAX(rowid) DESC") { $0.str(0) }.map {
+            let id = String($0.dropFirst(Self.request.count))
+            return RequestRow(id: id, name: card(id)?.name, messages: messages($0))
+        }
+    }
+    /// The messages of the request, which are in the conversation now.
+    func accept(_ id: String) -> [Message] {
+        run("REPLACE INTO accepted VALUES(?)", id)
+        setRefused(id, false)
+        let all = messages(Self.request + id)
+        if !all.isEmpty { run("UPDATE messages SET chat=? WHERE chat=?", id, Self.request + id) }
+        return all
+    }
+
+    // MARK: Call history
+
+    /// The first line about a call stays.
+    func log(_ c: CallRow) {
+        run("INSERT OR IGNORE INTO calls VALUES(?,?,?,?,?,?,?)", c.id, c.peer, c.outgoing, c.video, c.time, c.seconds, c.result.rawValue)
+        run("DELETE FROM calls WHERE rowid IN (SELECT rowid FROM calls ORDER BY rowid DESC LIMIT -1 OFFSET 1000)")
+    }
+    public func callLog() -> [CallRow] {
+        q("SELECT id,peer,outgoing,video,time,seconds,result FROM calls ORDER BY time DESC, rowid DESC") {
+            CallRow(id: $0.str(0), peer: $0.str(1), outgoing: $0.int(2) == 1, video: $0.int(3) == 1, time: $0.int(4), seconds: Int($0.int(5)), result: .init(rawValue: $0.str(6)) ?? .missed)
+        }
+    }
+    public func deleteCall(_ id: String) { run("DELETE FROM calls WHERE id=?", id) }
+    public func clearCallLog() { run("DELETE FROM calls") }
 
     // MARK: Carrying
 
@@ -207,9 +348,9 @@ public final class Store {
     func setStatus(_ key: String, _ s: Status, _ via: String) { run("UPDATE messages SET status=?, via=? WHERE k=?", s.rawValue, via, key) }
     /// The last 500, oldest first.
     public func messages(_ chat: String) -> [Message] {
-        q("SELECT \(Self.columns) FROM messages WHERE chat=? ORDER BY time DESC, rowid DESC LIMIT 500", chat, map: message).reversed()
+        q("SELECT \(Self.columns) FROM messages WHERE chat=? AND NOT (chat='\(Engine.roomChat)' AND sender IN (SELECT id FROM blocked)) ORDER BY time DESC, rowid DESC LIMIT 500", chat, map: message).reversed()
     }
-    public func lastMessage(_ chat: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE chat=? ORDER BY time DESC, rowid DESC LIMIT 1", chat, map: message).first }
+    public func lastMessage(_ chat: String) -> Message? { q("SELECT \(Self.columns) FROM messages WHERE chat=? AND NOT (chat='\(Engine.roomChat)' AND sender IN (SELECT id FROM blocked)) ORDER BY time DESC, rowid DESC LIMIT 1", chat, map: message).first }
     public func markRead(_ chat: String) { run("UPDATE messages SET unread=0 WHERE chat=? AND unread=1", chat) }
     public func deleteMessage(_ key: String) { run("DELETE FROM media WHERE k=?", key); run("DELETE FROM messages WHERE k=?", key) }
     public func deleteChat(_ chat: String) {
@@ -230,7 +371,7 @@ public final class Store {
     public func unread(_ chat: String) -> Int { Int(q("SELECT COUNT(*) FROM messages WHERE chat=? AND unread=1", chat) { $0.int(0) }.first ?? 0) }
     /// Private chats, newest first.
     public func chats() -> [ChatRow] {
-        let last = q("SELECT \(Self.columns) FROM messages WHERE rowid IN (SELECT (SELECT rowid FROM messages x WHERE x.chat=c.chat ORDER BY time DESC, rowid DESC LIMIT 1) FROM (SELECT DISTINCT chat FROM messages WHERE chat<>?) c) ORDER BY time DESC", Engine.roomChat, map: message)
+        let last = q("SELECT \(Self.columns) FROM messages WHERE rowid IN (SELECT (SELECT rowid FROM messages x WHERE x.chat=c.chat ORDER BY time DESC, rowid DESC LIMIT 1) FROM (SELECT DISTINCT chat FROM messages WHERE chat<>? AND chat NOT LIKE 'req:%') c) ORDER BY time DESC", Engine.roomChat, map: message)
         return last.map { ChatRow(id: $0.chat, name: card($0.chat)?.name, last: $0, unread: unread($0.chat)) }
     }
 
@@ -259,6 +400,8 @@ public final class Store {
         atomically {
             run("DELETE FROM carried WHERE expires<?", now)
             run("UPDATE messages SET status='expired' WHERE mine=1 AND time<? AND (status='saved' OR (status='onWay' AND chat<>?))", now - Engine.ttl * 1000, Engine.roomChat)
+            run("DELETE FROM media WHERE k IN (SELECT k FROM messages WHERE chat LIKE 'req:%' AND time<?)", now - Self.requestAge)
+            run("DELETE FROM messages WHERE chat LIKE 'req:%' AND time<?", now - Self.requestAge)
             run("DELETE FROM acks WHERE until<?", now)
             run("DELETE FROM seen WHERE until<?", now)
             run("DELETE FROM cursors WHERE kind LIKE 'up:%' AND seq<?", now - 10 * Engine.day)

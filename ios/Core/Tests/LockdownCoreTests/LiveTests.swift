@@ -51,7 +51,7 @@ final class LiveTests: XCTestCase {
             let me = try Identity.generate(now: w.clock)
             card = try me.card(name, w.clock); store = try Store(path: nil)
             var skewed: () -> Int64 = { 0 }
-            engine = Engine(me, store) { skewed() }
+            engine = Engine(me, store) { skewed() }; engine.who = .everyone; engine.myCard = card
             skewed = { [unowned self, unowned w] in w.clock + self.skew }
             calls = Calls(engine, now: { [unowned w] in w.clock }, later: { [unowned w] in w.later($0, $1) }, host: CallHost(
                 live: { [unowned self] in self.send($0, $2) }, askPath: { [unowned self] to in self.w.later(20) { self.calls.onPath(to, [PathLink(name: "House", ms: 12), PathLink(name: "", ms: 9)]) } },
@@ -156,7 +156,6 @@ final class LiveTests: XCTestCase {
     }
 
     func testWaysNotToTalk() throws {
-        func world(_ block: (World, Phone, Phone) throws -> Void) throws { let w = World(), p = try w.phones(2); try block(w, p[0], p[1]) }
         try world { w, a, b in a.calls.dial(b.id, video: false); w.run(300); b.calls.hangUp(); w.run(300); XCTAssertEqual(a.ended?.end, .rejected) }
         try world { w, a, b in b.online = false; a.calls.dial(b.id, video: false); w.run(300); XCTAssertEqual(a.ended?.end, .offline) }
         try world { w, a, b in a.calls.dial(b.id, video: false); w.run(60_000); XCTAssertEqual(a.ended?.end, .noAnswer); XCTAssertEqual(b.ended?.end, .noAnswer) }
@@ -367,5 +366,35 @@ final class LiveTests: XCTestCase {
         _ = a.talk(b, 40); w.run(500); XCTAssertTrue(b.ptt.busy)
         b.ptt.silence(); XCTAssertFalse(b.ptt.busy); XCTAssertNil(b.now)
         w.run(3000)
+    }
+
+    private func world(_ block: (World, Phone, Phone) throws -> Void) throws { let w = World(), p = try w.phones(2); try block(w, p[0], p[1]) }
+
+    func testHistoryStrangersAndHiddenMode() throws {
+        try world { w, a, b in
+            a.calls.dial(b.id, video: false); w.run(1000); b.calls.accept(voiceOnly: false); w.run(5000); a.calls.hangUp(); w.run(1000)
+            b.calls.dial(a.id, video: true); w.run(1000); a.calls.hangUp(); w.run(1000)
+            a.calls.dial(b.id, video: false); w.run(1000); a.calls.hangUp(); w.run(1000)
+            XCTAssertEqual(a.store.callLog().reversed().map { "\($0.outgoing) \($0.result)" }, ["true answered", "false declined", "true unanswered"])
+            XCTAssertEqual(b.store.callLog().reversed().map { "\($0.outgoing) \($0.result)" }, ["false answered", "true declined", "false missed"])
+            XCTAssertTrue((4...6).contains(a.store.callLog().last!.seconds))
+        }
+        // A stranger's call does not ring, and nothing at all goes back
+        try world { w, a, b in
+            b.engine.who = .ask
+            a.calls.dial(b.id, video: false); w.run(40_000)
+            XCTAssertNil(b.view); XCTAssertEqual(a.view?.phase, .dialing); XCTAssertTrue(b.store.callLog().isEmpty)
+            w.run(10_000); XCTAssertEqual(a.ended?.end, .noAnswer)
+            b.calls.dial(a.id, video: false); w.run(500); a.calls.accept(voiceOnly: true); w.run(1000)
+            XCTAssertEqual(a.view?.phase, .active, "whom I call may answer")
+        }
+        try world { w, a, b in
+            b.engine.hidden = true
+            a.calls.dial(b.id, video: false); w.run(3000)
+            XCTAssertNil(b.view); XCTAssertEqual(a.view?.phase, .dialing); XCTAssertEqual(b.store.callLog().map(\.result), [.missed])
+            a.calls.hangUp(); w.run(500)
+            b.calls.dial(a.id, video: false); w.run(500); a.calls.accept(voiceOnly: true); w.run(1000)
+            XCTAssertEqual(b.view?.phase, .active)
+        }
     }
 }

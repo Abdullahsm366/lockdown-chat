@@ -29,7 +29,7 @@ final class RealServerTests: XCTestCase {
         init(_ name: String, _ q: DispatchQueue) {
             queue = q
             let now = { Int64(Date().timeIntervalSince1970 * 1000) }
-            me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now)
+            me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now); engine.who = .everyone; engine.myCard = card
         }
         func connect(_ i: ServerInfo = ServerInfo(host: "127.0.0.1", port: RealServerTests.port)) {
             queue.sync {
@@ -165,7 +165,7 @@ final class RealServerTests: XCTestCase {
         try wait("cards") { a.store.card(b.me.id) != nil && b.store.card(a.me.id) != nil }
 
         let body = Crypto.random(3_000_000), note = FileNote(name: "plan.pdf", mime: "application/pdf", size: Int64(body.count))
-        try body.write(to: up.file(note.blob))
+        XCTAssertTrue(up.keep(note, body))
         // The link breaks in the middle, both ways, and the rest follows by itself
         var parts = 0, reached: Int64 = 0
         queue.sync {
@@ -176,17 +176,20 @@ final class RealServerTests: XCTestCase {
         queue.sync { XCTAssertGreaterThan(reached, 500_000); XCTAssertLessThan(parts, 60, "it continued and did not start over"); XCTAssertTrue(up.all.isEmpty) }
         let got = queue.sync { b.store.files(a.me.id)[0] }
         XCTAssertEqual(got.name, "plan.pdf"); XCTAssertNotEqual(got.blob, note.blob)
-        XCTAssertEqual(try Data(contentsOf: up.file(got.blob)), body, "mine is kept under the new name")
+        XCTAssertEqual(up.open(got), body, "mine is kept under the new name")
         parts = 0
         queue.sync { down.brake = { parts += 1; if parts == 20 { down.dropped() } }; down.fetch(got) }
-        try wait("the file") { Transfers.size(down.file(got.blob)) != nil && down.all.isEmpty }
-        XCTAssertEqual(try Data(contentsOf: down.file(got.blob)), body)
+        try wait("the file") { down.has(got) && down.all.isEmpty }
+        XCTAssertEqual(down.open(got), body)
+        for name in ["a", "b"] {
+            for u in try FileManager.default.contentsOfDirectory(at: root.appending(path: name), includingPropertiesForKeys: nil) { XCTAssertNil(try Data(contentsOf: u).range(of: body.prefix(64)), "readable on the disk: \(u.lastPathComponent)") }
+        }
 
         // A file nobody has, and one that is too large
         queue.sync { down.fetch(note) }
         try wait("not available") { down.all[note.blob]?.state == .gone }
         let big = FileNote(name: "big", mime: "video/mp4", size: 26 << 20)
-        try Data(count: 26 << 20).write(to: up.file(big.blob))
+        XCTAssertTrue(up.keep(big, Data(count: 26 << 20)))
         queue.sync { waiting = [big]; up.next() }
         try wait("too large") { up.all[big.blob]?.state == .tooBig }
 

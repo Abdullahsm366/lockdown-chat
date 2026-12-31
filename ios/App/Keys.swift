@@ -25,4 +25,22 @@ enum Keys {
     }
 
     static func erase() { SecItemDelete(base as CFDictionary) }
+
+    // MARK: The database
+
+    private static let data: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "chat.lockdown.database", kSecAttrAccount: "key"]
+
+    /// The key of the database. It can be read while the phone is locked, once it was unlocked after starting, because Bluetooth goes on then.
+    /// - Parameter fresh: there is no encrypted database yet. Otherwise a missing key is an error, never a reason for a new one.
+    static func database(fresh: Bool) throws -> Data {
+        var q = data, out: CFTypeRef?
+        q[kSecReturnData] = true
+        let r = SecItemCopyMatching(q as CFDictionary, &out)
+        if r == errSecSuccess, let d = out as? Data, d.count == 32 { return d }
+        guard r == errSecItemNotFound, fresh else { throw CoreError.keychain(r) }
+        let new = Crypto.random(32), add = SecItemAdd(data.merging([kSecValueData: new, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)
+        guard add == errSecSuccess else { throw CoreError.keychain(add) }
+        return new
+    }
+    static func eraseDatabase() { SecItemDelete(data as CFDictionary) }
 }

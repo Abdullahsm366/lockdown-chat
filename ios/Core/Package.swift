@@ -5,8 +5,10 @@ let package = Package(
     name: "LockdownCore",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [.library(name: "LockdownCore", targets: ["LockdownCore"])],
+    // Encrypts the whole database, and brings its own SQLite
+    dependencies: [.package(url: "https://github.com/sqlcipher/SQLCipher.swift.git", exact: "4.22.0")],
     targets: [
-        .target(name: "LockdownCore", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "LockdownCore", dependencies: [.product(name: "SQLCipher", package: "SQLCipher.swift")]),
         .testTarget(name: "LockdownCoreTests", dependencies: ["LockdownCore"], resources: [.copy("Resources/test-vectors.json")]),
     ],
     swiftLanguageModes: [.v5]
