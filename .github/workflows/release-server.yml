@@ -15,6 +15,10 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - run: cd server && go test ./... && GOFLAGS=-buildvcs=false ./build.sh
+      - name: Compare with the tested programs
+        run: |
+          sh scripts/list-programs.sh server/dist > /tmp/programs.txt
+          diff .github/server-programs.txt /tmp/programs.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
