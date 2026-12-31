@@ -243,7 +243,6 @@ public final class Store {
     public func names() -> [String: String] { Dictionary(q("SELECT id,name FROM cards") { ($0.str(0), $0.str(1)) }, uniquingKeysWith: { a, _ in a }) }
 
     func forgetCard(_ id: String) { run("DELETE FROM cards WHERE id=?", id); run("DELETE FROM heard WHERE id=?", id); run("DELETE FROM met WHERE id=?", id) }
-    func unaccept(_ id: String) { run("DELETE FROM accepted WHERE id=?", id) }
 
     public func isBlocked(_ id: String) -> Bool { !q("SELECT 1 FROM blocked WHERE id=?", id) { _ in 1 }.isEmpty }
     public func setBlocked(_ id: String, _ on: Bool) { run(on ? "REPLACE INTO blocked VALUES(?)" : "DELETE FROM blocked WHERE id=?", id) }
