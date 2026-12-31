@@ -202,7 +202,7 @@ struct TechView: View {
 }
 
 struct LicensesView: View {
-    private static let text = ["OFL-Alexandria", "OFL-Vazirmatn", "GPL-3.0"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } }
+    private static let text = ["OFL-Alexandria", "OFL-Vazirmatn", "BSD-SQLCipher", "GPL-3.0"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } }
     var body: some View {
         SubPage(title: tr("licenses")) { ForEach(Self.text, id: \.self) { Text(verbatim: $0).font(.system(.footnote)); Divider() } }.environment(\.layoutDirection, .leftToRight)
     }

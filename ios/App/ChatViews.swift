@@ -74,6 +74,7 @@ struct ConversationView: View {
     let chat: String
     @State private var list: [Message] = []
     @State private var draft = ""
+    @FocusState private var typing: Bool
     @State private var unheard = Set<String>()
     @State private var attached: Attachment?
     @State private var library = false
@@ -127,7 +128,8 @@ struct ConversationView: View {
             (list, unheard) = await m.node.read({ ($0.messages(chat), $0.unheard(chat)) }, fallback: (list, unheard))
             m.node.opened(chat)
         }
-        .onDisappear { m.node.opened(nil); m.voice.finish(send: false) }
+        // Coming back from a photo should not bring the keyboard up again
+        .onDisappear { typing = false; m.node.opened(nil); m.voice.finish(send: false) }
         .photosPicker(isPresented: $library, selection: $item, matching: .any(of: [.images, .videos]))
         .onChange(of: item) { if let item { attached = .library(item) }; item = nil }
         .fileImporter(isPresented: $browsing, allowedContentTypes: [.item]) { if case .success(let u) = $0 { attached = .file(u) } }
@@ -143,7 +145,7 @@ struct ConversationView: View {
             HStack(alignment: .bottom, spacing: 8) {
                 if m.voice.recording == chat { RecordingBar() } else {
                     attachMenu.disabled(!enabled)
-                    TextField(hint, text: $draft, axis: .vertical).lineLimit(1...5).padding(.vertical, 8).modifier(Field()).disabled(!enabled).accessibilityIdentifier("composer")
+                    TextField(hint, text: $draft, axis: .vertical).lineLimit(1...5).padding(.vertical, 8).modifier(Field()).focused($typing).disabled(!enabled).accessibilityIdentifier("composer")
                 }
                 if !isRoom && enabled && draft.isEmpty { TalkButton(chat: chat) } else { Button { m.node.send(chat, draft); draft = "" } label: {
                     Image(systemName: "paperplane.fill").foregroundStyle(on ? Color(.onLamp) : Color(.outline)).frame(width: 52, height: 52).background(on ? Color(.lamp) : Color(.surfaceRaised), in: .rect(cornerRadius: 12))

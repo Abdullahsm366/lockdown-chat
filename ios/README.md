@@ -2,7 +2,7 @@
 
 By Abdullah sm.
 
-Neighbourhood chat without internet: through a home server over Wi-Fi, and phone to phone over Bluetooth with other iPhones and with the Android app. Native Swift and SwiftUI. No third-party libraries. iOS 26 or later, because the post-quantum encryption (X-Wing) comes from Apple's CryptoKit.
+Neighbourhood chat without internet: through a home server over Wi-Fi, and phone to phone over Bluetooth with other iPhones and with the Android app. Native Swift and SwiftUI. The only library from elsewhere is SQLCipher, which encrypts the database. iOS 26 or later, because the post-quantum encryption (X-Wing) comes from Apple's CryptoKit.
 
 - `Core/`: protocol, encryption, storage, relay engine and server client. A Swift package without screens.
 - `App/`: screens, Bluetooth, discovery and the Keychain.
@@ -21,9 +21,13 @@ GitHub Actions builds an unsigned `LockdownChat-unsigned.ipa` for each change. A
 
 ## What works
 
-Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, blocking, the radar, passing messages on over Bluetooth, voice messages, photos, videos and files up to 25 MB, voice and video calls that step down to voice or text when the network weakens, and voice that is heard as it is said, if the listener allowed it.
+Joining by code, by address or from the list of computers found on the Wi-Fi, the neighbourhood room, encrypted private chats with receipts, safety numbers, message requests from people who are new to you, blocking, hidden mode, a call history, the radar, passing messages on over Bluetooth, voice messages, photos, videos and files up to 25 MB, voice and video calls that step down to voice or text when the network weakens, and voice that is heard as it is said, if the listener allowed it.
 
 Calls and files go through the home servers, not over Bluetooth.
+
+## What lies on the phone
+
+The database is encrypted with a random key in the Keychain that never leaves this phone. Each file stays encrypted with its own key, which only the database holds, and is opened in memory. A readable copy exists only while you choose a file to send or hand one to another app. The database can be opened while the phone is locked, once it was unlocked after starting, because messages also arrive then.
 
 ## Limits of the iPhone
 
