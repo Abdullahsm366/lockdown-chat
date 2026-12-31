@@ -238,7 +238,7 @@ final class ServerFlowTests: XCTestCase {
         badr.sync { badr.lan.start() }
         app.swipeDown(); tap(app.buttons["only.wifi"], "only Wi-Fi without a computer")
         wait("they meet without a server") { badr.sync { badr.lan.people.contains { $0.id == sara } } }
-        Thread.sleep(forTimeInterval: 1); shot("35-wifi-direct")
+        Thread.sleep(forTimeInterval: 1); shot("34b-same-wifi")
         let direct = badr.sync { badr.engine.send(sara, "No computer between us") }!
         wait("it arrives directly") { badr.sync { badr.store.message(direct.key)?.status == .delivered } }
         badr.sync { badr.lan.stop() }
