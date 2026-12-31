@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.5) and iPhone (version 0.4), the local server program (version 0.9) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.7) and iPhone (version 0.4), the local server program (version 0.11), its messaging part for computers and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -46,7 +46,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The local server program sends us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
+      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The local server program and its messaging part send us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
      },
      {
       "type": "p",
@@ -281,7 +281,7 @@
      },
      {
       "type": "li",
-      "text": "The lists of people you accepted, refused or blocked stay on that phone or in that browser. They are not sent to the server, and the other person is not told. They see only that the message was not marked as received, and may guess the reason."
+      "text": "The lists of people you accepted, refused or blocked stay on that phone or in that browser, or on the computers linked to one account. The server does not get them in a form it can read, and the other person is not told. They see only that the message was not marked as received, and may guess the reason."
      }
     ]
    },
@@ -290,7 +290,11 @@
     "blocks": [
      {
       "type": "li",
-      "text": "Voice and video calls are encrypted between the two phones and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes."
+      "text": "Voice and video calls are encrypted between the two devices and pass through the neighborhood's servers. The servers cannot hear or see them, but whoever runs them can know who calls whom, when, and roughly how much data passes."
+     },
+     {
+      "type": "li",
+      "text": "From version 0.7 of the Android app and version 0.4.5 of the iPhone app, a call or push-to-talk between two phones on the same Wi-Fi can go straight from one to the other. If either phone is connected to a server, the signals of the call go there too. Whoever runs the server can then still know who calls whom and when, and a record of calls that is turned on may include the call. If neither is connected to a server, no server learns of the call."
      },
      {
       "type": "li",
@@ -315,7 +319,7 @@
      },
      {
       "type": "li",
-      "text": "Your voice goes to the one person you chose, encrypted between the two phones, through the neighborhood's servers. The servers cannot hear it, but whoever runs them can know who talks to whom and when."
+      "text": "Your voice goes to the one person you chose, encrypted between the two phones, through the neighborhood's servers or straight between the two phones as described above. The servers cannot hear it, but whoever runs them can know who talks to whom and when."
      },
      {
       "type": "li",
@@ -323,7 +327,7 @@
      },
      {
       "type": "li",
-      "text": "Someone's voice plays by itself only if you allowed that person. It can then play while the app is not on screen, and people near your phone may hear it. It does not play when your phone is on silent."
+      "text": "Someone's voice plays by itself only if you allowed that person. It can then play while the app is not on screen, but not while the app is locked unless you allow that, and people near your phone may hear it. It does not play when your phone is on silent."
      },
      {
       "type": "li",
@@ -361,11 +365,19 @@
      },
      {
       "type": "li",
-      "text": "Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file."
+      "text": "Each file is encrypted with its own key before it is uploaded to the server or given to another phone. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file."
      },
      {
       "type": "li",
-      "text": "In private chats, pictures of up to 1 MB from people you accepted, wrote to or called download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
+      "text": "In private chats, pictures of up to 1 MB from people you accepted, wrote to or called download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message and what the next lines describe."
+     },
+     {
+      "type": "li",
+      "text": "From version 0.7 of the Android app and version 0.4.5 of the iPhone app, a photo, video or file in a private chat can go straight to the other phone on the same Wi-Fi, when the two cannot use a server. No copy goes to a server then. The encrypted file stays on the sender's phone, which gives it only to the person it was sent to, until the sender deletes the message. After that it cannot be downloaded any more, but a copy that already arrived stays."
+     },
+     {
+      "type": "li",
+      "text": "Files that come this way download by themselves, whatever their kind, if they are from people you accepted, wrote to or called. The limits are 25 MB for a file, and 100 MB from one person and 500 MB from everyone in a day. What is over the limit waits until you tap it, or until a later day has room for it."
      },
      {
       "type": "li",
@@ -431,11 +443,15 @@
      },
      {
       "type": "li",
+      "text": "The list of a person's devices with their public keys, if there are several: as long as the person's name and public key. A statement that joins two accounts stays longer, as described below."
+     },
+     {
+      "type": "li",
       "text": "Blocked people: until the server owner removes the block."
      },
      {
       "type": "li",
-      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
+      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It shows when the devices of a person changed and when two accounts are being joined, with the name. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
      },
      {
       "type": "p",
@@ -514,7 +530,7 @@
      },
      {
       "type": "li",
-      "text": "To everyone on its local network, every few seconds: the server's name, its local addresses, a fixed local name such as lockdown-a1b2c3.local, its identity number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share."
+      "text": "To everyone on its local network, every few seconds: the server's name, its local addresses, fixed local names made from its identity number, such as lockdown-a1b2c3.local, that number, the fingerprint of its certificate, whether joining is open, and a short tag that servers of the same neighborhood share."
      },
      {
       "type": "li",
@@ -601,11 +617,11 @@
     "blocks": [
      {
       "type": "p",
-      "text": "From version 0.3, the Android app can also connect in other ways. All of them are off until you turn them on. The app remembers the ones that run by themselves, and the LoRa device or radio modem you chose, and uses them again the next time it runs. The hotspot, touching phones, sound, a radio by cable and carrying by hand start only when you start them."
+      "text": "From version 0.3, the Android app can also connect in other ways. All of them are off until you turn them on, except the one over the same network, which the next section describes from version 0.6. The app remembers the ones that run by themselves, and the LoRa device or radio modem you chose, and uses them again the next time it runs. The hotspot, touching phones, sound, a radio by cable and carrying by hand start only when you start them."
      },
      {
       "type": "li",
-      "text": "Directly over the same network, Wi-Fi Direct, Wi-Fi Aware, long range Bluetooth: the phone announces a random number, not your name. A phone with the app that connects then gets your name and public key, and the two exchange messages, as with normal Bluetooth."
+      "text": "Directly over the same network, Wi-Fi Direct, Wi-Fi Aware, long range Bluetooth: the phone announces a random number, not your name. A phone with the app that connects then gets your name and public key, and the two exchange messages, as with normal Bluetooth. Over the same network, Wi-Fi Direct, Wi-Fi Aware and the phone hotspot, two phones with version 0.7 also exchange calls, photos and files, and encrypt the connection as the next section describes."
      },
      {
       "type": "li",
@@ -638,6 +654,72 @@
     ]
    },
    {
+    "heading": "Phones on the same Wi-Fi on Android",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "From version 0.6 the Android app connects directly to other devices with Lockdown Chat on the same Wi-Fi or cable network, without a server. After a new installation this is on from the start, while \"Show my name to people nearby\" is on. If you update from an earlier version, the app asks you once first. Think of it before you join a network that strangers use, such as in a café, a hotel or at work."
+     },
+     {
+      "type": "li",
+      "text": "The app announces a random number on that network, not your name or identity. Others on the network can see that a phone at your local address uses Lockdown Chat."
+     },
+     {
+      "type": "li",
+      "text": "Devices with the app connect by themselves, without asking you, and exchange names and public keys. The public key is your lasting identity in the app. So everyone on that network who has the app can learn your name and recognize you later."
+     },
+     {
+      "type": "li",
+      "text": "With another phone that has version 0.7 of the Android app or version 0.4.5 of the iPhone app, or later, the connection itself is encrypted. Someone who watches the network can see that two devices exchange data, when and how much, and may guess from this that it is a call. They cannot see the names or the content. This hides nothing from people on the network who have the app: they can still learn your name, as described above."
+     },
+     {
+      "type": "li",
+      "text": "With an earlier version or a computer, the connection is not encrypted itself. Someone who watches the network may then read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. Someone who interferes with the network may be able to cause the same between phones that could encrypt it. The content of private messages and of voice messages in private chats stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "It carries messages, voice messages, push-to-talk recordings and help requests, and other people's too if passing on messages is turned on. Only an encrypted connection also carries calls, live push-to-talk, photos, videos and files, and only between the two phones themselves, never for others."
+     },
+     {
+      "type": "li",
+      "text": "It stops when you turn off its own switch, turn on hidden mode, or stop all sending and receiving. Turning off \"Show my name to people nearby\" stops it too, unless you turned its own switch on yourself."
+     }
+    ]
+   },
+   {
+    "heading": "The lock of the Android app",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "From version 0.6 of the Android app you can lock it with a number of 6 to 12 digits, and also open it with a fingerprint or face that Android counts as strong. The lock is off until you turn it on. The app sends nothing about it to anyone."
+     },
+     {
+      "type": "li",
+      "text": "The number itself is not stored. The app stores a value calculated from it, from which it cannot be read directly, in its encrypted database on your phone, with the number of wrong attempts since the last right one and how long to wait before the next."
+     },
+     {
+      "type": "li",
+      "text": "Android checks the fingerprint or face itself. The app never receives a fingerprint or a picture of your face. It keeps a key in the phone's key store that works only after Android's own check, and erases it when you turn this or the lock off."
+     },
+     {
+      "type": "li",
+      "text": "While the lock is on, notifications show no names and no text, only the kind, such as a message, a call or a request for rescue, and the list of recent apps does not show what was open. While the app is locked, messages and calls still arrive and you can answer a call. The call screen does not show the caller's name while the app is locked. Voices of push-to-talk do not play by themselves then, unless you allow it."
+     },
+     {
+      "type": "li",
+      "text": "Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page. Everyone on the network can read it. The app adds no place or position to it. If you were in hidden mode or had stopped sending, the app says so and ends that before it sends. When you open the app, it tells you that a request went out."
+     },
+     {
+      "type": "li",
+      "text": "The lock is not more encryption. It keeps someone who holds your unlocked phone out of the app."
+     },
+     {
+      "type": "li",
+      "text": "If you forget the number and the fingerprint or face does not work, nobody can open the app, including the publisher. You would have to delete it, and with it your messages and your identity."
+     }
+    ]
+   },
+   {
     "heading": "Your phone passes on other people's messages",
     "blocks": [
      {
@@ -650,7 +732,7 @@
      },
      {
       "type": "li",
-      "text": "Your phone automatically allows phones connected to it directly, over Bluetooth or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages."
+      "text": "Your phone automatically allows phones connected to it directly, over Bluetooth, the same Wi-Fi or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages."
      },
      {
       "type": "li",
@@ -724,7 +806,11 @@
      },
      {
       "type": "li",
-      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification, and so may the type, place and details of a request for help with the name of the person who asked, or what someone wrote when offering you help; you control this in your phone's settings. A shared Wi-Fi password does not appear in it."
+      "text": "Fingerprint or face: only if you turn on the lock of the app and choose this. Android does the check."
+     },
+     {
+      "type": "li",
+      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification, and so may the type, place and details of a request for help with the name of the person who asked, or what someone wrote when offering you help; you control this in your phone's settings, and the lock of the app leaves only the kind. A shared Wi-Fi password does not appear in it."
      }
     ]
    },
@@ -814,11 +900,15 @@
      },
      {
       "type": "li",
-      "text": "This connection is not encrypted itself. Someone who watches the network may read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. The content of private messages and voice messages in private chats stays encrypted."
+      "text": "From version 0.4.5, the connection itself is encrypted with another phone that has the same version or version 0.7 of the Android app, or later. Someone who watches the network can see that two devices exchange data, when and how much, and may guess from this that it is a call. They cannot see the names or the content. This hides nothing from people on the network who have the app: they can still learn your name."
      },
      {
       "type": "li",
-      "text": "It carries messages, voice messages and help requests, and other people's too if passing on messages is turned on. It does not carry photos, files or calls."
+      "text": "With an earlier version or a computer, the connection is not encrypted itself. Someone who watches the network may then read the names, public keys, room messages and help requests that pass over it, and see who writes to whom and when. Someone who interferes with the network may be able to cause the same between phones that could encrypt it. The content of private messages and voice messages in private chats stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "It carries messages, voice messages and help requests, and other people's too if passing on messages is turned on. Only an encrypted connection also carries calls, live push-to-talk, photos, videos and files, and only between the two phones themselves, never for others."
      },
      {
       "type": "li",
@@ -860,8 +950,194 @@
     ]
    },
    {
+    "heading": "Messages on a computer",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The program for computers can be a server, a messaging program for one person, or both. This section is about the messaging part. It starts only if someone chooses it on that computer. What this policy says about messages, the neighborhood room, requests, servers and the record of calls and devices applies here too. Photos, files and calls from the computer need a server. They do not go over Bluetooth or directly between devices."
+     },
+     {
+      "type": "p",
+      "text": "What stays on the computer:"
+     },
+     {
+      "type": "li",
+      "text": "Your account is in the program and not in the browser: your keys, your name, the people the program has learned about with their public keys, the people you accepted, refused or blocked, your messages and voice messages, a line in the chat for each call with its time, length and result, requests and offers of help, message requests for 30 days, the servers you joined with their addresses and join codes, and messages carried for others."
+     },
+     {
+      "type": "li",
+      "text": "The program does not delete messages by age. It keeps up to 20,000 private messages with people you write to and 2,000 with others, and up to 5,000 room messages from people you write to and 2,000 from others. Beyond that, older ones are deleted. This version has no button that deletes a chat, a message or an account that is in use. To delete everything, close the program and delete its folder, called LockdownChat, from the settings folder of your account on the computer."
+     },
+     {
+      "type": "li",
+      "text": "This is stored encrypted. On Windows, your Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever copies the whole folder can read everything."
+     },
+     {
+      "type": "li",
+      "text": "Not encrypted are a few small files: what this computer is used for, how the browser reaches the program, a technical log that starts anew each time the program starts, and update files, which hold nothing personal."
+     },
+     {
+      "type": "li",
+      "text": "The program does not save photos and files that you receive. It fetches them again from the server when you open them. A copy stays on the computer only if you save it from the browser."
+     },
+     {
+      "type": "li",
+      "text": "The recovery code is your account. Whoever has the code of the main device can write in your name and open private messages that reach them, on any computer, and can open the lock of the program on this one. On a linked device the code opens only the lock."
+     },
+     {
+      "type": "p",
+      "text": "The page in the browser:"
+     },
+     {
+      "type": "li",
+      "text": "Only a browser on the same computer can open the page, and only after the program itself opened it there. The browser keeps a key that lets that tab in, until you close the tab or the program, and remembers your language. It does not store your account or your messages."
+     },
+     {
+      "type": "li",
+      "text": "Anyone who uses your account on the computer can open the page, unless you turn on the lock. The lock works like the lock of the control page described below, and is off until you turn it on."
+     },
+     {
+      "type": "li",
+      "text": "If you allow notices from the browser, they may show the name of the person who asks for help and the place. For messages they say only that one arrived. For a call they show who is calling, unless the page is locked."
+     },
+     {
+      "type": "p",
+      "text": "Calls and voice messages:"
+     },
+     {
+      "type": "li",
+      "text": "The browser opens the microphone and the camera, after you allow it there. The microphone is open while you record a voice message, and from the moment you call or answer until the call ends. The camera is open only in a video call, and closes while no picture is sent."
+     },
+     {
+      "type": "li",
+      "text": "Calls are encrypted between the two devices and pass through the neighborhood's servers. The program does not record them."
+     },
+     {
+      "type": "li",
+      "text": "If a call comes and no page is open, the program opens the browser, and on Windows plays a sound. Whoever is at the computer then sees the page, unless the lock is on."
+     },
+     {
+      "type": "li",
+      "text": "A voice message to someone with several devices may also go to them as an encrypted file through the server."
+     },
+     {
+      "type": "p",
+      "text": "What people around you can see:"
+     },
+     {
+      "type": "li",
+      "text": "Without a server, the program connects directly to devices with Lockdown Chat on the same network and over Bluetooth. Both ways are on from the start. The devices connect by themselves, without asking you, and exchange names and public keys. So everyone on that network who has the app can learn your name. Turn this off before you join a network that strangers use."
+     },
+     {
+      "type": "li",
+      "text": "On the network, the program announces a random number that changes each time this way starts. The announcement also carries its local address, but not your name or the name of the computer."
+     },
+     {
+      "type": "li",
+      "text": "These direct connections are not encrypted themselves. Someone who watches the network may read names, public keys, room messages and help requests, and see who writes to whom and when. The content of private messages stays encrypted."
+     },
+     {
+      "type": "li",
+      "text": "The program passes on other people's messages, up to 2,000 messages or 24 MB, for up to 7 days. It also lets devices connected to it directly collect your encrypted mail from the server and bring it to you, for up to an hour at a time. This version has no separate switch for passing on."
+     },
+     {
+      "type": "li",
+      "text": "Each way has its own switch. Hidden mode ends the direct connections, and so does stopping all sending and receiving."
+     },
+     {
+      "type": "li",
+      "text": "The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed."
+     },
+     {
+      "type": "li",
+      "text": "The radar shows nearby Wi-Fi networks and Bluetooth devices. The program looks for Wi-Fi networks only while the radar is open, and stores neither."
+     },
+     {
+      "type": "p",
+      "text": "Before it sends a JPEG, PNG or WebP picture, the page draws it again, which leaves out the hidden data about the place, the time and the device. Everything else, such as GIF and HEIC pictures, videos and documents, is sent as it is, with any hidden data in it. For pictures and videos the page tells you so before you send. The name of the file is always sent."
+     },
+     {
+      "type": "p",
+      "text": "Updates: if this computer is only for messages, the program asks the server it is connected to for a newer version when it connects and then every half hour. The question does not contain your name, your identity or your version. Nothing is downloaded or installed until you ask for it, and an update that is not signed with the publisher's key is refused."
+     },
+     {
+      "type": "p",
+      "text": "Starting with the computer: on Windows, the program sets itself to start when you sign in, as soon as you create an account, so that messages arrive while the browser is closed. You can turn this off in \"My account\"."
+     },
+     {
+      "type": "p",
+      "text": "If you join a Wi-Fi network or broadcast one from the program, the same applies as in \"Control of the server computer\" below."
+     }
+    ]
+   },
+   {
+    "heading": "Several devices, and joining two accounts",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The messaging program from version 0.11 can use one account on several devices: a main one and up to four more. For now this works between computers only. The phone apps cannot be linked yet."
+     },
+     {
+      "type": "li",
+      "text": "Each device has its own private keys. The main device signs the list of the others. You link a device by typing a code and digits that the two devices show, and they talk to each other through the server, encrypted."
+     },
+     {
+      "type": "li",
+      "text": "A linked device can read your new messages and write in your name. Link only a device that is yours. Every device of the account shows when one was added."
+     },
+     {
+      "type": "li",
+      "text": "The servers of the network and everyone on it who has a program that knows several devices can learn how many devices your account has, and their public keys. In hidden mode only your server, your own devices and the people you write to get the list. Your server sees which of your devices are connected. Someone who writes to you or calls you can find out which of them can be reached."
+     },
+     {
+      "type": "li",
+      "text": "The name of a device is made of its system and the name of the computer. It goes encrypted and only to your own devices."
+     },
+     {
+      "type": "li",
+      "text": "Your devices tell each other, encrypted, what you sent, received and read, whom you accepted, refused or blocked, your name, who may write to you, and that hidden mode was turned on. You turn hidden mode off on each device separately."
+     },
+     {
+      "type": "li",
+      "text": "Old messages go to a new device only if you allow it on the main device, for the last 30 days or for everything, and only in the first 7 days after linking. They travel as encrypted files through the server, and stay there as long as other files do."
+     },
+     {
+      "type": "li",
+      "text": "When you remove a device, it gets nothing new. If it is connected, the program there also erases the account and its messages. If not, what is on it stays until someone erases it there. The program cannot reach a device that is switched off or that someone has changed."
+     },
+     {
+      "type": "p",
+      "text": "You can also join two accounts of yours into one."
+     },
+     {
+      "type": "li",
+      "text": "Both accounts sign a statement. It is public: it goes to all servers of the network and to the apps of the people who know the accounts. It shows that the two belong to the same person, also if you stop it later."
+     },
+     {
+      "type": "li",
+      "text": "It counts after at least 72 hours. Servers count only the time they are running, so it can take longer. Until then you can stop it from either account. After that it cannot be undone."
+     },
+     {
+      "type": "li",
+      "text": "People then see one person and one conversation. If either account was blocked by someone, the joined one is."
+     },
+     {
+      "type": "li",
+      "text": "Joining cannot begin while one of the two accounts is in hidden mode."
+     },
+     {
+      "type": "li",
+      "text": "A server keeps the statement for as long as it knows one of the accounts, and at least 400 days after they were joined, so that the old one does not come back as a separate person."
+     }
+    ]
+   },
+   {
     "heading": "The chat page in a browser",
     "blocks": [
+     {
+      "type": "p",
+      "text": "This section is about the page that a server gives to other people's browsers, not about the messaging part of the program described above."
+     },
      {
       "type": "li",
       "text": "The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you."
@@ -881,6 +1157,10 @@
      {
       "type": "li",
       "text": "\"Move my account\" shows a text that holds your private keys and the lists of people you accepted, refused or blocked, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it."
+     },
+     {
+      "type": "li",
+      "text": "Before it sends a picture, the page draws it again, which leaves out the hidden data about the place, the time and the device. If the browser cannot do that, the page asks you before it sends the picture as it is. Videos are sent as they are, after a notice that they may contain the place where they were taken. GIF pictures and other files are sent as they are, without a notice. The name of the file is sent too."
      },
      {
       "type": "li",
@@ -967,6 +1247,10 @@
     "blocks": [
      {
       "type": "li",
+      "text": "What you can delete in the messaging program on a computer is described in its own section above."
+     },
+     {
+      "type": "li",
       "text": "You can delete any private chat from your phone, along with its files in the app. Copies you saved to your phone stay. This version has no button that deletes only the room's messages."
      },
      {
@@ -979,7 +1263,7 @@
      },
      {
       "type": "li",
-      "text": "Blocking someone works only on the phone or browser where you did it. A block by a server owner works on that server only, not on the rest of the neighborhood."
+      "text": "Blocking someone works only on the phone or browser where you did it, and on the computers linked to the same account. A block by a server owner works on that server only, not on the rest of the neighborhood."
      },
      {
       "type": "li",
@@ -1072,7 +1356,7 @@
      },
      {
       "type": "p",
-      "text": "The publisher does not review messages. Anyone can block another person on their own phone, and a server owner can block any person on their server."
+      "text": "The publisher does not review messages. Anyone can block another person on their own device, and a server owner can block any person on their server."
      }
     ]
    },
@@ -1107,6 +1391,18 @@
      {
       "type": "p",
       "text": "Your phone passes on other people's messages automatically, which uses some battery. You can turn this off in Settings. Messages from others that pass through your phone are the responsibility of the people who wrote them."
+     },
+     {
+      "type": "p",
+      "text": "The messaging part of the program on a computer does the same. This version has no separate switch for it there: to stop it, turn on hidden mode, stop all sending and receiving, or close the program."
+     },
+     {
+      "type": "p",
+      "text": "If you use messaging on a computer, keep its recovery code in a safe place. Nobody, including the publisher, can bring your account back without it."
+     },
+     {
+      "type": "p",
+      "text": "Link only devices that belong to you, and join only accounts that are both yours. A linked device can read your messages and write in your name. When two accounts have been joined, nobody can separate them again."
      }
     ]
    },
