@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.4), the local server program (version 0.8) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.5) and iPhone (version 0.4), the local server program (version 0.9) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -199,7 +199,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The iPhone app from version 0.4 and the chat page of servers from version 0.8 let you publish a request: rescue, medical, water, food, help or general. The Android app 0.4 cannot publish one yet. It shows other people's requests as ordinary room messages."
+      "text": "The Android app from version 0.5, the iPhone app from version 0.4 and the chat page of servers from version 0.8 let you publish a request: rescue, medical, water, food, help or general. Earlier versions show other people's requests as ordinary room messages."
      },
      {
       "type": "li",
@@ -215,7 +215,7 @@
      },
      {
       "type": "li",
-      "text": "Your phone's position is never added by itself. The iPhone app reads it once, only when you press the location button in the form of a request, and adds it to that request alone, to about one meter, with its accuracy. If you publish, everyone who can read the request can read your position. The chat page cannot read it, and the Android app 0.4 does not offer it."
+      "text": "Your phone's position is never added by itself. The app looks for it only when you press the location button in the form of a request, for a minute and a half at most, and adds it to that request alone, to about one meter, with its accuracy. It does not keep it for another request. If you publish, everyone who can read the request can read your position. The chat page cannot read it."
      },
      {
       "type": "li",
@@ -223,15 +223,15 @@
      },
      {
       "type": "li",
-      "text": "The iPhone app keeps requests and offers of help encrypted on your phone, for about 8 days after their last change. After a request ends, only its type, name and times remain there. If the list of requests is full, a further one appears as an ordinary room message, and its place and details then stay in the chat like any message."
+      "text": "The app keeps requests and offers of help encrypted on your phone. When a phone learns that a request ended, it deletes the place, the position and the details. The rest, such as the type, the name, the times and the offers, is deleted about 8 days later. A request that nobody ended is deleted within about 8 days of its last update. If the list of requests is full, a further one appears as an ordinary room message, and its place and details then stay in the chat like any message."
      },
      {
       "type": "li",
-      "text": "Someone you accepted only by answering their offer of help needs your acceptance again after the request ends, unless you choose to keep them."
+      "text": "If you answer someone's offer of help, they can write to you and call you. When the request ends, they need your acceptance again unless you choose to keep them. If you offer help, the person who asked can write to you and call you until their request ends, and after it only if you choose to keep them or write to them again."
      },
      {
       "type": "li",
-      "text": "If passing on messages is turned on, the iPhone app also passes on rescue and medical requests from people you blocked, and lists them without an alarm."
+      "text": "If passing on messages is turned on, the app also passes on rescue and medical requests from people you blocked. It lists them without a sound."
      },
      {
       "type": "li",
@@ -435,7 +435,7 @@
      },
      {
       "type": "li",
-      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
+      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
      },
      {
       "type": "p",
@@ -700,7 +700,7 @@
      },
      {
       "type": "li",
-      "text": "Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search and direct Wi-Fi connections on older versions. The app does not read, store or send your location."
+      "text": "Location: Android requires it to list surrounding Wi-Fi networks, and for Bluetooth search and direct Wi-Fi connections on older versions. The app reads your position only when you press the location button in a request for help, as described above. Listing networks and searching for devices does not read, store or send it."
      },
      {
       "type": "li",
@@ -724,7 +724,7 @@
      },
      {
       "type": "li",
-      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification; you control this in your phone's settings. A shared Wi-Fi password does not appear in it."
+      "text": "Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification, and so may the type, place and details of a request for help with the name of the person who asked, or what someone wrote when offering you help; you control this in your phone's settings. A shared Wi-Fi password does not appear in it."
      }
     ]
    },
@@ -798,6 +798,39 @@
     ]
    },
    {
+    "heading": "The lock of the iPhone app",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "From version 0.4.3 of the iPhone app you can lock it with a number, and also open it with Face ID, Touch ID or Optic ID. The lock is off until you turn it on. The app sends nothing about it to anyone."
+     },
+     {
+      "type": "li",
+      "text": "The number itself is not stored. The app stores a value calculated from it, from which it cannot be read directly, in its encrypted database on your phone, with the number of wrong attempts since the last right one."
+     },
+     {
+      "type": "li",
+      "text": "The iPhone checks the face or fingerprint itself. The app never receives a picture of your face or your fingerprint. It keeps a random value in the Keychain that the iPhone hands over only after its own check, and erases it when you turn this or the lock off."
+     },
+     {
+      "type": "li",
+      "text": "While the lock is on, notifications show no names and no text, only the kind, such as a message, a call or a request for rescue. While the app is locked, messages and calls still arrive and you can answer a call. The call screen does not show the caller's name while the app is locked."
+     },
+     {
+      "type": "li",
+      "text": "Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page, and can add the phone's position to it. Everyone on the network can read it."
+     },
+     {
+      "type": "li",
+      "text": "The lock is not more encryption. It keeps someone who holds your unlocked phone out of the app."
+     },
+     {
+      "type": "li",
+      "text": "If you forget the number and the face or fingerprint does not work, nobody can open the app, including the publisher. You would have to delete it, and with it your messages and your identity."
+     }
+    ]
+   },
+   {
     "heading": "The chat page in a browser",
     "blocks": [
      {
@@ -860,6 +893,43 @@
      {
       "type": "li",
       "text": "The server stores its own last local addresses, to warn the owner when the address changes."
+     }
+    ]
+   },
+   {
+    "heading": "The lock of the control page",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "This part concerns the server owner. From version 0.9 the owner can lock the control page with a PIN or a password, and add a face or fingerprint check. The lock is off until the owner turns it on. All of this stays on the owner's computer. It is not sent to members, to neighboring servers or to the publisher."
+     },
+     {
+      "type": "li",
+      "text": "The program does not store the PIN or password itself. It stores a value calculated from it, from which it cannot be read directly, in the encrypted database."
+     },
+     {
+      "type": "li",
+      "text": "The face or fingerprint check is done by the computer's own system. The program never receives a fingerprint or a picture of a face. It stores only a public key, its number and a counter. The matching secret key stays with the system or the browser, under the server's name. Some systems and browsers may copy such keys to the owner's account with their maker, depending on their settings."
+     },
+     {
+      "type": "li",
+      "text": "The program also stores how many wrong attempts were made since the last right one, and until when it makes the next one wait."
+     },
+     {
+      "type": "li",
+      "text": "While the page is open, the browser keeps a temporary key in that tab. It stops working when the page is locked, when it has not been used for the time the owner chose, or when the program restarts."
+     },
+     {
+      "type": "li",
+      "text": "Turning the lock off erases the stored value and the public keys from the program's database. The key in the system or the browser stays until the owner deletes it there."
+     },
+     {
+      "type": "li",
+      "text": "The recovery code opens the page and turns the lock off, so whoever has this code can do that at this computer. The publisher cannot open the lock."
+     },
+     {
+      "type": "li",
+      "text": "The lock covers the control page only. The server goes on working while the page is locked. It does not stop someone who uses the owner's account on the computer and changes the program or its files."
      }
     ]
    },
@@ -991,6 +1061,10 @@
      {
       "type": "li",
       "text": "Tell people who join your server that you own it, and tell them about any change to how long messages are kept."
+     },
+     {
+      "type": "li",
+      "text": "If you lock the control page, keep the recovery code in a safe place away from that computer. The publisher cannot open the page for you."
      },
      {
       "type": "li",
