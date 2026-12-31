@@ -200,7 +200,7 @@
 "lock_forget" = "If you forget the number and the face or fingerprint does not work, nobody can open the app. You would have to delete it and start over, without your messages and your identity.";
 "lock_help" = "Ask for rescue";
 "lock_help_b" = "Works without opening the app.";
-"lock_hides" = "While it is locked, messages, requests for help and calls still arrive, and you can answer calls. Notifications then show no names and no text, and the app switcher shows no content.";
+"lock_hides" = "While it is locked, messages, requests for help and calls still arrive, and you can answer calls. Notifications then show no names and no text, and the app switcher shows no content. Whoever holds the phone can send a request for rescue in your name from the lock page.";
 "lock_is" = "Locked";
 "lock_min" = "%@ min";
 "lock_new" = "New number, 6 digits or more";

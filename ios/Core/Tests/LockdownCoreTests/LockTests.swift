@@ -5,7 +5,7 @@ final class LockTests: XCTestCase {
     private func on(_ n: String = "482913") -> AppLock { var l = AppLock(nil, now: 0); l.turnOn(AppLock.secret(n, rounds: 2)); return l }
     private func enter(_ l: inout AppLock, _ n: String, _ now: Double, face: Data? = nil) -> Bool {
         guard let s = l.attempt(now) else { return false }
-        return l.answer(AppLock.secret(n, salt: s.salt, rounds: s.rounds), face: face)
+        return l.answer(AppLock.secret(n, salt: s.salt, rounds: s.rounds)) { face }
     }
 
     func testTheNumber() {

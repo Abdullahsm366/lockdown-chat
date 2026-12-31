@@ -2,28 +2,45 @@ import LocalAuthentication
 import LockdownCore
 import SwiftUI
 
-/// Face ID, Touch ID or Optic ID. The system answers yes or no, and the app never sees a picture.
+/// Face ID, Touch ID or Optic ID. The app never sees a picture.
+/// The Keychain keeps a random value that only a face or finger known at that time can read. One added later makes it unreadable for good.
 enum Face {
-    private static func ready() -> LAContext? {
-        let c = LAContext()
-        c.localizedFallbackTitle = ""
-        return c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) ? c : nil
-    }
+    private static let item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "chat.lockdown.lock", kSecAttrAccount: "face"]
+
     /// Its name, or nil if it cannot be used now.
     static var name: String? {
-        switch ready()?.biometryType {
-        case .faceID: "Face ID"
-        case .touchID: "Touch ID"
-        case .opticID: "Optic ID"
-        default: nil
+        let c = LAContext()
+        guard c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return nil }
+        switch c.biometryType {
+        case .faceID: return "Face ID"
+        case .touchID: return "Touch ID"
+        case .opticID: return "Optic ID"
+        default: return nil
         }
     }
-    /// Changes when a face or finger is added or removed on the phone.
-    static var state: Data? { ready()?.domainState.biometry.stateHash }
-    /// The state it was answered with, or nil.
+    /// Whether the value is still there, without asking anybody.
+    static var known: Bool {
+        let c = LAContext(); c.interactionNotAllowed = true
+        let r = SecItemCopyMatching(item.merging([kSecUseAuthenticationContext: c, kSecReturnAttributes: true]) { $1 } as CFDictionary, nil)
+        return r == errSecSuccess || r == errSecInteractionNotAllowed
+    }
+    /// Makes a new value for the faces or fingers of now. Returns what the lock keeps of it.
+    static func make() -> Data? {
+        erase()
+        guard name != nil, let rule = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, nil) else { return nil }
+        let value = Crypto.random(32)
+        return SecItemAdd(item.merging([kSecValueData: value, kSecAttrAccessControl: rule]) { $1 } as CFDictionary, nil) == errSecSuccess ? Crypto.sha256(value) : nil
+    }
+    static func erase() { SecItemDelete(item as CFDictionary) }
+    /// The system asks for the face or finger, and only then gives the value.
     static func ask() async -> Data? {
-        guard let c = ready(), (try? await c.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: tr("lock_reason"))) == true else { return nil }
-        return c.domainState.biometry.stateHash
+        let reason = tr("lock_reason")
+        return await Task.detached {
+            let c = LAContext(); c.localizedReason = reason; c.localizedFallbackTitle = ""
+            var out: CFTypeRef?
+            guard SecItemCopyMatching(item.merging([kSecUseAuthenticationContext: c, kSecReturnData: true]) { $1 } as CFDictionary, &out) == errSecSuccess else { return nil }
+            return (out as? Data).map { Crypto.sha256($0) }
+        }.value
     }
 }
 
@@ -99,7 +116,7 @@ private struct Prove: View {
                 else if wrong { Text(tr("lock_wrong")).font(.label).accessibilityIdentifier("lockWrong") }
                 Button(tr("lock_open"), action: enter).buttonStyle(PrimaryButton()).disabled(left > 0 || m.checking || AppLock.digits(number) == nil).accessibilityIdentifier("lockOpen")
                 if m.lock.usesFace, let n = Face.name {
-                    if m.lock.knows(Face.state) { Button(tr("lock_use", n)) { Task { await face() } }.buttonStyle(QuietButton(color: asks ? .white : Color(.accent))).accessibilityIdentifier("lockFace") }
+                    if Face.known { Button(tr("lock_use", n)) { Task { await face() } }.buttonStyle(QuietButton(color: asks ? .white : Color(.accent))).accessibilityIdentifier("lockFace") }
                     else { Text(tr("lock_new_face", n)).font(.second).multilineTextAlignment(.center) }
                 }
             }

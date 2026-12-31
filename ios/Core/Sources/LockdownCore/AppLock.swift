@@ -66,21 +66,19 @@ public struct AppLock: Equatable {
         waitUntil = now + Self.wait(saved!.fails)
         return saved!.secret
     }
-    /// - Parameter face: what the phone knows now, if it can be used. With the number, a new face or finger is accepted.
-    public mutating func answer(_ s: Secret, face: Data?) -> Bool {
+    /// - Parameter face: a new value if the phone knows other faces or fingers now. With the number they are accepted.
+    public mutating func answer(_ s: Secret, face: () -> Data? = { nil }) -> Bool {
         guard let x = saved?.secret.hash, x.count == 32, s.hash.count == 32, zip(x, s.hash).reduce(0, { $0 | ($1.0 ^ $1.1) }) == 0 else { return false }
         saved!.fails = 0; waitUntil = 0; locked = false
-        if usesFace, let face { saved!.face = face }
+        if usesFace, let f = face() { saved!.face = f }
         return true
     }
 
     // MARK: Face or fingerprint
 
     public mutating func setFace(_ state: Data?) { saved?.face = state }
-    /// False after a face or finger was added or changed on the phone, until the number was entered once.
-    public func knows(_ state: Data?) -> Bool { state != nil && saved?.face == state }
     public mutating func open(face state: Data?) -> Bool {
-        guard knows(state) else { return false }
+        guard let state, saved?.face == state else { return false }
         locked = false
         return true
     }

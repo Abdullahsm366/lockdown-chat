@@ -111,6 +111,8 @@ final class AppModel {
     func scene(_ p: ScenePhase) {
         front = p == .active
         if p != .inactive { active(front) }
+        // A keyboard lies above the curtain
+        if !front, lock.isOn { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         draw()
     }
     private func draw() { curtain.set(covered, locked: lock.locked, self) }
@@ -122,7 +124,7 @@ final class AppModel {
         defer { checking = false }
         await keep()
         let s = await Task.detached { AppLock.secret(number, salt: known.salt, rounds: known.rounds) }.value
-        let ok = lock.answer(s, face: Face.state)
+        let ok = lock.answer(s) { Face.known ? nil : Face.make() }
         left()
         await keep()
         return ok
@@ -141,10 +143,11 @@ final class AppModel {
         left()
         await keep()
     }
-    func lockOff() { lock.turnOff(); Task { await keep() } }
+    func lockOff() { lock.turnOff(); Face.erase(); Task { await keep() } }
     func setDelay(_ minutes: Int) { lock.delay = minutes; Task { await keep() } }
     func setFace(_ on: Bool) async {
-        if !on { lock.setFace(nil) } else if let f = await Face.ask() { lock.setFace(f) }
+        // One try shows that it works and lets the system ask for its permission
+        if on, let f = Face.make(), await Face.ask() == f { lock.setFace(f) } else { lock.setFace(nil); Face.erase() }
         await keep()
     }
 
@@ -171,8 +174,6 @@ final class AppModel {
         if on { lock.back(AppLock.clock()) } else {
             askedFace = false
             lock.leave(AppLock.clock())
-            // A keyboard lies above the curtain
-            if lock.isOn { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         }
         // The app does not listen or play in the background
         if !on { voice.finish(send: false); voice.stop() }
