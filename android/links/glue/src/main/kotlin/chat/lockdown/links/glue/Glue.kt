@@ -2,6 +2,7 @@ package chat.lockdown.links.glue
 
 import chat.lockdown.core.*
 import chat.lockdown.links.*
+import kotlin.random.Random
 
 /** Fast links: every [Pipe] gets the same [PeerSession] that Bluetooth uses. */
 class FastGlue(
@@ -41,7 +42,7 @@ class SlowGlue(
     /** A card by the first 16 hex digits of its id. */
     private val cardByPrefix: (String) -> Card?,
     /** A faster way to this person is open now. Their messages then get a minute to arrive by it before they take the air. */
-    private val reachable: (String) -> Boolean = { false }, private val changed: () -> Unit = {},
+    private val reachable: (String) -> Boolean = { false }, private val changed: () -> Unit = {}, private val random: Random = Random.Default,
 ) : Link {
     override val label = radio.via
     val link: SlowLink = SlowLink(loop, radio, object : SlowHost {
@@ -57,17 +58,18 @@ class SlowGlue(
             val p = Bytes.hex(idPrefix)
             return (if (engine.me.id.startsWith(p)) myCard() else cardByPrefix(p))?.let(Cards::write)
         }
-    })
+    }, random)
 
     fun start() { engine.attach(this); engine.live().filter { it.mine }.forEach(::offer) }
     private var closed = false
     private val asking = HashSet<String>()
-    /** The question or the answer can be lost, so it is asked again after 4, 8, 16, 32 and 64 minutes. */
+    /** The question or the answer can be lost, so it is asked again after about 4, 8, 16, 32 and 64 minutes, never at the same moment as the others. */
     private fun askCard(id: String, tries: Int = 0) {
         if (tries == 0 && (asking.size >= 50 || !asking.add(id))) return
         if (closed || tries == 6 || store.card(id) != null) { asking -= id; return }
         link.wantCard(Bytes.unhex(id.take(16)))
-        loop.later(4 * 60_000L shl tries) { askCard(id, tries + 1) }
+        val wait = 4 * 60_000L shl tries
+        loop.later(wait + random.nextLong(wait / 2)) { askCard(id, tries + 1) }
     }
     fun stop() { closed = true; engine.detach(this); link.close() }
 

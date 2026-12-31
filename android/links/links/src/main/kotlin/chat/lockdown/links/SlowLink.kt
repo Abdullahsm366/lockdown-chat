@@ -92,8 +92,11 @@ class SlowLink(private val loop: Loop, private val radio: PacketRadio, private v
         val k = hex(idPrefix)
         if (!open || idPrefix.size != 8 || (wantedCards[k] ?: 0) > loop.now()) return
         wantedCards[k] = loop.now() + 3 * 60_000
-        control += byteArrayOf(WANT_CARD, 0, 0, 0, 0) + idPrefix
-        pump()
+        // Everyone here learned of this sender at the same moment. One question is enough, and two at once destroy each other
+        silenced -= "want $k"
+        loop.later(random.nextLong(answerWindow() * 2)) {
+            if (open && !silenced.remove("want $k")) { control += byteArrayOf(WANT_CARD, 0, 0, 0, 0) + idPrefix; pump() }
+        }
     }
 
     private fun offer(item: ByteArray, mine: Boolean, most: Int, done: ((Boolean) -> Unit)?): Boolean {
@@ -198,11 +201,17 @@ class SlowLink(private val loop: Loop, private val radio: PacketRadio, private v
             }
             WANT_CARD -> if (p.size == 13) {
                 val id = p.copyOfRange(5, 13); val name = hex(id)
+                hush("want $name")
                 if ((gaveCards[name] ?: 0) > loop.now()) return
                 val card = host.cardFor(id) ?: return
                 gaveCards[name] = loop.now() + 5 * 60_000
                 // the owner or anyone who knows the card; whoever is first silences the rest
-                loop.later(random.nextLong(answerWindow() * 2)) { offer(byteArrayOf(CARD) + card, false, MAX_OUT - 20, null) }
+                loop.later(random.nextLong(answerWindow() * 2)) {
+                    val item = byteArrayOf(CARD) + card
+                    val sent = out[hex(sha256(item).copyOf(4))]
+                    // It was sent before and someone missed it: ask what is missing instead of staying silent
+                    if (sent == null) offer(item, false, MAX_OUT - 20, null) else if (open && sent.pending.isEmpty()) { sent.probe = true; pump() }
+                }
             }
         }
     }
