@@ -439,9 +439,9 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	s := a.st.Settings()
 	online := a.hub.Online()
 	members := []obj{}
-	for _, m := range a.st.Members(0) {
+	for _, m := range a.st.AllMembers(0) {
 		id := hex.EncodeToString(decodeKey(m.SignKey, 32))
-		members = append(members, obj{"id": id, "name": m.Name, "online": online[id], "seen": m.Seen})
+		members = append(members, obj{"id": id, "name": m.Name, "online": online[id], "seen": m.Seen, "hidden": m.Hidden})
 	}
 	blocked := []obj{}
 	for _, m := range a.st.BlockedList() {
@@ -463,7 +463,7 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
 		"signal": a.signalView(), "always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
-		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "updates": a.mesh.up.View()})
+		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "updates": a.mesh.up.View()})
 }
 
 func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
@@ -497,12 +497,14 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		a.signalChanged(true)
 	case "rotate":
 		err = a.st.UpdateSettings(func(s *Settings) { s.JoinCode = newCode(12) })
+		a.hub.record.Add(Line{Kind: "code_changed"})
 	case "join":
 		if in.Mode != "open" && in.Mode != "code" && in.Mode != "closed" {
 			bad("bad_mode")
 			return
 		}
 		err = a.st.UpdateSettings(func(s *Settings) { s.Join = in.Mode })
+		a.hub.record.Add(Line{Kind: "join_rule", Note: in.Mode})
 		a.signalChanged(false)
 	case "wifi":
 		if len(in.Name) > 32 || len(in.Pass) > 63 {
@@ -517,6 +519,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = a.st.UpdateSettings(func(s *Settings) { s.NetKey = key })
+		a.hub.record.Add(Line{Kind: "netkey_changed"})
 		a.mdns.Update()
 		a.mesh.Reset()
 	case "peer.add":
@@ -542,7 +545,42 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		}
 		err = a.hub.Block(in.ID)
 	case "unblock":
-		err = a.st.SetBlocked(in.ID, false)
+		name := ""
+		for _, m := range a.st.BlockedList() {
+			if m.SignKey == in.ID {
+				name = m.Name
+			}
+		}
+		if err = a.st.SetBlocked(in.ID, false); err == nil {
+			a.hub.record.Add(Line{Kind: "unblocked", ID: in.ID, Name: name})
+		}
+	case "lines":
+		list := map[string][]byte{"events": bEvents, "calls": bCalls, "devices": bDevices}[in.Mode]
+		if list == nil {
+			bad("bad_mode")
+			return
+		}
+		a.hub.record.Flush()
+		reply(w, a.st.Lines(list, 500))
+		return
+	case "lines.clear":
+		err = a.hub.record.Clear(in.Mode)
+	case "record":
+		if in.On != a.st.Settings().Record {
+			if err = a.hub.SetRecord(in.On); err == nil {
+				kind := "record_off"
+				if in.On {
+					kind = "record_on"
+				}
+				a.hub.record.Add(Line{Kind: kind})
+			}
+		}
+	case "recovery":
+		if err = a.st.UpdateSettings(func(s *Settings) { s.CodeSeen = true }); err == nil {
+			a.hub.record.Add(Line{Kind: "code_shown"})
+			reply(w, obj{"code": recoveryCode(a.st.db.v.key)})
+			return
+		}
 	case "radio.ports":
 		reply(w, radioPorts())
 		return

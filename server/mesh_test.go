@@ -38,7 +38,7 @@ func startNode(t testing.TB, dir, addr, key string, peers ...string) *tnode {
 	}
 	st.db.NoSync = true
 	st.UpdateSettings(func(s *Settings) { s.NetKey, s.Peers = key, peers })
-	cert, fp, err := loadCert(dir)
+	cert, fp, err := loadCert(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func startNode(t testing.TB, dir, addr, key string, peers ...string) *tnode {
 		}
 		hub.mu.Unlock()
 		time.Sleep(50 * time.Millisecond)
-		st.db.Close()
+		st.Close()
 	}
 	return n
 }

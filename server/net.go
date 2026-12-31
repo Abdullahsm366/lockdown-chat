@@ -10,12 +10,9 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"net"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -144,14 +141,17 @@ func listen(port int) (net.Listener, int, error) {
 
 // loadCert returns the server's long-lived self-signed certificate. Apps trust it by the
 // fingerprint in the QR code, not by a certificate authority.
-func loadCert(dir string) (tls.Certificate, string, error) {
-	path := filepath.Join(dir, "tls.pem")
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if raw, err = createCert(); err == nil {
-			err = os.WriteFile(path, raw, 0o600)
+func loadCert(st *Store) (tls.Certificate, string, error) {
+	var raw []byte
+	err := st.db.Update(func(tx *Tx) (err error) {
+		meta := tx.Bucket(bMeta)
+		if raw = meta.Get([]byte("tls")); raw == nil {
+			if raw, err = createCert(); err == nil {
+				err = meta.Put([]byte("tls"), raw)
+			}
 		}
-	}
+		return err
+	})
 	if err != nil {
 		return tls.Certificate{}, "", err
 	}

@@ -131,7 +131,7 @@ func TestPhoneLinkRefusesBadInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.db.Close()
+	defer st.Close()
 	h := newHub(st)
 	h.mesh = newMesh(st, h, "")
 	b, err := newBridge(h)
@@ -204,7 +204,7 @@ func TestKotlinPhone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.db.Close()
+	defer st.Close()
 	h := newHub(st)
 	h.mesh = newMesh(st, h, "")
 	b, err := newBridge(h)

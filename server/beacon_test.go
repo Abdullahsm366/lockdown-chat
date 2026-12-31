@@ -19,7 +19,7 @@ func signalApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.db.Close() })
+	t.Cleanup(func() { st.Close() })
 	hub := newHub(st)
 	a := &App{st: st, hub: hub, mesh: newMesh(st, hub, strings.Repeat("ab", 32)), httpPort: 7480, tlsPort: 7443, certFP: strings.Repeat("ab", 32), announce: true}
 	a.mdns = &Discovery{app: a}

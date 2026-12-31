@@ -89,7 +89,21 @@ Reserve the computer's address in the router's settings (DHCP). If the address c
 
 The data folder is `%AppData%\LockdownChatServer` on Windows, `~/Library/Application Support/LockdownChatServer` on macOS and `~/.config/LockdownChatServer` on Linux. It holds the server's keys. Do not send it to anyone.
 
-To offer the Android app to phones without internet, name its file `app.apk` and put it next to the program, or in the data folder. The file in the data folder is used first.
+## Security
+
+The "Security" page of the control page has three things, for this computer only:
+
+- **The security log** is always on: who joined, blocks, refused logins, changed rules, linked computers and updates. Entries are erased after 30 days.
+- **Calls and devices** is off until you turn it on: who called whom, when, for how long, voice or video, and the IP address, MAC address, model, system and app version of each login. Members are told in the app and must agree before they connect. Apps from before this version connect without being recorded, so the list is never complete. Calls and messages themselves are never recorded, and the server cannot read them.
+- **Stored data** is encrypted. On Windows the key is tied to your Windows account. **Write the recovery code down**: you need it after Windows is installed again, or on another computer. On macOS and Linux the key is a file in the data folder, so use the system's own disk encryption against theft.
+
+To move the server to another computer: stop it, copy the whole data folder, and start the program there. From Windows, first put the recovery code in a text file named `recovery.txt` in the copied folder. The program deletes that file once the data has opened. Never run both copies at the same time.
+
+When you update from 0.6.0 or earlier, the first start encrypts the old data. For 10 minutes you can still go back to the earlier version. After that the unencrypted file is erased, and earlier versions no longer start with this data.
+
+## Offer the Android app
+
+To offer it to phones without internet, name its file `app.apk` and put it next to the program, or in the data folder. The file in the data folder is used first.
 
 ## Build
 

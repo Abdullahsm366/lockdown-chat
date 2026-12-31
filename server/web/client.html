@@ -18,6 +18,7 @@
   <div class="panel stack">
   <div><label for="name">Your name <small>what people here will see</small></label><input type="text" id="name" maxlength="40" autocomplete="nickname"></div>
   <div id="codeBox" hidden><label for="code">Join code <small>from the server owner</small></label><input type="text" id="code" class="ltr" autocomplete="off" autocapitalize="characters"></div>
+  <small id="logLine">Every server keeps a security log for its owner for 30 days: who joined, who was blocked, and refused logins with their IP address.</small>
   <p id="joinErr" class="bad" role="alert"></p>
   <button id="go" class="main">Join</button>
   <small>Use this page only on a network you trust. Someone who controls the network, or another computer that later has this address, could read your messages here.</small>
@@ -42,14 +43,21 @@
 
 <div id="chat" class="chat" hidden>
   <section class="side" aria-label="Chats">
-    <div class="top bar row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small></div><select class="lang" aria-label="Language"></select></div>
+    <div class="top bar row"><div class="grow"><h1 id="me"></h1><small id="state" role="status"></small><button id="logSign" class="sign" hidden>This server records calls</button></div><select class="lang" aria-label="Language"></select></div>
     <div class="top"><input type="text" id="find" placeholder="Search names" aria-label="Search names"></div>
     <div id="people" class="people"></div>
-    <button id="unhide" class="top" hidden></button>
     <div id="saveNote" class="top" hidden>
       <small>Save your account text now. If the address of this page changes, it is the way back to your account.</small>
       <div class="row"><button id="saveNow">Save it</button><button id="saveLater">Not now</button></div>
     </div>
+    <details class="top" id="privacy">
+      <summary>Who can reach me</summary>
+      <div class="stack">
+        <div><label for="who">Who can write to me?</label><select id="who"><option value="ask">New people after my approval</option><option value="everyone">Everyone</option><option value="nobody">No one new</option></select></div>
+        <label class="choice"><input type="checkbox" id="hidden"><span>Hidden mode<small>Others will not find you in the member list. People you write to see your name, and the owner of the server still sees you.</small></span></label>
+        <div id="barredBox" hidden><b>Refused and blocked</b><ul id="barred" class="list"></ul></div>
+      </div>
+    </details>
     <details class="top" id="moveBox">
       <summary>Move my account</summary>
       <div class="stack">
@@ -65,7 +73,7 @@
       <button id="back" class="back">Back</button>
       <div class="grow"><h2 id="title"></h2><small id="sub"></small></div>
       <button id="verify">Verify</button>
-      <button id="mute">Hide</button>
+      <button id="block">Block</button>
     </div>
     <p id="safety" class="warn" hidden></p>
     <div id="msgs" class="msgs" aria-live="polite"></div>
@@ -77,6 +85,7 @@
       <div><label for="wfPass">Wi-Fi password (leave it empty if there is none)</label><input type="text" id="wfPass" class="ltr" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="row"><button class="main">Share</button><button type="button" id="wfCancel">Cancel</button></div>
     </form>
+    <div id="hiddenNote" class="top row" hidden><span class="grow">You are hidden, so you cannot write to everyone.</span><button id="showMe">Leave hidden mode</button></div>
     <form id="write" class="write">
       <input type="file" id="file" hidden>
       <button type="button" id="attach">File</button>
@@ -86,6 +95,12 @@
     </form>
   </section>
 </div>
+<dialog id="logBox" class="stack">
+  <h2>This server keeps a record</h2>
+  <p id="logText"></p>
+  <p>The content of calls and messages is not recorded, and the server cannot read it. Neighbouring servers do not get this record.</p>
+  <div class="row"><button id="logYes" class="main">I agree, go on</button><button id="logNo">Leave</button><button id="logClose" class="main">Close</button></div>
+</dialog>
 <script src="/lang.js"></script>
 <script src="/i18n.js"></script>
 <script src="/crypto.js"></script>

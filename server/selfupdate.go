@@ -134,7 +134,7 @@ func (b *undo) Do() error {
 }
 
 // Do replaces the program after the server has closed. If the new one does not start, the old one comes back.
-// Messages are not touched: a version has to be able to read the data of the one after it.
+// Messages are not touched: what a new version writes in its first minutes must leave the data of the old one as it was (see open.go).
 func (s *swap) Do() error {
 	old := s.exe + ".old"
 	os.Remove(old)

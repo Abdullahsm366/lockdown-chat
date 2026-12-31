@@ -102,7 +102,7 @@ func (m *Mesh) beatLoop(done <-chan struct{}) {
 }
 
 func (m *Mesh) beat(withPeople bool) {
-	ids := slices.Collect(maps.Keys(m.hub.Online()))
+	ids := slices.Collect(maps.Keys(m.hub.Visible()))
 	name := m.st.Settings().Name
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -121,7 +121,7 @@ func (m *Mesh) beat(withPeople bool) {
 
 // greet sends a new neighbour everything known about who is running.
 func (m *Mesh) greet(p *peer) {
-	ids := slices.Collect(maps.Keys(m.hub.Online()))
+	ids := slices.Collect(maps.Keys(m.hub.Visible()))
 	name := m.st.Settings().Name
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -222,24 +222,31 @@ func (m *Mesh) locate(id string) string {
 	return best
 }
 
-// SendLive moves a frame one step. dest is empty when this server is the first on the way.
-func (m *Mesh) SendLive(dest, from, to string, p int, data []byte, hops int) bool {
-	if p < 0 || p > 2 || len(data) > maxLive || hops > maxHops {
+// SendLive moves a frame one step. dest is empty when this server is the first on the way. src is the server
+// of a sender who is hidden: whoever gets the frame can answer over it for a while.
+func (m *Mesh) SendLive(dest, from, to string, p int, data []byte, hops int, src string) bool {
+	if p < 0 || p > 2 || len(data) > maxLive || hops > maxHops || !personRe.MatchString(from) || !personRe.MatchString(to) || src != "" && !personRe.MatchString(src) {
 		return false
 	}
-	if m.hub.deliverLive(from, to, p, data) {
-		return true
+	here, seen := m.hub.deliverLive(from, to, p, data)
+	if here && src != "" {
+		m.hub.openWay(from, to, src)
+	}
+	if here {
+		return seen
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if dest == "" || dest == m.st.id { // look again: the person may have moved
-		dest = m.locate(to)
+		if dest = m.locate(to); dest == "" {
+			dest = m.hub.wayBack(to, from)
+		}
 	}
 	d := m.nodes[dest]
 	if d == nil || m.peers[d.via] == nil {
 		return false
 	}
-	m.peers[d.via].live.put(p, peerMsg{T: "live", O: dest, From: from, ID: to, P: p, Data: data, Hops: hops + 1})
+	m.peers[d.via].live.put(p, peerMsg{T: "live", O: dest, From: from, ID: to, P: p, Data: data, Hops: hops + 1, Src: src})
 	return true
 }
 
@@ -301,23 +308,101 @@ func (m *Mesh) Area() (servers []obj, people map[string]bool, known int) {
 
 // ---- phones ----
 
-func (h *Hub) deliverLive(from, to string, p int, data []byte) bool {
+// deliverLive tells whether the person is connected here, and whether the sender may know that.
+// Someone hidden gets signals, but looks away to everyone whom they did not call themselves.
+func (h *Hub) deliverLive(from, to string, p int, data []byte) (here, seen bool) {
 	h.mu.Lock()
 	c := h.conns[to]
+	hidden, near := c != nil && c.hidden, h.conns[from] != nil // near: onLive has traced it
 	h.mu.Unlock()
 	if c == nil {
-		return false
+		return false, false
 	}
-	if !h.st.Blocked(from) {
+	seen = !hidden || h.wayBack(to, from) != ""
+	if (seen || p == liveSignal) && !h.st.Blocked(from) {
 		c.live.put(p, obj{"t": "live", "from": from, "p": p, "data": data})
+		if !near {
+			h.trace(from, to, data)
+		}
 	}
-	return true
+	return true, seen
+}
+
+const (
+	wayTime = time.Minute
+	maxWays = 20
+)
+
+type wayOf struct {
+	src string
+	at  time.Time
+}
+
+// openWay remembers that a hidden person calls someone, and from which server.
+func (h *Hub) openWay(hidden, to, src string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := time.Now()
+	if t.Sub(h.waysAt) > time.Second { // forget what has ended
+		h.waysAt = t
+		for id, m := range h.ways {
+			maps.DeleteFunc(m, func(_ string, w wayOf) bool { return t.Sub(w.at) > wayTime })
+			if len(m) == 0 {
+				delete(h.ways, id)
+			}
+		}
+	}
+	m := h.ways[hidden]
+	if m == nil {
+		if len(h.ways) >= maxMembers {
+			return
+		}
+		m = map[string]wayOf{}
+		h.ways[hidden] = m
+	}
+	if _, ok := m[to]; !ok && len(m) >= maxWays { // of one person only the newest calls count
+		old := ""
+		for id, w := range m {
+			if old == "" || w.at.Before(m[old].at) {
+				old = id
+			}
+		}
+		delete(m, old)
+	}
+	m[to] = wayOf{src, t}
+}
+
+func (h *Hub) wayBack(hidden, to string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if w := h.ways[hidden][to]; time.Since(w.at) < wayTime {
+		return w.src
+	}
+	return ""
+}
+
+// trace shows a frame to the record of calls, if the owner keeps one.
+func (h *Hub) trace(from, to string, data []byte) {
+	if !h.st.Settings().Record {
+		return
+	}
+	h.record.Live(from, to, data, func(id string) *Line {
+		h.mu.Lock()
+		c := h.conns[id]
+		ok := c != nil && c.told
+		h.mu.Unlock()
+		if !ok {
+			return nil
+		}
+		m, _ := h.st.Member(id)
+		return &Line{ID: id, Name: m.Name}
+	})
 }
 
 func (h *Hub) rtt(id string) (int64, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if c := h.conns[id]; c != nil {
+	if c := h.conns[id]; c != nil && !c.hidden {
 		return c.rtt.Load(), true
 	}
 	return 0, false
@@ -334,8 +419,8 @@ func (h *Hub) pathResult(msg peerMsg) bool {
 }
 
 func (h *Hub) onLive(c *conn, m clientMsg) {
-	if len(m.Data) == 0 || len(m.Data) > maxLive || m.P < 0 || m.P > 2 {
-		c.push(obj{"t": "error", "code": "bad_request", "to": m.To})
+	if len(m.Data) == 0 || len(m.Data) > maxLive || m.P < 0 || m.P > 2 || !personRe.MatchString(m.To) {
+		c.push(errMsg("bad_request"))
 		return
 	}
 	if m.P == liveVideo {
@@ -345,7 +430,17 @@ func (h *Hub) onLive(c *conn, m clientMsg) {
 	if !c.bytes.takeN(float64(len(m.Data) + 100)) {
 		return // over the limit: dropped like any late frame, and the receiver reports the loss
 	}
-	if !h.mesh.SendLive("", c.id, m.To, m.P, m.Data, 0) && m.P == liveSignal {
+	h.trace(c.id, m.To, m.Data)
+	h.mu.Lock()
+	src := ""
+	if c.hidden {
+		src = h.st.id
+	}
+	h.mu.Unlock()
+	if src != "" {
+		h.openWay(c.id, m.To, src)
+	}
+	if !h.mesh.SendLive("", c.id, m.To, m.P, m.Data, 0, src) && m.P == liveSignal {
 		c.push(obj{"t": "error", "code": "not_online", "to": m.To})
 	}
 }

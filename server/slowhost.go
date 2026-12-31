@@ -385,7 +385,7 @@ func (x *radioRun) card(b []byte) {
 
 func (x *radioRun) cardFor(prefix []byte) []byte {
 	m, ok := x.set.hub.st.MemberBy(hex.EncodeToString(prefix))
-	if !ok {
+	if !ok || m.Hidden {
 		return nil
 	}
 	return cardToBytes(m.Card)

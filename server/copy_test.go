@@ -16,7 +16,7 @@ func TestCopiedDataFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.db.Close()
+	defer st.Close()
 	st.id, st.key, st.set = a.st.id, a.st.key, a.st.Settings()
 	other := newMesh(st, newHub(st), a.certFP)
 	if err := other.dial(context.Background(), a.addr, key); err != errSelf || other.CopyAt() != a.addr {

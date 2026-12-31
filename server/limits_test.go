@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	bolt "go.etcd.io/bbolt"
 )
 
 func TestLogPosition(t *testing.T) {
@@ -40,16 +39,16 @@ func TestLogPosition(t *testing.T) {
 	}
 
 	// Data from an earlier version is put right once, when it is opened.
-	s.db.Update(func(tx *bolt.Tx) error {
+	s.db.Update(func(tx *Tx) error {
 		tx.Bucket(bMeta).Delete([]byte("vec"))
 		tx.Bucket(bVec).Put([]byte(other), key64(9999))
 		return tx.Bucket(bVec).Put([]byte(s.id), key64(math.MaxUint64))
 	})
-	s.db.Close()
+	s.Close()
 	if s, err = openStore(dir, 7*24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	defer s.db.Close()
+	defer s.Close()
 	before := at(s.id)
 	if at(other) != 0 || before < 501 || before > uint64(now()) {
 		t.Fatal(s.Vector())
@@ -66,12 +65,12 @@ func TestFullInbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.db.Close()
+	defer s.Close()
 	s.db.NoSync = true
 	bob := newPhone(t, "Bob")
 	s.Login(bob.id(), bob.card)
 	queue := func(from string, n int) {
-		s.db.Update(func(tx *bolt.Tx) error {
+		s.db.Update(func(tx *Tx) error {
 			b, _ := tx.Bucket(bInbox).CreateBucketIfNotExists([]byte(bob.id()))
 			for range n {
 				q, _ := b.NextSequence()
@@ -81,7 +80,7 @@ func TestFullInbox(t *testing.T) {
 		})
 	}
 	room := func(from string) (ok bool) {
-		s.db.Update(func(tx *bolt.Tx) (err error) { ok, err = makeRoom(tx, bob.id(), from); return })
+		s.db.Update(func(tx *Tx) (err error) { ok, err = makeRoom(tx, bob.id(), from); return })
 		return
 	}
 	strangers := []string{}
@@ -97,7 +96,7 @@ func TestFullInbox(t *testing.T) {
 		t.Fatal("a person with none waiting was refused")
 	}
 	friend := randomHex(32)
-	s.db.Update(func(tx *bolt.Tx) error {
+	s.db.Update(func(tx *Tx) error {
 		return put(tx.Bucket(bMsg), []byte(friend+"|"+bob.id()+"|"+randomHex(16)), msgState{Acked: true, Exp: now() + 1e9})
 	})
 	queue(friend, 300)
@@ -187,7 +186,7 @@ func cards(t *testing.T, k ed25519.PrivateKey, from, n int) (string, []Entry) {
 
 func TestHoles(t *testing.T) {
 	s, _ := openStore(t.TempDir(), 7*24*time.Hour)
-	defer s.db.Close()
+	defer s.Close()
 	_, k, _ := ed25519.GenerateKey(nil)
 	o, l := cards(t, k, 1, 600)
 	add := func(e ...Entry) {
@@ -226,7 +225,7 @@ func TestHoles(t *testing.T) {
 	}
 	s.ApplyRemote(o, 0, func() []Entry { _, x := cards(t, k, 700, 1); return x }())
 	s.Sweep(time.Now().Add(8 * 24 * time.Hour))
-	s.db.View(func(tx *bolt.Tx) error {
+	s.db.View(func(tx *Tx) error {
 		if tx.Bucket(bHoles).Get([]byte(o)) != nil {
 			t.Fatal("the hole outlived the messages")
 		}
@@ -237,7 +236,7 @@ func TestHoles(t *testing.T) {
 // Whatever comes through other servers, those whom this server let in stay, and a new one can come in.
 func TestFullPeople(t *testing.T) {
 	s, _ := openStore(t.TempDir(), 7*24*time.Hour)
-	defer s.db.Close()
+	defer s.Close()
 	s.db.NoSync = true
 	ann := newPhone(t, "Ann")
 	s.Login(ann.id(), ann.card)

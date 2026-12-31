@@ -23,13 +23,13 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.6.0 is on the Releases page. The Android app has no public download yet. The code here is a development version of it, so wait for the first release before you use it with other people.
+The server code here is version 0.7.0. Official server builds are on the Releases page. The Android app has no public download yet. The code here is a development version of it, so wait for the first release before you use it with other people.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
+| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. A copy of that data was kept when it moved from 0.6.0 to 0.7.0, and the recovery code opened it. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Android 15 emulator with the real server, and automated tests |
 | Extra ways to connect in the app (Wi-Fi Direct, Wi-Fi Aware, NFC, LoRa, sound and others) | Simulation, and some between two emulators |

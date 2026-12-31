@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.6.0 and Android app 0.3.0 · 31 December 2026
+By Abdullah sm · Server 0.7.0 and Android app 0.3.0 · 31 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -34,7 +34,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Updating from 0.6.0 to 0.7.0 was tried on Linux and on a copy of the data on that PC: members and waiting messages were kept, and the recovery code opened the data. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
 | Updating the server without internet | Works. Tried on Linux between two servers, and once on a real Windows PC from 0.5.0 to 0.5.1. Not tried on a Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
@@ -47,7 +47,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Android app | In development. This guide describes version 0.3.0. There is no public download yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
-| iPhone app | An early test version, 0.1.0, for messages only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
+| iPhone app | A test version, 0.2.0, in English only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
 | Voice and video calls | In the Android app, between two people on the neighbourhood network. A voice call was tried on the emulator, and 30 seconds of video and voice outside it. Not tried between two real phones |
 
 No independent expert has reviewed the encryption. Do not rely on this software alone if exposure of your messages would put you or others in danger.
@@ -123,7 +123,7 @@ On a machine without a screen, add `-no-browser`. The joining code then appears 
 
 The names and Wi-Fi networks in the pictures are examples from a test run.
 
-The top shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button. Below it is a menu with five pages:
+The top shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button. Below it is a menu with six pages:
 
 | Page | What is on it |
 |---|---|
@@ -131,11 +131,12 @@ The top shows the server's name, how many people are connected now, how many mes
 | **Members** | Who can join, and blocking a person |
 | **Connections** | Cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio |
 | **Neighbours** | Linking the computers of the neighbourhood |
+| **Security** | The security log, the record of calls and devices, and the recovery code |
 | **Settings** | The name, start-up, updates and the check number |
 
 ### Home
 
-The **Next step** line suggests the most useful thing still missing: connecting the computer to a network, scanning the code with a phone, installing a newer version, keeping the server running, or linking a neighbour's computer. It disappears when nothing is missing.
+The **Next step** line suggests the most useful thing still missing: connecting the computer to a network, scanning the code with a phone, installing a newer version, keeping the server running, writing down the recovery code on Windows, or linking a neighbour's computer. It disappears when nothing is missing.
 
 **Adding a phone**
 
@@ -255,6 +256,45 @@ It shows the servers linked to yours, and how many of the neighbourhood's comput
 | **A computer does not appear?** | Enter the other computer's address, such as `192.168.1.20`, and press **Link**. Your own address, to give to a neighbour, is there too |
 
 Give the key to server owners only. Someone who has it cannot read private messages, but can flood the network or drop messages from it. The steps for linking are in section 9.
+
+### Security
+
+<img src="images/panel-security-on.png" alt="The Security page with the record turned on" width="620">
+
+This page is new in version 0.7.0. What is on it stays on this computer and is not copied to neighbours.
+
+**Security log.** Always on. It shows who joined, blocks, refused logins with their IP address, changed rules, linked computers and updates. Each line is erased after 30 days. **Erase the log** erases it all now.
+
+**Calls and devices.** Off until you turn on **Record who calls whom, and from which device**.
+
+| List | What it shows |
+|---|---|
+| **Calls** | Who called whom, when, for how long, and voice or video |
+| **Devices, for experts** | The IP and MAC address, model, system and app version of each connection |
+
+- Members are told before they connect, and see a lasting sign. Someone who does not agree cannot use this server.
+- What people say and write is never recorded, and the server cannot read it.
+- The list is never complete. Older apps, such as Android 0.3.0, connect without being told, so nothing is recorded about them. A person on another server shows as "someone else".
+- A MAC address or a model does not prove which phone it was. Most phones show each network an invented MAC address.
+
+**Stored data.** Everything the server stores is encrypted on the disk.
+
+- **On Windows** the key is tied to your Windows account. Press **Show the recovery code**, write it on paper, and keep it away from the computer. **Without it the data is lost** if Windows is installed again or the disk moves to another computer.
+- **On a Mac and Linux** the key is a file in the data folder. Turn on the system's own disk encryption to protect against theft.
+
+#### Moving the server to another computer
+
+1. On the old Windows computer, open **Security** and write down the recovery code. On a Mac or Linux, skip this step.
+2. Press **Stop server**.
+3. Copy the whole data folder (its place is in section 14) to the same place on the new computer.
+4. If it came from Windows, make a text file named `recovery.txt` in the copied folder, and put the code in it.
+5. Start the program on the new computer. It deletes `recovery.txt` by itself once the data has opened.
+
+Never run both copies at the same time.
+
+#### The first start after 0.6.0 or earlier
+
+The first start of 0.7.0 encrypts the old data. **For 10 minutes** you can still go back to the earlier version. After that the unencrypted file is erased, and earlier versions no longer start with this data. So check soon after updating that your members and messages are there.
 
 ### Settings
 
@@ -381,7 +421,7 @@ If the address has changed and you had not saved the text, ask the server's owne
 | Shown under your message | Meaning |
 |---|---|
 | Waiting for the server | It has not left your phone. It is sent when the connection returns and the page is open |
-| Stored on the server | It reached the server. The person has not received it |
+| Stored on the server | It reached the server. The person has not received it, or has not accepted your request yet |
 | Received | It reached their device. It does not mean they read it |
 | Not sent | It was refused. The reason is at the bottom of the chat |
 
@@ -393,7 +433,43 @@ Messages in the public room never show "Received".
 
 Anyone can enter any name. To be sure, tap **Verify** on both devices while you are together, and compare the safety numbers. If they match, you are writing to the right person.
 
-**Hide** hides a person and their messages on your device only. **Show hidden people again**, under the list of people, brings everyone back.
+### Requests: when someone new writes to you
+
+<img src="images/phone-request.png" alt="A request and its three buttons" width="260"> <img src="images/phone-reach.png" alt="Who can reach me" width="260">
+
+The first message from someone you have not written to does not open a chat. It waits under **Requests** in the list of people, with the person's name and a short code beside it. Files, pictures, voice messages and Wi-Fi passwords are not opened there. You only see what kind they are.
+
+| Button | What happens |
+|---|---|
+| **Accept** | The chat opens, and the person now sees "Received" |
+| **Refuse** | The request is deleted, and so is what this person sends you later in private |
+| **Block** | The same, and you no longer see what they write in the public room |
+
+Nobody is told what you chose. The sender only keeps seeing "Stored on the server". Writing to someone also accepts them. A request is deleted after 30 days.
+
+Open **Who can reach me** under the list of people to choose:
+
+| Option | What it does |
+|---|---|
+| **New people after my approval** | The original setting. They arrive as requests |
+| **Everyone** | New people can write to you directly |
+| **No one new** | Messages from new people are dropped, and you see no request |
+| **Hidden mode** | Others do not find you in the member list, and you look away to those who know you. People you write to see your name. You cannot write in the public room while hidden |
+| **Refused and blocked** | Everyone you refused or blocked, with **Undo** beside each |
+
+Hidden mode hides you from other members, **not from the owner of the server**. The owner still sees you in the member list and in the records, and servers see who you write to.
+
+The **Block** button at the top of a chat blocks that person on your device. It is not the same as a block by the owner of a server, which closes that server to a person.
+
+Requests and hidden mode are in the browser page. Android app 0.3.0 and iPhone app 0.2.0 do not have them, and the page has not been tried together with an app that does.
+
+### If the server keeps a record of calls
+
+<img src="images/phone-record.png" alt="The question before you connect" width="260"> <img src="images/phone-recording.png" alt="The lasting sign" width="260">
+
+The owner of a server can turn on a record of calls and devices (section 4). The page then tells you what is recorded and for how long, before you connect. **I agree, go on** connects you. **Leave** does not, and you cannot use that server. While you are connected, the sign **This server records calls** stays at the top. Press it to read the text again.
+
+What you say and write is never recorded, and the server cannot read it.
 
 ### Limits of the browser page
 
@@ -636,10 +712,10 @@ If a friend is out of reach of both the Wi-Fi and your phone's Bluetooth, a thir
 
 ### The early iPhone app
 
-This is a first version, 0.1.0. It needs iOS 26 and an iPhone 11 or later.
+This is a test version, 0.2.0, in English only. It needs iOS 26 and an iPhone 11 or later.
 
-- **It has:** joining a server, the neighborhood room, private chats, seeing how far your message got, the radar, and relaying.
-- **It does not have yet:** calls, files, pictures or voice messages.
+- **It has:** joining a server, the neighborhood room, private chats, seeing how far your message got, files up to 25 MB, voice messages, calls, push to talk, the radar, and relaying.
+- **It does not have yet:** the requests list, hidden mode and the notice about a record of calls.
 - **The radar** shows Bluetooth and the computers on your own network only, because an iPhone does not let apps list nearby Wi-Fi networks.
 - The system pauses the app after you leave it, so messages wait on the server until you open it.
 - **Installing** happens outside Apple's App Store and needs a signature from an Apple account. A signature from a free account ends after 7 days, and renewing it needs internet, so do not rely on it alone in a long outage.
@@ -650,7 +726,7 @@ It worked in the iPhone simulator with the real server. There is no result from 
 
 <img src="images/app-call-in.png" alt="An incoming call" width="230"> <img src="images/app-call-voice.png" alt="A call that changed to voice" width="230"> <img src="images/app-call-chat.png" alt="The connection is too weak for voice" width="230">
 
-Calls are between two people who both have Android app 0.2.0 or later and are both connected to a server in the neighbourhood. They do not work from the browser, over Bluetooth, over the other ways between phones, in the neighborhood room, or in iPhone app 0.1.0.
+Calls are between two people who both have Android app 0.2.0 or later or iPhone app 0.2.0, and are both connected to a server in the neighbourhood. They do not work from the browser, over Bluetooth, over the other ways between phones, or in the neighborhood room. An iPhone rings only while the app is open or just after you leave it.
 
 1. Open the private chat. Tap the phone button for voice or the camera button for video.
 2. The other phone rings for 45 seconds. They choose **Accept**, **Voice only** or **Decline**.
@@ -828,6 +904,8 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 |---|---|
 | The receiver | Your whole private message |
 | Owners of neighbourhood servers | Who wrote to whom, when, and roughly how much. Not the text of private messages |
+| The owner of your server, in the security log | Who joined, who was blocked, and refused logins with their IP address. Kept for 30 days |
+| The owner of your server, if the record of calls is on | Who called whom, when and for how long, voice or video, and the IP address, MAC address, model, system and app version of each connection. Kept for 30 days, and you are asked first |
 | Everyone on the network | Your name, and the messages and files of the public room |
 | Whoever relays your message | The sender, the receiver and the time. Not the text |
 | Anyone in range of LoRa, a two-way radio or sending by sound | Names, public room messages, and who sends to whom. Not the text of private messages |
@@ -837,8 +915,9 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 - A server announces its name and address to people who have not joined too. It never announces a member's name or a message.
 - A message cannot be taken back once it is sent.
 - Think before you write in the public room where you are, or that your house is empty.
+- Everything the server stores is encrypted on its computer's disk, from version 0.7.0. This protects against a stolen disk on Windows. On a Mac and Linux the key is in the same folder, so turn on the system's own disk encryption too.
 - Lock your phone. Anyone who opens it can read your messages.
-- **The data folder holds the server's keys. Do not send it to anyone.** To move the server to another computer, stop it first, copy the whole folder, and never run both copies.
+- **The data folder holds the server's keys. Do not send it to anyone.** Section 4 shows how to move the server to another computer.
 
 Private messages are encrypted with HPKE using X-Wing (X25519 and ML-KEM-768) and AES-256-GCM, and the key changes every week. Every message is signed with Ed25519.
 
