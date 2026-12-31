@@ -8,7 +8,7 @@ public struct AppLock: Equatable {
 
     /// The number itself is never stored.
     public struct Secret: Codable, Equatable, Sendable { public let salt: Data, rounds: Int; let hash: Data }
-    private struct Saved: Codable, Equatable { var secret: Secret, delay = 0, fails = 0, face: Data? }
+    private struct Saved: Codable, Equatable { var secret: Secret, delay = 0, fails = 0, face: Data? = nil }
 
     private var saved: Saved?
     public private(set) var locked = false
