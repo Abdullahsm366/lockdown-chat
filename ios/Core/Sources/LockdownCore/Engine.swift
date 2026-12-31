@@ -136,10 +136,10 @@ public final class Engine {
         guard id != Self.roomChat, id != me.id else { return }
         // What held only while they needed help is over, so this counts from now on
         store.leaveOldHelp(id, now())
+        // Accepted only for answering an offer of help. When that request ends, I choose who stays.
+        if !store.isAccepted(id) || store.isHelper(id), let h = store.offeredTo(id), store.help(h)?.isFinal == false { store.addHelper(h, id) }
         guard !store.isAccepted(id) || store.isRefused(id) else { return }
         var waited: [Message] = []
-        // Accepted only for answering an offer of help. When that request ends, I choose who stays.
-        if !store.isAccepted(id), let h = store.offeredTo(id), store.help(h)?.isFinal == false { store.addHelper(h, id) }
         store.atomically {
             waited = store.accept(id)
             for m in waited where m.kind == .missed { missed(m) }
@@ -306,7 +306,7 @@ public final class Engine {
                     case .first: if !request.isFinal && request.phase(t) != .gone && !store.isBlocked(env.senderId) { show(.help, request.id) }
                     case .newer(let old):
                         store.dropCarried(old.key)
-                        if request.isFinal { store.leaveHelp(request, t) }
+                        if request.isFinal { store.release(request.id, request.owner) }
                     // Something newer is known, so this one is not passed on
                     case .stale: stale = true
                     // It is still passed on, and shown as the text it also is

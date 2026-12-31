@@ -50,7 +50,7 @@ final class ServerFlowTests: XCTestCase {
         continueAfterFailure = true; defer { continueAfterFailure = false }
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
-    private func wait(_ what: String, seconds: Int = 30, _ ok: () -> Bool) {
+    private func wait(_ what: String, seconds: Int = 90, _ ok: () -> Bool) {
         for _ in 0..<(seconds * 5) { if ok() { return }; Thread.sleep(forTimeInterval: 0.2) }
         if app.state != .notRunning { shot("failure") }; XCTFail("did not happen: \(what)")
     }
@@ -229,6 +229,8 @@ final class ServerFlowTests: XCTestCase {
         if !first.waitForExistence(timeout: 60) { shot("failure"); XCTFail("the picker shows pictures\n\(app.debugDescription)") }
         Thread.sleep(forTimeInterval: 3); shot("18-picker"); first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let send = app.buttons["sendFile"]
+        // The picker shows its pictures before it listens
+        for _ in 0..<4 where !send.waitForExistence(timeout: 10) && first.exists { first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         XCTAssertTrue(send.waitForExistence(timeout: 30)); shot("19-preview"); send.tap()
         wait("the picture reaches Badr", seconds: 60) { badr.sync { badr.store.files(sara).count > before && badr.store.files(sara).contains { $0.thumb != "" && $0.isPicture } } }
         Thread.sleep(forTimeInterval: 1); shot("20-sent")

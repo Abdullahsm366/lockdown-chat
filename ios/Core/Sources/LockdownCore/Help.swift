@@ -153,7 +153,10 @@ extension Store {
     CREATE INDEX IF NOT EXISTS help_owner ON help(owner);
     CREATE INDEX IF NOT EXISTS help_key ON help(k);
     CREATE TABLE IF NOT EXISTS offers(help TEXT, sender TEXT, minutes INTEGER, text TEXT, time INTEGER, off INTEGER, PRIMARY KEY(help, sender));
+    CREATE TABLE IF NOT EXISTS helping(help TEXT, id TEXT, PRIMARY KEY(help, id));
     CREATE TABLE IF NOT EXISTS helpers(help TEXT, id TEXT PRIMARY KEY);
+    INSERT OR IGNORE INTO helping SELECT help, id FROM helpers;
+    DELETE FROM helpers;
     CREATE TABLE IF NOT EXISTS refusedBefore(id TEXT PRIMARY KEY);
     """
     private static let fields = "help.id,owner,r,v,kind,state,people,minutes,spot,place,details,created,k,changed,hidden,rung,sent,computers,offered,offerSent"
@@ -201,8 +204,8 @@ extension Store {
     }
     func dropHelp(_ id: String) {
         // Whoever was accepted only for this, and was not chosen to stay, has to ask again
-        for p in helpers(id) { unaccept(p); if q("SELECT 1 FROM refusedBefore WHERE id=?", p, map: { _ in 1 }).first != nil { setRefused(p, true) }; dropHelper(p) }
-        for t in ["help WHERE id", "offers WHERE help", "helpers WHERE help"] { q("DELETE FROM \(t)=?", id) { _ in } }
+        for p in helpers(id) { release(id, p) }
+        for t in ["help WHERE id", "offers WHERE help"] { q("DELETE FROM \(t)=?", id) { _ in } }
     }
 
     /// Returns what gave way because too many people ask.
@@ -273,27 +276,29 @@ extension Store {
     /// The open request of mine that this person offered to help with.
     func offeredTo(_ sender: String) -> String? { q("SELECT help FROM offers WHERE sender=? AND off=0 ORDER BY time DESC LIMIT 1", sender) { $0.str(0) }.first }
 
-    /// People who became accepted only because I answered their offer.
+    /// People who are accepted only because of a request, theirs or mine. Each request is a reason of its own.
     func addHelper(_ help: String, _ id: String, refused: Bool = false) {
-        q("INSERT OR IGNORE INTO helpers VALUES(?,?)", help, id) { _ in }
+        q("INSERT OR IGNORE INTO helping VALUES(?,?)", help, id) { _ in }
         if refused { q("REPLACE INTO refusedBefore VALUES(?)", id) { _ in } }
     }
-    /// Their request ended or ran out, or I took my offer back. Its owner is again what they were before, unless I accepted them
-    /// for another reason or help them with something else.
-    func leaveHelp(_ h: Help, _ now: Int64) {
-        guard helpers(h.id).contains(h.owner) else { return }
-        let was = q("SELECT 1 FROM refusedBefore WHERE id=?", h.owner) { _ in 1 }.first != nil
-        dropHelper(h.owner)
-        if let other = helpOf(h.owner).first(where: { $0.id != h.id && $0.offered != nil && $0.isCurrent(now) }) { return addHelper(other.id, h.owner, refused: was) }
-        unaccept(h.owner)
-        if was { setRefused(h.owner, true) }
+    func isHelper(_ id: String) -> Bool { !q("SELECT 1 FROM helping WHERE id=?", id) { _ in 1 }.isEmpty }
+    /// One reason is gone. With the last one they are again what they were before.
+    func release(_ help: String, _ id: String) {
+        guard helpers(help).contains(id) else { return }
+        q("DELETE FROM helping WHERE help=? AND id=?", help, id) { _ in }
+        if isHelper(id) { return }
+        let refused = !q("SELECT 1 FROM refusedBefore WHERE id=?", id) { _ in 1 }.isEmpty
+        dropHelper(id)
+        unaccept(id)
+        if refused { setRefused(id, true) }
     }
     /// Of one person, or of everybody.
     func leaveOldHelp(_ owner: String?, _ now: Int64) {
-        for h in q("SELECT \(Self.fields) FROM help JOIN helpers ON helpers.help=help.id AND helpers.id=help.owner", map: help) where (owner == nil || h.owner == owner) && !h.isCurrent(now) { leaveHelp(h, now) }
+        for h in q("SELECT \(Self.fields) FROM help JOIN helping ON helping.help=help.id AND helping.id=help.owner", map: help) where (owner == nil || h.owner == owner) && !h.isCurrent(now) { release(h.id, h.owner) }
     }
-    func dropHelper(_ id: String) { for t in ["helpers", "refusedBefore"] { q("DELETE FROM \(t) WHERE id=?", id) { _ in } } }
-    public func helpers(_ help: String) -> [String] { q("SELECT id FROM helpers WHERE help=? ORDER BY rowid", help) { $0.str(0) } }
+    /// They stay, whatever happens to the requests.
+    func dropHelper(_ id: String) { for t in ["helping", "refusedBefore"] { q("DELETE FROM \(t) WHERE id=?", id) { _ in } } }
+    public func helpers(_ help: String) -> [String] { q("SELECT id FROM helping WHERE help=? ORDER BY rowid", help) { $0.str(0) } }
     func unaccept(_ id: String) { q("DELETE FROM accepted WHERE id=?", id) { _ in } }
 }
 
@@ -394,13 +399,13 @@ extension Engine {
         if on, let minutes { o["eta"] = min(max(minutes, 1), 240) }
         if on, !text.isEmpty { o["text"] = String(Help.clean(text).prefix(Self.offerMax)) }
         guard let env = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(o)), now: serverTimeNow, ttl: Self.ttl) else { return false }
-        if on, h.isCurrent(now()), !store.isAccepted(h.owner) {
+        let refused = store.isRefused(h.owner)
+        if on, h.isCurrent(now()), !store.isAccepted(h.owner) || refused || store.isHelper(h.owner) {
             // They can answer until their request ends
-            let refused = store.isRefused(h.owner)
             accept(h.owner)
             store.addHelper(h.id, h.owner, refused: refused)
         }
-        if !on { store.leaveHelp(h, now()) }
+        if !on { store.release(h.id, h.owner) }
         store.atomically { if let old = store.setOffered(id, on ? minutes ?? 0 : nil, env.key) { store.dropCarried(old) } }
         launch(env)
         return true
@@ -409,7 +414,7 @@ extension Engine {
 
     /// After a request ended: these stay in my chats. The others need to ask before they write again.
     public func keep(_ id: String, _ chosen: Set<String>) {
-        store.atomically { for p in store.helpers(id) { if !chosen.contains(p) { store.unaccept(p) }; store.dropHelper(p) } }
+        store.atomically { for p in store.helpers(id) { if chosen.contains(p) { store.dropHelper(p) } else { store.release(id, p) } } }
     }
 
     // MARK: What comes

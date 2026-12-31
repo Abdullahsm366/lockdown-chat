@@ -345,6 +345,23 @@ final class HelpTests: XCTestCase {
         XCTAssertTrue(b.store.isAccepted(a.me.id), "written to after the end"); XCTAssertFalse(b.store.isRefused(a.me.id))
     }
 
+    /// Two people who help each other: the end of one request does not end the other.
+    func testHelpInBothDirections() {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        net.connect(a, b)
+        let mine = b.engine.ask(.water)!, theirs = a.engine.ask(.food)!; net.run()
+        a.engine.offer(mine.id, minutes: 5); net.run(); b.engine.send(a.me.id, "thanks")
+        b.engine.offer(theirs.id, minutes: 5); net.run()
+        XCTAssertEqual(b.store.helpers(mine.id), [a.me.id]); XCTAssertEqual(b.store.helpers(theirs.id), [a.me.id])
+        b.engine.finish(mine.id); b.engine.keep(mine.id, []); net.run(); XCTAssertTrue(b.store.isAccepted(a.me.id))
+        a.engine.finish(theirs.id); net.run(); XCTAssertFalse(b.store.isAccepted(a.me.id))
+        // Accepted once, and refused later
+        _ = b.store.accept(a.me.id); b.store.setRefused(a.me.id, true)
+        let next = a.engine.ask(.help)!; net.run(); b.engine.offer(next.id, minutes: 5); net.run()
+        XCTAssertFalse(b.store.isRefused(a.me.id), "they can answer")
+        a.engine.finish(next.id); net.run(); XCTAssertTrue(b.store.isRefused(a.me.id))
+    }
+
     func testTheLongestRequestIsShort() {
         let net = Net(1), a = net.phones[0]
         a.engine.helpHeading = { "Rescue, \($0.people ?? 1) people" }
