@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.5.1 and Android app 0.2.0 · 30 December 2026
+By Abdullah sm · Server 0.6.0 and Android app 0.2.0 · 30 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -36,7 +36,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 |---|---|
 | Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
-| Updating the server without internet | Works. Tried on Linux between two servers, not on a real Windows PC or Mac |
+| Updating the server without internet | Works. Tried on Linux between two servers, and once on a real Windows PC from 0.5.0 to 0.5.1. Not tried on a Mac |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
 | Voice messages | The Android app records them, and the browser page plays them. Tried on an Android emulator, not on a real phone. The browser cannot record them |
@@ -57,7 +57,7 @@ You need a computer, a Wi-Fi router and a phone. The router does not need intern
 1. Connect the computer to the router, by cable if you can.
 2. Start the server program (section 3). The control page opens in the browser.
 3. Connect the phone to the same Wi-Fi network.
-4. With the phone's camera, scan the code under **Invite phones**.
+4. With the phone's camera, scan the code under **Add a phone**.
 5. Enter your name and tap **Join**.
 
 Repeat steps 3 to 5 on a second phone, then send a message between them. If it arrives, the server is ready. Now unplug the router from the internet and try again. That is the test that matters.
@@ -112,35 +112,50 @@ On a machine without a screen, add `-no-browser`. The joining code then appears 
 
 - **Closing the page does not stop the server** on Windows. To stop it, press **Stop server** at the top of the control page. Messages stay saved.
 - **To open the page again**, start the program again. Two copies will not run together.
-- **To start automatically:** turn on **Start with the computer and keep it awake** in the page's Settings. It is off at first. After a power cut the server starts when someone signs in to the computer, not before. We tried this option on Linux only.
+- **To start automatically:** turn on **Start with the computer and keep it awake** on the **Settings** page, or on the **Next step** line when it is offered there. It is off at first. After a power cut the server starts when someone signs in to the computer, not before. We tried this option on Linux only.
 - **The control page opens on the server computer only.** No phone can open it.
 
 ## 4. The control page: every option
 
-<img src="images/control-full.png" alt="The whole control page" width="760">
+<img src="images/control-full.png" alt="The Home page" width="760">
 
 The names and Wi-Fi networks in the pictures are examples from a test run.
 
-The top of the page shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button.
+The top shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button. Below it is a menu with five pages:
 
-### Getting started
+| Page | What is on it |
+|---|---|
+| **Home** | The code for adding phones, a few numbers, and the state of connections and members |
+| **Members** | Who can join, and blocking a person |
+| **Connections** | Cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio |
+| **Neighbours** | Linking the computers of the neighbourhood |
+| **Settings** | The name, start-up, updates and the check number |
 
-At the first start the page shows three steps: connect the computer to the router, scan the code with a phone, and leave the computer on. The third has a button, **Start with the computer and stay awake**. The box disappears once the first person joins.
+This layout began in 0.6.0. In 0.5.1 and earlier the same options are on one long page, and some names differ.
 
-### Invite phones
+### Home
 
-<img src="images/panel-join-code.png" alt="The invite section, with a join code required and its options open" width="420">
+The **Next step** line suggests the most useful thing still missing: connecting the computer to a network, scanning the code with a phone, installing a newer version, keeping the server running, or linking a neighbour's computer. It disappears when nothing is missing.
+
+**Adding a phone**
+
+<img src="images/panel-join-code.png" alt="The code, with a join code required and the Wi-Fi saved" width="300"> <img src="images/panel-more.png" alt="The More ways window" width="300">
 
 | Option | What it does |
 |---|---|
 | The square code (QR) | Opens the chat on a phone |
-| The written address | For people who cannot scan. They type it in the phone's browser exactly as shown, with `http://` |
+| The address under it | For people who cannot scan. They type it in the phone's browser exactly as shown, with `http://` |
+| **Which network are the phones on?** | Appears when the computer is on more than one network. Choose the one the phones use. The code changes with it |
+| **More ways** | Opens a window with the next three options |
 | The fixed address, such as `http://lockdown-3fa2c1.local` | Stays the same when the numbers in the computer's address change. Some older phones cannot open it. See the note below the table |
-| **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
-| **This computer is on more than one network. Which one are the phones on?** | This question appears above the code when the computer is on more than one network. Choose the one the phones use. The code changes with it |
 | **Let the code connect phones to your Wi-Fi** | Open it, enter the router's Wi-Fi name and password, and press **Save Wi-Fi**. Two codes then appear: the first joins the network, the second opens the chat. Anyone who scans the code can read the password, so use a network set aside for the neighbourhood and not your private one |
+| **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
 
-**Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account first as shown in section 6. The control page has the same reminder under the fixed address. The square code opens the numeric address.
+**Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account first as shown in section 6. The square code opens the numeric address.
+
+### Members
+
+<img src="images/panel-people.png" alt="The Members page" width="620">
 
 **Who can join?**
 
@@ -154,19 +169,15 @@ At the first start the page shows three steps: connect the computer to the route
 
 The join code protects this computer only. Someone who joined through a neighbour's computer needs this computer's code too, while people you already let in stay. The **Public room** is shared by all linked computers, so one open computer lets its people read and write there. If you want a closed room, every computer has to use a code.
 
-### People
-
-<img src="images/panel-people.png" alt="The people section" width="420">
-
-This lists the members of the neighbourhood. A green dot means connected to this server now. Otherwise you see when the person was last seen.
+The list shows the members of the neighbourhood. A green dot means connected to this server now. Otherwise you see when the person was last seen. A search box appears once there are eight members.
 
 **Block** stops a person on this server only. They can still use the other servers. Blocking also changes the join code, so print the poster again if you require a code. Undo it in the list **Blocked on this server**.
 
-### This computer's connections
+### Connections
 
-<img src="images/panel-wifi-found.png" alt="The connections section after a search for networks" width="420">
+<img src="images/panel-wifi-found.png" alt="The Connections page after a search for networks" width="620">
 
-The first list shows every way to connect: cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio. Beside each one is its state, such as **Working**, **Off** or **Needs a device**. They all work at the same time, and what arrives by one goes on by the others, so you do not choose between them.
+Each way to connect has one row with its state, such as **Working**, **Off** or **Needs a device**. Press a row to set it up. They all work at the same time, and what arrives by one goes on by the others, so you do not choose between them. Cable needs no setup.
 
 What is available depends on the system:
 
@@ -174,39 +185,37 @@ What is available depends on the system:
 |---|---|---|---|
 | **Find networks** | Yes. Windows 11 may ask for location permission | Yes, with NetworkManager | No |
 | Connect to a network | Yes | Yes, with NetworkManager | By typing its name |
-| **Broadcast a network without a router** | If the card supports Wi-Fi Direct | If the card supports it | No |
+| **Own Wi-Fi broadcast** | If the card supports Wi-Fi Direct | If the card supports it | No |
 | **Bluetooth** | If it has Bluetooth LE | If it has BlueZ | No |
 | **LoRa** and **Two-way radio** | Yes, with an extra device | Yes, with an extra device | Yes, with an extra device |
 
 **Wi-Fi**
 
-1. Press **Find networks**. Each network is shown with its signal and protection.
+1. Open the **Wi-Fi** row and press **Find networks**. Each network is shown with its signal and protection.
 2. Press **Connect** beside a network, and enter its password if asked.
 3. For a hidden network, press **Connect to a hidden network, or type its name**.
 
 Take care: joining another network takes the computer off its present one, together with every phone that relies on it. Join networks that ask for a user name, such as company networks, from the system settings.
 
-**Broadcast a network without a router**
+**Own Wi-Fi broadcast**
 
-<img src="images/panel-broadcast.png" alt="The connections section while a network is being broadcast" width="420">
-
-This turns the computer itself into a Wi-Fi point. Open the option, enter a network name and a password of 8 to 63 English letters or digits, then press **Start broadcasting**. The program suggests a name that contains the server's name, and everyone in range sees it, so change it if you do not want that. The code under **Invite phones** then changes to the new network by itself.
+This turns the computer itself into a Wi-Fi point, without a router. Open the row, enter a network name and a password of 8 to 63 English letters or digits, then press **Start broadcasting**. The program suggests a name that contains the server's name, and everyone in range sees it, so change it if you do not want that. The code on the **Home** page then changes to the new network by itself.
 
 The range is short because it depends on the computer's own card. Use it as a stopgap when the router fails, not to cover a neighbourhood. Press **Stop broadcasting** to end it.
 
 **Bluetooth**
 
-Press **Turn Bluetooth on** to let the computer exchange messages with nearby phones that have the Android app, even when they are not on the Wi-Fi.
+Turn on the switch in the **Bluetooth** row to let the computer exchange messages with nearby phones that have the app, even when they are not on the Wi-Fi.
 
 - It is off at first. The server remembers your choice.
 - It carries messages, and not files or calls.
 - It serves 4 phones at a time, then moves on to others.
-- It does not help people who use the browser page, and that includes all iPhone users.
+- It does not help people who use the browser page.
 - If joining is open, the app asks the phone's owner before it joins your neighbourhood. After they agree, their name spreads to its servers. You are not asked: phones can join without your permission. Choose a join code if you do not want that.
 
 **LoRa and two-way radio**
 
-<img src="images/panel-radio.png" alt="The option to add a LoRa or two-way radio" width="420">
+<img src="images/panel-radio.png" alt="The LoRa row, opened" width="620">
 
 These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Use them to connect two houses that Wi-Fi cannot link. Each end needs a device attached to its server computer. People write from their phones as usual.
 
@@ -219,10 +228,10 @@ What you need:
 
 Steps:
 
-1. Open **Add a LoRa or two-way radio** and choose the type.
+1. Open the **LoRa** or **Two-way radio** row and press **Add this radio**.
 2. Under **Where is it plugged in?**, choose the USB port, or **On the network, by address** and then enter the device's address and port.
 3. For a two-way radio, enter **Your radio call sign**. It is sent with every packet.
-4. Press **Start this radio**. Nothing is sent by radio before that. Its state appears in the list, with a **Remove** button.
+4. Press **Start this radio**. Nothing is sent by radio before that. Its state appears in the same row, with a **Remove** button.
 
 What to expect:
 
@@ -233,52 +242,51 @@ What to expect:
 - Anyone in range can read and record names and public room messages. Private messages stay encrypted, but others can see who sends to whom.
 - On Linux, your user must be in the group `dialout` to use a USB device. Some systems call it `uucp`.
 
-### Other computers in the neighbourhood
+### Neighbours
 
-<img src="images/panel-neighbourhood.png" alt="The section for other computers with its options open and two servers linked" width="420">
+<img src="images/panel-neighbourhood.png" alt="The Neighbours page with its options open and two servers linked" width="620">
 
-It shows the servers linked to yours, and how many of the neighbourhood's computers are running now. Three options open when you press them:
+It shows the servers linked to yours, and how many of the neighbourhood's computers are running now. Under **Link a computer**, three options open when you press them:
 
 | Option | What it does |
 |---|---|
-| **Add another computer** | Shows the neighbourhood key, 16 letters and digits. Computers with the same key become one network |
-| **Join a neighbour's network** | Enter the key from the neighbour's computer and press **Join network**. It replaces your own key |
+| **My neighbour wants to join me** | Shows the neighbourhood key, 16 letters and digits. Computers with the same key become one network |
+| **I want to join my neighbour** | Enter the key from the neighbour's computer and press **Join network**. It replaces your own key |
 | **A computer does not appear?** | Enter the other computer's address, such as `192.168.1.20`, and press **Link**. Your own address, to give to a neighbour, is there too |
 
 Give the key to server owners only. Someone who has it cannot read private messages, but can flood the network or drop messages from it. The steps for linking are in section 9.
 
 ### Settings
 
-<img src="images/panel-settings.png" alt="The settings section" width="420">
+<img src="images/panel-settings.png" alt="The Settings page" width="620">
 
 | Option | What it does |
 |---|---|
-| **Server name** | What neighbours see, such as "Corner house" |
-| **Hide the name from nearby devices that have not joined** | They see "Lockdown Chat" instead |
-| **Broadcast this server's name and address, so that nearby phones find it by themselves** | On at first. Announces the name and address to everyone on the network, and over Bluetooth if that is on and your computer can do it. If you turn it off, phones join by the code or by typing the address, and linked servers may need your address typed in |
-| **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. Android app 0.2.0 does not show it, so scan the code |
-| **Updates** | The state of your version, and adding an update file. Explained below |
+| **Name** | What neighbours see, such as "Corner house". Press **Save name** after changing it |
+| **Let nearby phones find this server by themselves** | On at first. Announces the name and address to everyone on the network, and over Bluetooth if that is on and your computer can do it. If you turn it off, phones join by the code or by typing the address, and linked servers may need your address typed in |
+| **Hide the name from people who have not joined** | They see "Lockdown Chat" instead. Press **Save name** after choosing it |
 | **Start with the computer and keep it awake** | Starts the server when someone signs in, and holds off idle sleep. Off at first |
-| The Android app file | Shows where to put the app's file so that phones can download it without internet (section 7) |
+| **Updates** | The state of your version, adding an update file, and the place for the Android app's file so that phones can download it without internet (section 7). Explained below |
+| **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. Android app 0.2.0 does not show it, so scan the code |
 
-The section ends with the version, how long messages are kept, and the size of stored files.
+Under the check number are the version, how long messages are kept, and the size of stored files.
 
 Do not use your family name or house number as the server's name if you do not want people who have not joined to recognise you. The name is broadcast to those nearby.
 
 ### Updates
 
-<img src="images/panel-updates.png" alt="The updates section after a newer version arrived. The number 0.5.2 is an example from a test run" width="420">
+<img src="images/panel-updates.png" alt="The updates section after a newer version arrived. The number 0.6.1 is an example from a test run" width="420">
 
 An update travels from server to server without internet, so it is enough that one house adds it. The program does not look for updates on the internet.
 
 1. Where there is internet, download the update file from the project's Releases page. Its name starts with `lockdown-update-`. If it is not there, no update has been published yet.
-2. On the control page, press **Add an update file** and choose the file as it is, without extracting it.
-3. The file reaches the linked servers by itself, and each owner sees a button such as **Update to version 0.5.2**.
+2. On the **Settings** page, press **Add an update file** and choose the file as it is, without extracting it.
+3. The file reaches the linked servers by itself, and each owner sees a dot beside **Settings** in the menu, and on that page a button such as **Update to version 0.6.1**.
 4. Each owner presses the button on their own computer. The server restarts, and phones reconnect by themselves. Messages stay saved.
 
 - Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
 - If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so. It also comes back if the new version keeps stopping before it has run for ten minutes.
-- The first published version with this button is 0.5.1. If you have an older version, download 0.5.1 yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder. The first update file comes with the version after it.
+- This button works from 0.5.1 on. If you have an older version, download the latest release yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
 - An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. Android app 0.2.0 does not update itself. Install the new file by hand.
 
 ### Warnings at the top of the page
@@ -297,9 +305,9 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 |---|---|---|---|
 | The router's Wi-Fi | The house and its surroundings | Messages, files and calls | Put the computer and phones on the same network |
 | Network cable | Computer to router or repeater | Messages, files and calls | Plug it in. No setup |
-| Broadcast from the computer | Emergencies without a router | Messages, files and calls | **Start broadcasting** on the control page |
-| Bluetooth on the computer | Nearby phones with the app | Messages. No files or calls | **Turn Bluetooth on** on the control page |
-| LoRa or two-way radio on the computer | Two distant houses that Wi-Fi cannot link | Short messages only, slowly | **Add a LoRa or two-way radio** on the control page, with a device at each end |
+| Broadcast from the computer | Emergencies without a router | Messages, files and calls | **Connections**, then **Own Wi-Fi broadcast** |
+| Bluetooth on the computer | Nearby phones with the app | Messages. No files or calls | The **Bluetooth** switch under **Connections** on the control page |
+| LoRa or two-way radio on the computer | Two distant houses that Wi-Fi cannot link | Short messages only, slowly | **Connections**, then **LoRa** or **Two-way radio**, with a device at each end |
 | Bluetooth between phones | The app without any server | Messages. No files or calls | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
@@ -387,7 +395,7 @@ It needs Android 8 or later. It adds to the browser page: notifications, Bluetoo
 
 ### Installing from outside the app stores
 
-**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown in the Settings section. The file's original name starts with `lockdown-chat-0.2.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
+**Server owner:** name the app's file `app.apk` and put it next to the server program, or in the place shown under **Updates** on the **Settings** page. The file's original name starts with `lockdown-chat-0.2.0`. If the project's [Releases page](https://github.com/Abdullahsm366/lockdown-chat/releases) has no such file, the app has not been published there yet. A download link then appears on the joining page.
 
 <img src="images/phone-apk.png" alt="The app download link on the joining page" width="260">
 
@@ -540,8 +548,8 @@ Every server copies the messages of the others, so there is no main computer who
 
 ### Linking
 
-1. On the first server, open **Add another computer** and copy the key.
-2. On every other computer, open **Join a neighbour's network**, enter the key and press **Join network**.
+1. On the first server, open the **Neighbours** page, then **My neighbour wants to join me**, and copy the key.
+2. On every other computer, open **Neighbours**, then **I want to join my neighbour**, enter the key and press **Join network**.
 3. Wait half a minute. Computers on the same network find each other.
 4. If one does not appear, open **A computer does not appear?** and enter its address.
 5. Check the line "3 of 3 neighbourhood computers are running now" against the number you expect.
@@ -642,7 +650,7 @@ Try these in order:
 1. The phone is on the same network as the server, and not on the guest network.
 2. Turn mobile data off for a moment. Some phones leave Wi-Fi that has no internet.
 3. The address starts with `http://` and not `https://`, and includes the number after the colon if one is shown.
-4. If the question "Which one are the phones on?" appears above the code, the chosen network is the phone's network.
+4. If the question "Which network are the phones on?" appears under the code, the chosen network is the phone's network.
 5. Windows treats the network as Private, and the firewall allows the program.
 6. AP isolation is off in the router.
 7. Turn off any VPN on the phone and the computer.
