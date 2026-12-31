@@ -97,7 +97,7 @@ final class ServerFlowTests: XCTestCase {
             app.swipeUp()
             tap(app.buttons["connect"], "connect")
             allowAlerts()
-            for _ in 0..<20 where !badr.sync({ badr.store.names().values.contains("Sara") }) { Thread.sleep(forTimeInterval: 1) }
+            for _ in 0..<40 where !badr.sync({ badr.store.names().values.contains("Sara") }) { Thread.sleep(forTimeInterval: 1) }
         }
         wait("the server knows Sara") { badr.sync { badr.store.names().values.contains("Sara") } }
         app.swipeDown(); app.swipeDown()

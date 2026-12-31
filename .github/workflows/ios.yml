@@ -42,9 +42,14 @@ jobs:
       - name: Use the app with the real server
         run: |
           "$RUNNER_TEMP/lockdown-server" -no-browser -port80=false -data "$RUNNER_TEMP/data" > "$RUNNER_TEMP/server.log" 2>&1 &
+          # How long the server takes to answer, to tell a slow computer from a fault of the app
+          while sleep 5; do echo "$(date -u +%T) $(curl -sk -m 30 -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' https://127.0.0.1:7443/) load $(sysctl -n vm.loadavg)"; done > "$RUNNER_TEMP/answers.log" 2>&1 &
           xcrun simctl bootstatus "$SIM" -b
           cd ios
           xcodebuild test-without-building -project LockdownChat.xcodeproj -scheme LockdownChat -destination "id=$SIM" -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/result.xcresult"
+      - name: How the server did
+        if: always()
+        run: tail -n 60 "$RUNNER_TEMP/server.log"; cat "$RUNNER_TEMP/answers.log"
       - name: Collect the screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/shots" || true
