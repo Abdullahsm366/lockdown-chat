@@ -87,7 +87,8 @@ final class AppModel {
     private(set) var checking = false
     var covered: Bool { lock.isOn && (lock.locked || !front) }
     @ObservationIgnored private let curtain = Curtain()
-    @ObservationIgnored private var askedFace = false, away = false
+    @ObservationIgnored private var askedFace = false
+    @ObservationIgnored private var away = false
     @ObservationIgnored private(set) var node: Node!
     @ObservationIgnored private(set) var voice: Voice!
     @ObservationIgnored private var task = UIBackgroundTaskIdentifier.invalid
