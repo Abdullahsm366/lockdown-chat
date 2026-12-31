@@ -36,7 +36,13 @@ final class ServerFlowTests: XCTestCase {
     private let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false }
 
+    /// A slow simulator sometimes gives no picture in time. That says nothing about the app, so only the picture is lost.
+    override func record(_ issue: XCTIssue) {
+        if issue.compactDescription.contains("Failed to get screenshot") { print("no picture: \(issue.compactDescription)"); return }
+        super.record(issue)
+    }
     private func shot(_ name: String) {
+        continueAfterFailure = true; defer { continueAfterFailure = false }
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
     private func wait(_ what: String, _ ok: () -> Bool) {
