@@ -247,7 +247,7 @@ public final class PhoneLan {
         func able(_ ok: (PeerSession) -> Bool) -> Bool { session.map(ok) ?? false }
         /// When the last record opened, which only the proved other side can make.
         private(set) var proven = 0.0
-        private var queued = 0, waiting: [(Int, (Bool) -> Void)] = [], taken: UInt32 = 0, confirmed: UInt32 = 0
+        private var queued = 0, waiting: [(Int, (Bool) -> Void)] = [], taken: UInt32 = 0, told: UInt32 = 0, confirmed: UInt32 = 0
 
         init(_ lan: PhoneLan, _ c: NWConnection, weCalled: Bool, name: String?) { self.lan = lan; self.c = c; self.weCalled = weCalled; self.name = name }
 
@@ -381,12 +381,17 @@ public final class PhoneLan {
                 guard p <= 2, (p == 0) == (data.first == Live.signal) else { return }
                 liveBytes += b.count + 64
                 if p == 0 { signals += 1 }
-                if p == 2, lan.host.inCall(id) { videoIn &+= UInt32(data.count); put(0, Kind.got, PhoneLan.bytes(videoIn)) }
+                if p == 2, lan.host.inCall(id) { videoIn &+= UInt32(data.count); lines[0].removeAll { $0.kind == Kind.got }; put(0, Kind.got, PhoneLan.bytes(videoIn)) }
                 if liveBytes <= 500_000, signals <= 10 || p != 0 { lan.host.live(id, data) }
             case Kind.got: videoTaken = PhoneLan.number(b)
             case Kind.ask, Kind.none: asks += 1; lan.host.file(id, kind, b)
             default: lan.host.file(id, kind, b)
             }
+        }
+        private func confirm() {
+            guard !confirming, told != taken else { return }
+            confirming = true; told = taken
+            put(0, Kind.taken, PhoneLan.bytes(taken))
         }
         private func arrived(_ kind: UInt8, _ b: Data) {
             switch kind {
@@ -395,7 +400,7 @@ public final class PhoneLan {
                 taken &+= 1
                 guard up else { return }
                 // One waiting confirmation counts everything until it is written
-                if !confirming { confirming = true; lan.queue.async { [weak self] in if let self, self.up { self.confirming = false; self.put(0, Kind.taken, PhoneLan.bytes(self.taken)) } } }
+                confirm()
                 if b[b.startIndex] == PeerSession.Frame.env { lan.host.changed(true) }
             case Kind.taken where b.count == 4:
                 let upTo = PhoneLan.number(b)
@@ -445,7 +450,9 @@ public final class PhoneLan {
                 c.send(content: d, completion: .contentProcessed { [weak self] e in
                     guard let self, self.up else { return }
                     self.inFlight -= size
-                    if e != nil { self.drop() } else { self.pump() }
+                    if e != nil { return self.drop() }
+                    if o.kind == Kind.taken { self.confirming = false; self.confirm() }
+                    self.pump()
                 })
             }
         }

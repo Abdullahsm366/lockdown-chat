@@ -237,7 +237,8 @@ final class Node {
     func fits(_ k: Help.Kind, _ place: String, _ details: String, _ people: Int?, _ spot: Bool) async -> Bool { await ask(true) { $0.engine.fits(k, place: place, details: details, people: people, spot: spot) } }
     func mayAsk() async -> Bool { await ask(true) { $0.engine.mayAsk } }
     /// Kept until the owner of the phone has read it: a request went out from the lock page, and what it turned off (s) or on (o).
-    func tellLockAsk(_ what: String?) { on { $0.store["told:ask"] = what; $0.publish() } }
+    /// A second request before the owner looked adds to what the first one changed.
+    func tellLockAsk(_ what: String?) { on { n in n.store["told:ask"] = what.map { String(Set($0 + (n.store["told:ask"] ?? "")).sorted()) }; n.publish() } }
     /// The id of the new request. Nil with three open ones.
     func ask(_ k: Help.Kind, place: String, details: String, people: Int?, spot: String?, at: Int64?) async -> String? {
         await ask(nil) { n in
