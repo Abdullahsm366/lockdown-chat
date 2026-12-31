@@ -22,16 +22,17 @@ final class Lan {
         guard monitor == nil else { return }
         // Anything but mobile data: a server is only ever on a local network
         let m = NWPathMonitor(prohibitedInterfaceTypes: [.cellular])
-        m.pathUpdateHandler = { [weak self] p in
-            guard let self, p != self.lastPath else { return }
+        m.pathUpdateHandler = { [weak self, weak m] p in
+            // A change that waited while the search was stopped starts nothing
+            guard let self, let m, self.monitor === m, p != self.lastPath else { return }
             self.lastPath = p
             self.connected = p.status == .satisfied
             self.forget()
             if self.connected { self.browse() }
             self.changed(true)
         }
-        m.start(queue: queue)
         monitor = m
+        m.start(queue: queue)
     }
 
     func stop() {

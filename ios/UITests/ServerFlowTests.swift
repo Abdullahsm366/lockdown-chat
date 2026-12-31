@@ -20,7 +20,7 @@ final class ServerFlowTests: XCTestCase {
                 self.ready = false
                 if retry { self.queue.asyncAfter(deadline: .now() + 2) { [weak self] in if let self, !self.ready { self.client = self.make(); self.client.connect() } } }
             }
-            e.presence = { [unowned self] in self.online = $0 }
+            e.presence = { [weak self] in self?.online = $0 }
             e.live = { [unowned self] in self.calls.onLive($0, $1) }
             e.path = { [unowned self] in self.calls.onPath($0, $1) }
             files = try! Transfers(FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), store, queue: queue, now: now, host: .init(
