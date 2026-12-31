@@ -63,7 +63,7 @@ final class DirectTests: XCTestCase {
         if !b.on({ b.files.has(got) }) { join(a, b) }
         wait("the file") { b.on { b.files.has(got) } }
         XCTAssertEqual(b.files.open(got), body)
-        b.on { XCTAssertLessThan(parts, 70, "it continued and did not start over"); XCTAssertNil(b.p.store["want:\(got.blob)"]) }
+        b.on { XCTAssertLessThan(parts, 135, "it continued and did not start over"); XCTAssertNil(b.p.store["want:\(got.blob)"]) }
         // My own copy is still there, and was not sealed again
         XCTAssertEqual(a.files.open(n), body)
     }

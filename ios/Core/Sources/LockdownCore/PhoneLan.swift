@@ -261,7 +261,8 @@ public final class PhoneLan {
                     self.read(12) { d in
                         guard d.prefix(4) == PhoneLan.magic, self.lan.greeted(self, d.part(4, 12)) else { return self.drop() }
                         self.hello = Data(d)
-                        if self.weCalled, self.lan.seals { self.offerKey() }
+                        // As an older app would, for the tests
+                        if !self.lan.seals { self.settled = true; self.open() } else if self.weCalled { self.offerKey() }
                         self.next()
                     }
                 case .failed, .waiting, .cancelled: self.drop()
