@@ -1,5 +1,6 @@
 "NSLocalNetworkUsageDescription" = "To find the home computer on your Wi-Fi and exchange messages through it.";
 "NSBluetoothAlwaysUsageDescription" = "To find people around you who use the app and exchange messages with them.";
+"NSFaceIDUsageDescription" = "To open the app with your face, if you turn that on in its lock.";
 "NSCameraUsageDescription" = "To scan the code on the home computer, for video calls, and to take the photos and videos that you choose to send.";
 "NSMicrophoneUsageDescription" = "For calls and voice messages, and for sound in the videos that you take here.";
 "NSLocationWhenInUseUsageDescription" = "To add your position to a request for help, only when you press the button for it. Everyone on the network can see it.";

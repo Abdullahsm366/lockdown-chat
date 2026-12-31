@@ -53,11 +53,13 @@ struct NodeState {
     var helps: [Help] = [], helpSounds: Set<Help.Kind> = []
     /// The time my last request was sent with, if it was not this phone's.
     var helpTime: Int64?
+    /// What the lock of the app keeps, read once at the start.
+    var lock: String?
     /// Changes with every database change, so an open conversation reads again.
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock }
 enum Tab: Hashable { case radar, chats, help, hood, settings }
 
 @MainActor @Observable
@@ -76,6 +78,16 @@ final class AppModel {
     var stopping = false
     /// Key of the text about a permission that a call needs.
     var needs: String?
+    private(set) var lock = AppLock(nil, now: 0) {
+        didSet { if oldValue != lock { if oldValue.isOn != lock.isOn || oldValue.locked != lock.locked { node.setLocked(on: lock.isOn, lock.locked) }; draw() } }
+    }
+    /// The app is in front and takes touches.
+    private(set) var front = true
+    /// A number is being checked.
+    private(set) var checking = false
+    var covered: Bool { lock.isOn && (lock.locked || !front) }
+    @ObservationIgnored private let curtain = Curtain()
+    @ObservationIgnored private var askedFace = false, away = false
     @ObservationIgnored private(set) var node: Node!
     @ObservationIgnored private(set) var voice: Voice!
     @ObservationIgnored private var task = UIBackgroundTaskIdentifier.invalid
@@ -87,10 +99,53 @@ final class AppModel {
     }
 
     private func show(_ s: NodeState) {
+        if s.loaded, !state.loaded { lock = AppLock(s.lock, now: AppLock.clock()) }
         let new = s.call?.id != nil && s.call?.id != state.call?.id
         state = s
-        if new { folded = false; voice.finish(send: true); voice.stop() }
+        if new { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); folded = false; voice.finish(send: true); voice.stop() }
         if s.call == nil && s.ended == nil { folded = false }
+    }
+
+    // MARK: The lock
+
+    func scene(_ p: ScenePhase) {
+        front = p == .active
+        if p != .inactive { active(front) }
+        draw()
+    }
+    private func draw() { curtain.set(covered, locked: lock.locked, self) }
+    private func keep() async { await node.saveLock(lock.text) }
+
+    func enter(_ number: String) async -> Bool {
+        guard !checking, let known = lock.attempt(AppLock.clock()) else { return false }
+        checking = true
+        defer { checking = false }
+        await keep()
+        let s = await Task.detached { AppLock.secret(number, salt: known.salt, rounds: known.rounds) }.value
+        let ok = lock.answer(s, face: Face.state)
+        left()
+        await keep()
+        return ok
+    }
+    func enterFace() async -> Bool { let f = await Face.ask(); defer { left() }; return lock.open(face: f) }
+    /// The person may have gone while the answer was on its way.
+    private func left() { if away { lock.leave(AppLock.clock()) } }
+    /// True the first time after the app locked.
+    func firstAsk() -> Bool { defer { askedFace = true }; return !askedFace && lock.usesFace }
+    func lockOn(_ number: String) async {
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
+        let s = await Task.detached { AppLock.secret(number) }.value
+        lock.turnOn(s)
+        left()
+        await keep()
+    }
+    func lockOff() { lock.turnOff(); Task { await keep() } }
+    func setDelay(_ minutes: Int) { lock.delay = minutes; Task { await keep() } }
+    func setFace(_ on: Bool) async {
+        if !on { lock.setFace(nil) } else if let f = await Face.ask() { lock.setFace(f) }
+        await keep()
     }
 
     // MARK: Calls
@@ -112,6 +167,13 @@ final class AppModel {
 
     func active(_ on: Bool) {
         node.setForeground(on)
+        away = !on
+        if on { lock.back(AppLock.clock()) } else {
+            askedFace = false
+            lock.leave(AppLock.clock())
+            // A keyboard lies above the curtain
+            if lock.isOn { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
         // The app does not listen or play in the background
         if !on { voice.finish(send: false); voice.stop() }
         if on { endTask() } else if task == .invalid {

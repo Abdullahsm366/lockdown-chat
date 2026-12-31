@@ -31,6 +31,7 @@ struct RootView: View {
                         switch page {
                         case .join: JoinView()
                         case .tech: TechView()
+                        case .lock: LockSettingsView()
                         case .licenses: LicensesView()
                         case .legal(let w): LegalView(which: w)
                         case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)
@@ -60,7 +61,7 @@ struct RootView: View {
                 Button(tr("off_stop"), role: .destructive) { m.node.setOff(true) }
             } message: { Text(tr("off_ask_b")) }
             .sheet(isPresented: Binding(get: { m.state.record != nil }, set: { _ in })) { if let r = m.state.record { RecordView(ask: r) } }
-            .overlay { if !m.folded, let v = m.state.call ?? m.state.ended { CallScreen(v: v).transition(.opacity) } }
+            .overlay { if !m.folded, !m.covered, let v = m.state.call ?? m.state.ended { CallScreen(v: v).transition(.opacity) } }
         }
     }
 }

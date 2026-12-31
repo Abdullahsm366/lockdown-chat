@@ -142,6 +142,7 @@ final class ServerFlowTests: XCTestCase {
         back()
         askingForHelp(badr, sara)
         stopping(badr, sara)
+        locking(badr, sara)
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
         ownPicture(badr, sara)
@@ -234,6 +235,45 @@ final class ServerFlowTests: XCTestCase {
         app.buttons["way.usual"].tap()
         wait("Sara is back") { badr.sync { badr.online.contains(sara) } }
         back()
+    }
+
+    /// While the app is locked everything arrives and nothing shows, and a rescue request still goes out.
+    private func locking(_ badr: Peer, _ sara: String) {
+        func leaveAndReturn() { XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2); app.activate() }
+        func settings() {
+            tap(app.tabBars.buttons["Settings"], "settings")
+            for _ in 0..<5 where !app.buttons["lock"].isHittable { app.swipeUp() }
+            tap(app.buttons["lock"], "app lock")
+        }
+        func enter(_ n: String) { write(n, in: app.secureTextFields["lockNumber"], "number"); tap(app.buttons["lockOpen"], "open") }
+        settings(); XCTAssertTrue(app.secureTextFields["lockNew"].waitForExistence(timeout: 10)); shot("35-lock-off")
+        write("482913", in: app.secureTextFields["lockNew"], "new number"); write("482913", in: app.secureTextFields["lockAgain"], "again")
+        for _ in 0..<3 where !app.buttons["lockSave"].isHittable { app.swipeUp() }
+        app.buttons["lockSave"].tap()
+        XCTAssertTrue(app.buttons["lockOff"].waitForExistence(timeout: 20)); shot("36-lock-on"); back()
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        leaveAndReturn()
+        XCTAssertTrue(app.staticTexts["lockPage"].waitForExistence(timeout: 20)); shot("37-locked")
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable)
+        let sent = badr.sync { badr.engine.send(sara, "Behind the lock") }!
+        wait("it arrives while locked") { badr.sync { badr.store.message(sent.key)?.status == .delivered } }
+        XCTAssertFalse(app.staticTexts["Behind the lock"].exists)
+        enter("111111"); XCTAssertTrue(app.staticTexts["lockWrong"].waitForExistence(timeout: 20)); shot("38-wrong")
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.staticTexts["lockPage"].waitForExistence(timeout: 30), "every start is locked")
+        tap(app.buttons["lockHelp"], "ask for rescue"); tap(app.buttons["lock.rescue"], "rescue")
+        write("Third floor", in: app.textFields["helpPlace"], "place"); shot("39-lock-rescue")
+        tap(app.buttons["publishHelp"], "publish")
+        XCTAssertTrue(app.staticTexts["lockSent"].waitForExistence(timeout: 20)); shot("40-lock-sent")
+        wait("the request reaches Badr") { badr.sync { badr.store.helpOf(sara).contains { $0.place == "Third floor" && $0.kind == .rescue } } }
+        tap(app.buttons["Back"].firstMatch, "back")
+        enter("482913"); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        XCTAssertTrue(app.staticTexts["Behind the lock"].waitForExistence(timeout: 20))
+        settings(); XCTAssertTrue(app.secureTextFields["lockNumber"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["lockOff"].exists)
+        enter("482913"); tap(app.buttons["lockOff"], "turn off")
+        XCTAssertTrue(app.secureTextFields["lockNew"].waitForExistence(timeout: 10)); back()
+        leaveAndReturn(); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20)); XCTAssertFalse(app.staticTexts["lockPage"].exists)
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {

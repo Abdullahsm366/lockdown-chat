@@ -8,11 +8,13 @@ private let field = Tint.radarInk, raised = Color(hex: 0x123B5C), soft = Tint.ra
 struct CallScreen: View {
     @Environment(AppModel.self) private var m
     let v: CallView
+    /// On the lock page: no name and no messages.
+    var locked = false
     var body: some View {
-        let who = m.state.names[v.peer] ?? tr("unknown_person")
+        let who = locked ? tr("lock_call") : m.state.names[v.peer] ?? tr("unknown_person")
         Group {
             switch v.phase {
-            case .active: ActiveCall(v: v, who: who)
+            case .active: ActiveCall(v: v, who: who, locked: locked)
             case .incoming:
                 Waiting(who: who, line: tr(v.video ? "call_in_video" : "call_in")) {
                     Big(icon: "phone.down.fill", label: tr("decline"), color: red) { m.node.hangUp() }
@@ -80,12 +82,12 @@ private struct Big: View {
 
 private struct ActiveCall: View {
     @Environment(AppModel.self) private var m
-    let v: CallView, who: String
+    let v: CallView, who: String, locked: Bool
     @State private var writing = false
     @State private var draft = ""
 
     var body: some View {
-        let text = writing || v.level == .chat
+        let text = !locked && (writing || v.level == .chat)
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 if v.level == .video {
@@ -93,12 +95,12 @@ private struct ActiveCall: View {
                     if !text { Mine().frame(width: 96, height: 128).clipShape(.rect(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(.white, lineWidth: 2)).padding(.top, 72).padding(.trailing, 16).frame(maxWidth: .infinity, alignment: .trailing).accessibilityHidden(true) }
                 }
                 if text { Words(id: v.peer).background(v.level == .video ? scrim : field) }
-                else if v.level == .voice { Portrait(name: who).frame(maxWidth: .infinity, maxHeight: .infinity).background(Tint.sky) }
+                else if v.level != .video { Portrait(name: locked ? "" : who).frame(maxWidth: .infinity, maxHeight: .infinity).background(Tint.sky) }
                 head
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 12) {
                 levels
-                if let r = v.route, !r.isEmpty { RouteLine(links: r, who: who, down: v.level < wanted) }
+                if !locked, let r = v.route, !r.isEmpty { RouteLine(links: r, who: who, down: v.level < wanted) }
                 Text(tr(note)).font(.small).foregroundStyle(soft).accessibilityIdentifier("callNote")
                 if text { write }
                 controls
@@ -155,7 +157,7 @@ private struct ActiveCall: View {
             control("speaker.wave.2.fill", "speaker", on: m.state.speaker) { m.node.speaker(!m.state.speaker) }
             Spacer()
             if v.level == .video { control("arrow.triangle.2.circlepath.camera.fill", "flip") { m.node.turnCamera() }; Spacer() }
-            if v.level != .chat { control("bubble.left.fill", "write", on: writing) { writing.toggle() }; Spacer() }
+            if !locked, v.level != .chat { control("bubble.left.fill", "write", on: writing) { writing.toggle() }; Spacer() }
             Button { m.node.hangUp() } label: { Image(systemName: "phone.down.fill").font(.system(size: 24)).frame(width: 64, height: 64).background(red, in: .circle) }.buttonStyle(.plain).accessibilityLabel(tr("end_call"))
         }
     }

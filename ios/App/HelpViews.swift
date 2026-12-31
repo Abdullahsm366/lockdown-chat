@@ -176,6 +176,8 @@ final class Whereabouts: NSObject, @preconcurrency CLLocationManagerDelegate {
 struct HelpFormView: View {
     @Environment(AppModel.self) private var m
     let kind: Help.Kind
+    /// Where to go after publishing from the lock page. Otherwise the request opens.
+    var after: (() -> Void)?
     @State private var details = ""
     @State private var place = ""
     @State private var count = 1
@@ -193,6 +195,7 @@ struct HelpFormView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if after != nil { Text(tr("lock_owner")).font(.strong) }
                     if kind.isUrgent { Text(tr("help_call_first")).font(.second).foregroundStyle(Tint.medicalText).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Tint.medicalBg, in: .rect(cornerRadius: 12)) }
                     Text(tr("help_details")).font(.strong)
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(kind.quick, id: \.self) { q in Chip(text: q, on: details == q) { details = details == q ? "" : q } } } }.scrollIndicators(.hidden)
@@ -238,7 +241,7 @@ struct HelpFormView: View {
         sending = true
         if m.state.stealth { m.node.setStealth(false) }
         if m.state.off { m.node.setOff(false) }
-        if let id = await m.node.ask(kind, place: place, details: details, people: hasPeople ? count : nil, spot: whereabouts.spot, at: at) { m.tab = .help; m.path = [.help(id)] } else { failed = true }
+        if let id = await m.node.ask(kind, place: place, details: details, people: hasPeople ? count : nil, spot: whereabouts.spot, at: at) { if let after { after() } else { m.tab = .help; m.path = [.help(id)] } } else { failed = true }
         sending = false
     }
 }

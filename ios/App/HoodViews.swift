@@ -174,6 +174,7 @@ struct SettingsView: View {
                     Picker(tr("who_title"), selection: Binding(get: { s.who }, set: { m.node.setWho($0) })) { ForEach(Engine.Who.allCases, id: \.self) { Text(tr("who_\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("who")
                     Text(tr("who_\(s.who.rawValue)_b")).font(.second).foregroundStyle(Color(.inkSoft))
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                Button(tr("lock")) { m.path.append(.lock) }.buttonStyle(QuietButton()).accessibilityIdentifier("lock")
                 Button(tr("hidden_people")) { m.path.append(.hidden) }.buttonStyle(QuietButton())
                 Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))
                 if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }

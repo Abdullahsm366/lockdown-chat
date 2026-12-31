@@ -8,10 +8,10 @@ struct LockdownChatApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView().opacity(model.covered ? 0 : 1).allowsHitTesting(!model.covered).accessibilityHidden(model.covered)
                 .environment(model)
                 .onAppear { delegate.model = model }
-                .onChange(of: phase, initial: true) { _, p in if p != .inactive { model.active(p == .active) } }
+                .onChange(of: phase, initial: true) { _, p in model.scene(p) }
         }
     }
 }
@@ -23,9 +23,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         return true
     }
-    /// Only a request that may ring shows itself while the app is open.
+    /// Only a request that may ring shows itself while the app is open. On the lock page everything does, without its contents.
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
-        n.request.content.threadIdentifier.hasPrefix(Node.help) ? [.banner, .list, .sound] : []
+        let locked = await MainActor.run { model?.lock.locked == true }
+        return locked || n.request.content.threadIdentifier.hasPrefix(Node.help) ? [.banner, .list, .sound] : []
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let chat = r.notification.request.content.threadIdentifier

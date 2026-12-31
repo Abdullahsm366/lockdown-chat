@@ -26,6 +26,8 @@ final class Node {
     private var running = false, radar = false, failed = false
     /// The person stopped all sending and receiving. It stays so until they turn it on again.
     private var off = false
+    /// The app has a lock, and it is closed.
+    private var lockOn = false, locked = false
     /// The person uses home servers. Without them only Bluetooth is left.
     private var servers = true
     private var foreground = true, leftAt = Date(), openChat: String?
@@ -102,6 +104,7 @@ final class Node {
         if let name = store["name"], let ts = store["nameTs"].flatMap(Int64.init) { card = try? me.card(name, ts); engine.myCard = card }
         rotate()
         housekeeping()
+        lockOn = store["lock"] != nil; locked = lockOn
         off = store["off"] == "1"; servers = store["way:server"] != "0"
         if store["asked"] == "1" { begin() }
         touch()
@@ -133,10 +136,10 @@ final class Node {
         touch()
         // Small pictures from people I talk to come by themselves
         if let n = m.file, n.isPicture, n.size <= 1 << 20, m.chat != Engine.roomChat, store.wroteTo(m.sender) { files.fetch(n) }
-        guard m.chat != Engine.roomChat, !(foreground && openChat == m.chat) else { return }
+        guard m.chat != Engine.roomChat, !(foreground && !locked && openChat == m.chat) else { return }
         let c = UNMutableNotificationContent()
-        c.title = store.card(m.sender)?.name ?? tr("n_unknown")
-        c.body = shownText(m); c.threadIdentifier = m.chat; c.sound = .default
+        if lockOn { c.title = tr("n_message") } else { c.title = store.card(m.sender)?.name ?? tr("n_unknown"); c.body = shownText(m) }
+        c.threadIdentifier = m.chat; c.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: m.key, content: c, trigger: nil))
     }
 
@@ -164,21 +167,23 @@ final class Node {
         if let wait, wait < 1 { return }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.help + id, content: c, trigger: wait.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }))
     }
+    /// With a lock, a notification says the kind and nothing else.
+    private func headline(_ h: Help) -> String { lockOn ? h.kind.name : heading(h) }
     private func called(_ h: Help, _ a: Alarm) {
         touch()
         if h.owner == me.id { return remind(h) }
-        let body = [h.place, store.card(h.owner)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let body = lockOn ? "" : [h.place, store.card(h.owner)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         switch a {
         case .none: if h.isFinal { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.help + h.id]) }
-        case .sound: note(h.id, heading(h), body, h.id, sound: true)
+        case .sound: note(h.id, headline(h), body, h.id, sound: true)
         // Many silent ones stay one line with a count
-        case .silent: if !foreground { quiet += 1; note("quiet", quiet == 1 ? heading(h) : tr("help_more", String(quiet)), quiet == 1 ? body : heading(h), quiet == 1 ? h.id : "", sound: false) }
+        case .silent: if !foreground { quiet += 1; note("quiet", quiet == 1 ? headline(h) : tr("help_more", String(quiet)), quiet == 1 ? body : headline(h), quiet == 1 ? h.id : "", sound: false) }
         }
     }
     private func offered(_ h: Help, _ from: String, _ a: Alarm) {
         touch()
         guard a != .none, a == .sound || !foreground else { return }
-        note("offer:\(h.id)", tr("offer_came"), store.card(from)?.name ?? tr("n_unknown"), h.id, sound: a == .sound)
+        note("offer:\(h.id)", tr("offer_came"), lockOn ? "" : store.card(from)?.name ?? tr("n_unknown"), h.id, sound: a == .sound)
     }
     /// The questions to me about my own request. The system shows them also when the app is closed.
     private func remind(_ h: Help) {
@@ -186,8 +191,8 @@ final class Node {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         guard !h.isFinal else { return }
-        note("still:\(h.id)", tr("help_still"), heading(h), h.id, sound: h.kind.isUrgent, at: h.askAgainAt)
-        if let at = h.arrivalAt { note("arrived:\(h.id)", tr("help_arrived"), heading(h), h.id, sound: h.kind.isUrgent, at: at) }
+        note("still:\(h.id)", tr("help_still"), headline(h), h.id, sound: h.kind.isUrgent, at: h.askAgainAt)
+        if let at = h.arrivalAt { note("arrived:\(h.id)", tr("help_arrived"), headline(h), h.id, sound: h.kind.isUrgent, at: at) }
     }
     /// The signing gives the program its date, in an unknown time zone.
     private static let built: Int64 = {
@@ -293,6 +298,20 @@ final class Node {
         publish()
     }
 
+    // MARK: The lock of the app
+
+    /// Returns when it is written.
+    func saveLock(_ text: String?) async { await ask(()) { $0.store["lock"] = text } }
+    func setLocked(on: Bool, _ locked: Bool) { self.on { n in
+        let new = on && !n.lockOn
+        n.lockOn = on; n.locked = locked
+        if locked { n.ptt.silence() }
+        // Older notifications still say who wrote and what
+        if new { UNUserNotificationCenter.current().removeAllDeliveredNotifications(); n.store.helpOf(n.me.id).filter { !$0.isFinal }.forEach(n.remind) }
+        // An open conversation counts as read only now
+        n.touch()
+    } }
+
     func setForeground(_ on: Bool) {
         queue.async {
             let was = self.foreground
@@ -355,7 +374,7 @@ final class Node {
         }
     }
 
-    private func mayPlay(_ id: String) -> Bool { foreground && !voiceMuted && autoPlay.contains(id) }
+    private func mayPlay(_ id: String) -> Bool { foreground && !locked && !voiceMuted && autoPlay.contains(id) }
     /// The finger went down, so other voices pause.
     func hold() { on { $0.ptt.end(); $0.ptt.hold() } }
     /// Sound is captured. It goes out as it is said, if the other side is connected.
@@ -402,7 +421,7 @@ final class Node {
         if let v, v.phase == .incoming, !foreground, rung != v.id {
             rung = v.id
             let c = UNMutableNotificationContent()
-            c.title = store.card(v.peer)?.name ?? tr("n_unknown")
+            c.title = lockOn ? tr("lock_call") : store.card(v.peer)?.name ?? tr("n_unknown")
             c.body = tr(v.video ? "call_in_video" : "call_in"); c.sound = .default; c.interruptionLevel = .timeSensitive
             center.add(UNNotificationRequest(identifier: "call", content: c, trigger: nil))
         } else if rung != nil, v?.phase != .incoming { rung = nil; center.removeDeliveredNotifications(withIdentifiers: ["call"]) }
@@ -478,7 +497,7 @@ final class Node {
         n.files.delete(f.blob); n.store.deleteMessage(key); n.touch()
     } }
     private var maxFile: Int64 { (client?.maxBlob ?? 25 << 20) - 16 }
-    func opened(_ chat: String?) { on { $0.openChat = chat; if let chat { $0.markRead(chat) } } }
+    func opened(_ chat: String?) { on { $0.openChat = chat; if let chat, !$0.locked { $0.markRead(chat) } } }
     private func markRead(_ chat: String) {
         guard store.unread(chat) > 0 else { return }
         store.markRead(chat)
@@ -647,7 +666,7 @@ final class Node {
         s.failed = failed
         guard engine != nil else { return s }
         let blocked = store.blocked(), people = mesh.people.filter { !blocked.contains($0.id) }
-        s.loaded = true; s.myId = me.id; s.myName = card?.name
+        s.loaded = true; s.lock = store["lock"]; s.myId = me.id; s.myName = card?.name
         s.visible = store["hidden"] != "1"; s.relay = engine.relay; s.keepDays = store["keepDays"].flatMap(Int.init) ?? 7
         s.call = calls.view; s.ended = ended; s.callSince = gear.since; s.muted = gear.muted; s.speaker = gear.speaker
         s.talk = ptt.view; s.autoPlay = autoPlay; s.voiceMuted = voiceMuted

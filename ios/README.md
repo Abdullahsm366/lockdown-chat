@@ -29,6 +29,10 @@ Calls and files go through the home servers, not over Bluetooth.
 
 The database is encrypted with a random key in the Keychain that never leaves this phone. Each file stays encrypted with its own key, which only the database holds, and is opened in memory. A readable copy exists only while you choose a file to send or hand one to another app. The database can be opened while the phone is locked, once it was unlocked after starting, because messages also arrive then.
 
+## The lock of the app
+
+Optional, in Settings: a number of 6 digits or more, and Face ID or Touch ID on top of it. It keeps somebody who holds the unlocked phone out of the app. It is not more encryption. The app goes on receiving while it is locked, and notifications then show no names and no text. The number is kept only as a salted, slow hash inside the encrypted database. After five wrong numbers there are waits that grow to an hour. A forgotten number cannot be recovered.
+
 ## Limits of the iPhone
 
 - Apps cannot list nearby Wi-Fi networks, so the radar shows Bluetooth devices and the home computers on your own Wi-Fi.
@@ -37,7 +41,7 @@ The database is encrypted with a random key in the Keychain that never leaves th
 
 ## Status
 
-Tried on a simulated iPhone with the real server. Not tried on a real phone: Bluetooth, the camera, the microphone and the sound of a call.
+Tried on a simulated iPhone with the real server. Not tried on a real phone: Face ID and Touch ID, Bluetooth, the camera, the microphone and the sound of a call.
 
 ## Other languages
 

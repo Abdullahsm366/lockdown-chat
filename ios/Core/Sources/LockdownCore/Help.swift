@@ -172,7 +172,7 @@ extension Store {
     }
     public func help(_ id: String) -> Help? { q("SELECT \(Self.fields) FROM help WHERE id=?", id, map: help).first }
     func help(key: String) -> Help? { q("SELECT \(Self.fields) FROM help WHERE k=?", key, map: help).first }
-    func helpOf(_ owner: String) -> [Help] { q("SELECT \(Self.fields) FROM help WHERE owner=?", owner, map: help) }
+    public func helpOf(_ owner: String) -> [Help] { q("SELECT \(Self.fields) FROM help WHERE owner=?", owner, map: help) }
 
     /// All that is known, in the order to show. Of someone I blocked only what is urgent.
     public func helps(_ now: Int64, me: String) -> [Help] {
