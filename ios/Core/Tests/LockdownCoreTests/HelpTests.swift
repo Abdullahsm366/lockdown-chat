@@ -269,6 +269,9 @@ final class HelpTests: XCTestCase {
                 XCTAssertNil(decode(x.data)); XCTAssertNil(exact(x.data)); XCTAssertTrue(decodeList(x.data).isEmpty)
             }
             XCTAssertTrue(decodeList(lists.data).isEmpty); XCTAssertTrue(decodeList((lists + String(repeating: "]", count: 90_000)).data).isEmpty)
+            for e in [String.Encoding.utf16LittleEndian, .utf16BigEndian, .utf16, .utf32, .utf32LittleEndian] {
+                XCTAssertNil(decode(("{\"\u{2200}\":" + String(repeating: "[", count: 40_000)).data(using: e))); XCTAssertNil(decode("{\"a\":1}".data(using: e)))
+            }
             let text = String(repeating: "[{\\\"", count: 200)
             XCTAssertNotNil(decode("{\"k\":\"\(text)\",\"l\":[{\"m\":[1]}]}".data), "brackets in a text are only text")
             done.fulfill()

@@ -54,7 +54,8 @@ func encode(_ o: Any) -> Data { (try? JSONSerialization.data(withJSONObject: o, 
 func decode(_ d: Data?) -> JSON? { anyJSON(d) as? JSON }
 func decodeList(_ d: Data) -> [Any] { anyJSON(d) as? [Any] ?? [] }
 private func anyJSON(_ d: Data?) -> Any? {
-    guard let d, isFlat(d) else { return nil }
+    // The system would also take UTF-16 and UTF-32. Everything here speaks UTF-8.
+    guard let d, !d.contains(0), String(data: d, encoding: .utf8) != nil, isFlat(d) else { return nil }
     return try? JSONSerialization.jsonObject(with: d)
 }
 
