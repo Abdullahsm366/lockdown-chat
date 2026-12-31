@@ -315,10 +315,12 @@ extension Engine {
         return .unknown
     }
 
+    /// Not with three open ones.
+    public var mayAsk: Bool { store.helpOf(me.id).filter { [.open, .helped, .unconfirmed, .noNews].contains($0.phase(now())) }.count < Help.maxOpen }
     /// Publishes a request to everyone. `at` is the right time, if this phone's own is wrong. Nil in hidden mode, with three open ones, or if it is too long.
     @discardableResult
     public func ask(_ kind: Help.Kind, place: String = "", details: String = "", people: Int? = nil, spot: String? = nil, at: Int64? = nil) -> Help? {
-        guard store.helpOf(me.id).filter({ [.open, .helped, .unconfirmed, .noNews].contains($0.phase(now())) }).count < Help.maxOpen else { return nil }
+        guard mayAsk else { return nil }
         helpGap = at.map { $0 - now() } ?? 0
         var h = Help(owner: me.id, r: Bytes.hex(Crypto.random(8)), kind: kind)
         h.place = Help.clean(place); h.details = Help.clean(details); h.people = people; h.spot = spot

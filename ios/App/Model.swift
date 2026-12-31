@@ -27,6 +27,8 @@ struct NodeState {
     var bluetoothOn = true, wifiOn = true
     /// After an update: the way over the router is new and on.
     var tellWifi = false
+    /// What a request from the lock page changed, until its owner has read it.
+    var lockAsk: String?
     /// No way to connect is left.
     var noWay: Bool { serversOff && (!visible || stealth) }
     var phase = ServerPhase.none, serverName = "", serverId: String?

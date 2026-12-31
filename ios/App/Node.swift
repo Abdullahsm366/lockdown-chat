@@ -207,6 +207,9 @@ final class Node {
     }
     func helpClock() async -> Engine.Clock { await ask(.fine) { $0.engine.clock() } }
     func fits(_ k: Help.Kind, _ place: String, _ details: String, _ people: Int?, _ spot: Bool) async -> Bool { await ask(true) { $0.engine.fits(k, place: place, details: details, people: people, spot: spot) } }
+    func mayAsk() async -> Bool { await ask(true) { $0.engine.mayAsk } }
+    /// Kept until the owner of the phone has read it: a request went out from the lock page, and what it turned off (s) or on (o).
+    func tellLockAsk(_ what: String?) { on { $0.store["told:ask"] = what; $0.publish() } }
     /// The id of the new request. Nil with three open ones.
     func ask(_ k: Help.Kind, place: String, details: String, people: Int?, spot: String?, at: Int64?) async -> String? {
         await ask(nil) { n in
@@ -692,7 +695,7 @@ final class Node {
         s.servers = store.servers(); s.found = lan.found.values.sorted { $0.name < $1.name }
         s.area = area; s.areaKnown = areaKnown; s.online = online; s.nearby = Set(people.map(\.id)); s.bluetoothPeople = Set(near.map(\.id)); s.wifiPeople = Set(router.map(\.id)); s.bluetoothOn = store["way:ble"] != "0"; s.wifiOn = store["way:lan"] != "0"; s.blocked = blocked; s.refused = store.refused()
         s.who = engine.who; s.stealth = engine.hidden; s.unhidden = unhidden?.name; s.dropped = store.dropped; s.requests = store.requests(); s.record = record.map { RecordAsk(server: $0.0.name, rule: $0.1) }; s.recording = client?.recording
-        s.bluetooth = mesh.phase; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
+        s.bluetooth = mesh.phase; s.lockAsk = store["told:ask"]; s.tellWifi = store["told:lan"] == nil && store["hidden"] != "1" && !engine.hidden; s.localDenied = lan.denied || phones.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
         s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime

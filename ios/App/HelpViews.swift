@@ -216,7 +216,7 @@ struct HelpFormView: View {
                     if !fits { Text(tr("help_too_long")).font(.strong).foregroundStyle(Color(.danger)) }
                     if failed { Text(tr("help_three")).font(.strong).foregroundStyle(Color(.danger)) }
                 }.padding(20)
-            }.scrollDismissesKeyboard(.interactively)
+            }.scrollDismissesKeyboard(.interactively).autocorrectionDisabled(after != nil)
             VStack(spacing: 10) {
                 Divider()
                 Text(tr(kind == .medical ? "help_public_medical" : "help_public")).font(.small).foregroundStyle(Color(.inkSoft)).padding(.horizontal, 20)
@@ -239,10 +239,19 @@ struct HelpFormView: View {
     private func publish(_ at: Int64?) async {
         guard !sending else { return }
         sending = true
-        if m.state.stealth { m.node.setStealth(false) }
-        if m.state.off { m.node.setOff(false) }
-        if let id = await m.node.ask(kind, place: place, details: details, people: hasPeople ? count : nil, spot: whereabouts.spot, at: at) { if let after { after() } else { m.tab = .help; m.path = [.help(id)] } } else { failed = true }
-        sending = false
+        defer { sending = false }
+        // Nobody leaves hidden mode for a request that cannot go out
+        guard await m.node.mayAsk() else { failed = true; return }
+        let hidden = m.state.stealth, off = m.state.off
+        if hidden { m.node.setStealth(false) }
+        if off { m.node.setOff(false) }
+        if let id = await m.node.ask(kind, place: place, details: details, people: hasPeople ? count : nil, spot: whereabouts.spot, at: at) {
+            if let after { m.node.tellLockAsk("1" + (hidden ? "s" : "") + (off ? "o" : "")); after() } else { m.tab = .help; m.path = [.help(id)] }
+        } else {
+            failed = true
+            if hidden { m.node.setStealth(true) }
+            if off { m.node.setOff(true) }
+        }
     }
 }
 

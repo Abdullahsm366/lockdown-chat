@@ -214,6 +214,12 @@
 "lock_prove" = "Enter your number to change the lock.";
 "lock_reason" = "Open Lockdown Chat";
 "lock_save" = "Save the number";
+"lock_asked" = "A request went out from the lock page";
+"lock_asked_b" = "Somebody asked for help in your name while the app was locked. You can change or end it under Requests.";
+"lock_asked_hidden" = "Hidden mode was turned off for it.";
+"lock_asked_off" = "Sending and receiving were turned on for it.";
+"lock_asked_ok" = "OK";
+"lock_asked_see" = "Show requests";
 "lock_sent" = "The request is published. It goes out as soon as there is a connection. To change or end it, the app must be opened.";
 "lock_use" = "Use %@";
 "lock_wait" = "Too many wrong numbers. Try again in %@.";

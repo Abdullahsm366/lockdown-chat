@@ -279,7 +279,9 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["lockSent"].waitForExistence(timeout: 20)); shot("40-lock-sent")
         wait("the request reaches Badr") { badr.sync { badr.store.helpOf(sara).contains { $0.place == "Third floor" && $0.kind == .rescue } } }
         tap(app.buttons["Back"].firstMatch, "back")
-        enter("482913"); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        enter("482913")
+        XCTAssertTrue(app.buttons["Show requests"].waitForExistence(timeout: 20), "the owner is told"); shot("41-asked"); app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Behind the lock"].waitForExistence(timeout: 20))
         settings(); XCTAssertTrue(app.secureTextFields["lockNumber"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["lockOff"].exists)

@@ -56,10 +56,14 @@ struct RootView: View {
                 Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
                 Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }
             } message: { Text(tr("cannot_hide_b")) }
-            .alert(tr("lan_new"), isPresented: Binding(get: { m.state.tellWifi && !m.covered }, set: { _ in })) {
+            .alert(tr("lan_new"), isPresented: Binding(get: { m.state.tellWifi && m.state.lockAsk == nil && !m.covered }, set: { _ in })) {
                 Button(tr("lan_new_off")) { m.node.toldWifi(false) }
                 Button(tr("lan_new_keep"), role: .cancel) { m.node.toldWifi(true) }
             } message: { Text(tr("lan_new_b")) }
+            .alert(tr("lock_asked"), isPresented: Binding(get: { m.state.lockAsk != nil && !m.covered }, set: { _ in })) {
+                Button(tr("lock_asked_see")) { m.node.tellLockAsk(nil); m.path = []; m.tab = .help }
+                Button(tr("lock_asked_ok"), role: .cancel) { m.node.tellLockAsk(nil) }
+            } message: { Text(([tr("lock_asked_b")] + (m.state.lockAsk?.contains("s") == true ? [tr("lock_asked_hidden")] : []) + (m.state.lockAsk?.contains("o") == true ? [tr("lock_asked_off")] : [])).joined(separator: " ")) }
             .alert(tr("off_ask"), isPresented: $m.stopping) {
                 Button(tr("cancel"), role: .cancel) {}
                 Button(tr("off_stop"), role: .destructive) { m.node.setOff(true) }
