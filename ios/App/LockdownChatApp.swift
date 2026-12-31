@@ -1,3 +1,4 @@
+import LockdownCore
 import SwiftUI
 
 @main

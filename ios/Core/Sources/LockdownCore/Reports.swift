@@ -355,7 +355,10 @@ public struct ReportServer: Equatable {
     /// - Parameter site: its owner passes reports on to the project's website now.
     public init(id: String, name: String, site: Bool) { self.id = id; self.name = name; self.site = site }
 }
-public struct SentReport: Equatable, Identifiable { public let id: String, day: String, server: String }
+/// What became of a report. A server that did not accept it has not kept it, and neither has this phone.
+public struct SentReport: Equatable, Identifiable { public let id: String, day: String, server: String, refused: Bool }
+/// A report that waits for a server. `later` means that the server takes only a few each day.
+public struct WaitingReport: Equatable { public let server: String, later: Bool }
 
 /// Everything about reports except the journal: what the person chose, what is on its way and what was sent. Runs on the engine's queue.
 /// It lies in the encrypted database, because a note can hold anything.
@@ -368,8 +371,6 @@ public final class Reports {
     public let phone: Report.Phone
     /// Sent, and not answered yet.
     private var asked: Item?
-    /// The last one that a server refused for good.
-    public private(set) var refused: String?
     public init(_ store: Store, _ phone: Report.Phone, now: @escaping () -> Int64) { self.store = store; self.phone = phone; self.now = now }
     private var today: String { Fault.day(Date(timeIntervalSince1970: Double(now()) / 1000)) }
 
@@ -401,11 +402,10 @@ public final class Reports {
         }
         set { put("reports", newValue.suffix(Self.most).map { ["report": String(decoding: encode($0.report.json), as: UTF8.self), "site": $0.site, "server": $0.server, "name": $0.name, "at": $0.at, "next": $0.next, "wait": $0.wait] }) }
     }
-    /// The servers that reports wait for, one name for each report.
-    public var waiting: [String] { items.map(\.name) }
+    public var waiting: [WaitingReport] { items.map { WaitingReport(server: $0.name, later: $0.next > 0) } }
     public var sent: [SentReport] {
         let first = Fault.day(Date(timeIntervalSince1970: Double(now() - Self.keepSent) / 1000))
-        return list("reports:sent").map { SentReport(id: $0.str("id"), day: $0.str("day"), server: $0.str("server")) }.filter { $0.day >= first }
+        return list("reports:sent").map { SentReport(id: $0.str("id"), day: $0.str("day"), server: $0.str("server"), refused: $0.bool("refused")) }.filter { $0.day >= first }
     }
     public func isWaiting(_ id: String) -> Bool { items.contains { $0.report.id == id } }
     public func clear() { items = []; draft = nil }
@@ -436,10 +436,9 @@ public final class Reports {
         guard let i = asked, i.report.id == id else { return }
         asked = nil
         switch code {
-        case nil:
+        case nil, "bad_report":
             items.removeAll { $0.report.id == id }
-            put("reports:sent", (sent.filter { $0.id != id } + [SentReport(id: id, day: today, server: i.name)]).map { ["id": $0.id, "day": $0.day, "server": $0.server] })
-        case "bad_report": items.removeAll { $0.report.id == id }; refused = id
+            put("reports:sent", (sent.filter { $0.id != id } + [SentReport(id: id, day: today, server: i.name, refused: code != nil)]).map { ["id": $0.id, "day": $0.day, "server": $0.server, "refused": $0.refused] })
         default: items = items.map { var x = $0; if x.report.id == id { x.next = now() + x.wait; x.wait = min(x.wait * 2, Self.lastWait) }; return x }
         }
     }

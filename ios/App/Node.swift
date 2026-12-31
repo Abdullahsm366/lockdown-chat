@@ -911,7 +911,7 @@ final class Node {
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
         s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime
-        s.reports = ReportState(mode: reports.mode, site: reports.site, autoName: reports.autoName, server: reportServer, old: phase == .online && client?.reports == nil, waiting: reports.waiting, sent: reports.sent, draft: reports.draft, refused: reports.refused, asks: Journal.shared?.asks == true)
+        s.reports = ReportState(mode: reports.mode, site: reports.site, autoName: reports.autoName, server: reportServer, old: phase == .online && client?.reports == nil, waiting: reports.waiting, sent: reports.sent, draft: reports.draft, asks: Journal.shared?.asks == true)
         s.carrying = store.carriedForOthers(); s.revision = revision
         return s
     }

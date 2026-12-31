@@ -128,14 +128,14 @@ final class ReportTests: XCTestCase {
         q.answered(r.id, "slow_down"); XCTAssertNil(q.next(home))
         now += 3_600_000; XCTAssertNotNil(q.next(home)); q.answered(r.id, "slow_down")
         now += 3_600_000; XCTAssertNil(q.next(home), "the pause doubles")
-        now += 3_600_000; XCTAssertNotNil(q.next(home)); q.answered("wrong", nil); XCTAssertEqual(q.waiting, ["Home"])
-        q.answered(r.id, nil); XCTAssertEqual(q.waiting, []); XCTAssertEqual(q.sent.map(\.id), [r.id]); XCTAssertEqual(q.sent.first?.server, "Home")
+        now += 3_600_000; XCTAssertNotNil(q.next(home)); q.answered("wrong", nil); XCTAssertEqual(q.waiting, [WaitingReport(server: "Home", later: true)])
+        q.answered(r.id, nil); XCTAssertEqual(q.waiting, []); XCTAssertEqual(q.sent.map(\.id), [r.id]); XCTAssertEqual(q.sent, [SentReport(id: r.id, day: Fault.day(Date(timeIntervalSince1970: Double(now) / 1000)), server: "Home", refused: false)])
         now += 91 * 86_400_000; XCTAssertEqual(q.sent, [])
 
         for i in 0..<12 { q.send(try XCTUnwrap(Report(phone, [Entry(fault(i), made)])), [], to: home, site: true) }
         XCTAssertEqual(q.waiting.count, 10)
         let bad = try XCTUnwrap(q.next(home)); q.answered(bad.report.id, "bad_report")
-        XCTAssertEqual(q.waiting.count, 9); XCTAssertEqual(q.refused, bad.report.id)
+        XCTAssertEqual(q.waiting.count, 9); XCTAssertEqual(q.sent.last?.id, bad.report.id); XCTAssertEqual(q.sent.last?.refused, true)
         now += 31 * 86_400_000; XCTAssertEqual(q.waiting, [])
     }
 

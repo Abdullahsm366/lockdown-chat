@@ -54,8 +54,7 @@ struct ReportState: Equatable {
     var mode = ReportMode.ask, site = true, autoName: String?
     /// The home computer that takes reports now. Without one, `old` says that it needs an update.
     var server: ReportServer?, old = false
-    /// The names of the servers that reports wait for.
-    var waiting: [String] = [], sent: [SentReport] = [], draft: String?, refused: String?
+    var waiting: [WaitingReport] = [], sent: [SentReport] = [], draft: String?
     /// The app closed by itself, and nobody answered yet.
     var asks = false
 }
@@ -108,7 +107,9 @@ struct ProblemsView: View {
             if let s = r.server, r.mode == .auto, r.autoName != s.name { Button(tr("rep_auto_here", s.name)) { m.node.reportsAuto(s) }.buttonStyle(QuietButton()) }
             if !r.waiting.isEmpty {
                 Text(tr("rep_waiting")).font(.heading).padding(.top, 10)
-                ForEach(Array(r.waiting.enumerated()), id: \.offset) { _, n in Text(tr("rep_waits_for", n)).font(.text) }
+                ForEach(Array(r.waiting.enumerated()), id: \.offset) { _, w in
+                    VStack(alignment: .leading, spacing: 2) { Text(tr("rep_waits_for", w.server)).font(.text); if w.later { Text(tr("rep_later")).font(.second).foregroundStyle(Color(.inkSoft)) } }
+                }
                 Button(tr("rep_waiting_delete")) { m.node.clearReports() }.buttonStyle(QuietButton(color: Color(.danger))).accessibilityIdentifier("reportsClear")
             }
             if !r.sent.isEmpty {
@@ -117,6 +118,7 @@ struct ProblemsView: View {
                 ForEach(r.sent.reversed()) { x in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "\(x.day)  \u{2068}\(x.server)\u{2069}").font(.strong)
+                        if x.refused { Text(tr("rep_not")).font(.second) }
                         Text(verbatim: x.id).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
                     }
                 }
@@ -164,7 +166,6 @@ struct ReportView: View {
             }
         }
         .onAppear { if note.isEmpty { note = r.draft ?? "" }; Journal.shared?.told() }
-        .onChange(of: r.refused) { _, x in if x == id { done = tr("rep_refused") } }
-        .onChange(of: r.sent) { _, all in if let x = all.first(where: { $0.id == id }) { done = tr("rep_arrived", x.server) } }
+        .onChange(of: r.sent) { _, all in if let x = all.first(where: { $0.id == id }) { done = tr(x.refused ? "rep_refused" : "rep_arrived", x.server) } }
     }
 }

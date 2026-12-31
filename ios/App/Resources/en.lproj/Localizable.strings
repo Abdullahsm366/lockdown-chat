@@ -668,7 +668,7 @@
 "rep_waits_for" = "One report waits for “%@”.";
 "rep_waiting_delete" = "Delete what waits";
 "rep_sent" = "Sent in the last 90 days";
-"rep_sent_b" = "With its number you can ask for a report to be deleted from the website.";
+"rep_sent_b" = "No content is kept here. With its number you can ask for a report to be deleted from the website.";
 "rep_sent_number" = "Its number is %@.";
 "rep_goes" = "It goes to the home computer “%@”.";
 "rep_note" = "Your note";
@@ -679,7 +679,9 @@
 "rep_delete" = "Delete";
 "rep_on_way" = "On its way to “%@”";
 "rep_arrived" = "“%@” has your report";
-"rep_refused" = "The home computer refused this report. It was deleted.";
+"rep_refused" = "“%@” did not accept this report. It was deleted.";
+"rep_not" = "Not accepted by the server. It was deleted.";
+"rep_later" = "Your server takes only a few reports a day. This one is sent later by itself.";
 "rep_closed" = "The app did not close normally last time.";
 "rep_see" = "See";
 "rep_draft_now" = "Your report can go to “%@” now.";
