@@ -44,7 +44,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, from the computer and from the Android app, and needs an extra device. Tried with imitated devices, not real ones |
-| Android app | Version 0.3.0 is ready but cannot be downloaded from the Releases page yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
+| Android app | In development. This guide describes version 0.3.0. There is no public download yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
 | iPhone app | An early test version, 0.1.0, for messages only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
