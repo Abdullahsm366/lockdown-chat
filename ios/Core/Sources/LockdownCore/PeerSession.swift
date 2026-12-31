@@ -104,7 +104,9 @@ public final class PeerSession: Link {
         let acks = Array(engine.store.acks().suffix(200))
         stride(from: 0, to: acks.count, by: 50).forEach { sendAcks(Array(acks[$0..<min($0 + 50, acks.count)])) }
         host.ready(card)
-        let have = engine.live().filter { $0.hops > 0 }.suffix(Self.maxIds)
+        // What is urgent goes first, then the latest of the rest
+        let all = engine.live().filter { $0.hops > 0 }, urgent = Set(engine.store.urgentKeys(host.now()))
+        let first = all.prefix { urgent.contains($0.env.key) }, have = first + all.dropFirst(first.count).suffix(max(0, Self.maxIds - first.count))
         if !have.isEmpty { send(Frame.have, have.reduce(Data()) { $0 + Self.tag(of: $1.env.key) }) }
     }
 

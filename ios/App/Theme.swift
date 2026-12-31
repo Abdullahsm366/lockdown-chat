@@ -6,6 +6,8 @@ enum Tint {
     static let radarMuted = Color(hex: 0xDDEFFB), radarInk = Color(hex: 0x04192B)
     static let bluetoothTint = Color(light: 0xE5E2FB, dark: 0x2C2B66), serverTint = Color(light: 0xE3F0FA, dark: 0x123B5C)
     static let warnBg = Color(light: 0xFFEBC2, dark: 0x43350F), warnText = Color(light: 0x6B4500, dark: 0xFFD35F)
+    /// Red means rescue here. Elsewhere it stays the colour of errors.
+    static let rescue = Color(hex: 0xC2183F), medicalBg = Color(light: 0xFCE4E9, dark: 0x451A2A), medicalText = Color(light: 0xB21238, dark: 0xFF9DAE)
     static var sky: LinearGradient { LinearGradient(colors: [Color(.skyTop), Color(.skyBottom)], startPoint: .top, endPoint: .bottom) }
 }
 

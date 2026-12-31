@@ -43,6 +43,30 @@ final class VectorsTests: XCTestCase {
         XCTAssertEqual(alice.joinProof("abcd-efgh-jkmn", a.str("nonce")), a.str("joinProof"))
     }
 
+    func testRequests() throws {
+        let q = o("requests"), store = try Store(path: nil), engine = Engine(bob, store) { [now] in now + 60_000 }
+        let id = q.str("key").replacingOccurrences(of: "|", with: ":")
+        var names: [String: String] = [:]
+        for s in q["states"] as! [JSON] {
+            let e = try XCTUnwrap(Envelope.parse(Bytes.unhex(s.str("envelope"))!), s.str("name"))
+            names[e.key] = s.str("name")
+            engine.receive(e.bytes, hops: 1, via: "server", from: nil)
+            XCTAssertEqual(store.help(id).flatMap { names[$0.key] }, s.str("current"), s.str("name"))
+        }
+        func kind(_ text: String) throws -> Message? {
+            let e = try Envelope.make(Envelope.room, from: .generate(now: now), to: nil, text.data, now: now, ttl: ttl)
+            engine.receive(e.bytes, hops: 1, via: "server", from: nil)
+            return store.message(e.key)
+        }
+        for p in q["plainText"] as! [JSON] { XCTAssertEqual(try kind(p.str("plaintext"))?.kind, .text, p.str("why")) }
+        let u = q["unknownCategory"] as! JSON, m = try XCTUnwrap(kind(u.str("plaintext")))
+        XCTAssertEqual(m.kind, .help); XCTAssertEqual(store.help(m.text)?.kind.rawValue, u.str("shownAs"))
+        for k in ["offer", "offerOff"] {
+            let e = try XCTUnwrap(Envelope.parse(Bytes.unhex(o(k).str("envelope"))!), k)
+            XCTAssertEqual(text(e.plaintext(bob)), o(k).str("plaintext"))
+        }
+    }
+
     func testSafetyNumber() {
         XCTAssertEqual(Crypto.safetyNumber(alice.signPub, bob.signPub), v.str("safetyNumber"))
         XCTAssertEqual(Crypto.safetyNumber(bob.signPub, alice.signPub), v.str("safetyNumber"))

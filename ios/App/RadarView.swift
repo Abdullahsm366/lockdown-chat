@@ -97,6 +97,7 @@ struct RadarView: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if let h = s.urgentHelp.first { Notice(title: heading(h), text: s.urgentHelp.count > 1 ? tr("help_and_more", String(s.urgentHelp.count - 1)) : h.place, button: tr("show")) { m.tab = .help; m.path = s.urgentHelp.count > 1 ? [] : [.help(h.id)] } }
         if let c = s.invite {
             Notice(title: tr("invite", c.name), text: tr("invite_b"), button: tr("join")) { m.node.answerInvite(c.id, true) }
             Button(tr("not_now")) { m.node.answerInvite(c.id, false) }.font(.strong).frame(minHeight: 44)

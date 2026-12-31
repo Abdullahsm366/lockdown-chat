@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         return true
     }
+    /// Only a request that may ring shows itself while the app is open.
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
+        n.request.content.threadIdentifier.hasPrefix(Node.help) ? [.banner, .list, .sound] : []
+    }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let chat = r.notification.request.content.threadIdentifier
         await MainActor.run { model?.openChat(chat) }

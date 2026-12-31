@@ -45,12 +45,15 @@ struct NodeState {
     var ended: CallView?
     var callSince = Date(), muted = false, speaker = false
     var talk = PttView(), autoPlay: Set<String> = [], voiceMuted = false
+    var helps: [Help] = [], helpSounds: Set<Help.Kind> = []
+    /// The time my last request was sent with, if it was not this phone's.
+    var helpTime: Int64?
     /// Changes with every database change, so an open conversation reads again.
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded }
-enum Tab: Hashable { case radar, chats, hood, settings }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds }
+enum Tab: Hashable { case radar, chats, help, hood, settings }
 
 @MainActor @Observable
 final class AppModel {
@@ -95,7 +98,10 @@ final class AppModel {
         return true
     }
 
-    func openChat(_ id: String) { tab = .chats; path = [id == Node.requests ? .requests : .chat(id)] }
+    func openChat(_ id: String) {
+        if id.hasPrefix(Node.help) { let h = String(id.dropFirst(Node.help.count)); tab = .help; path = h.isEmpty ? [] : [.help(h)]; return }
+        tab = .chats; path = [id == Node.requests ? .requests : .chat(id)]
+    }
 
     func active(_ on: Bool) {
         node.setForeground(on)

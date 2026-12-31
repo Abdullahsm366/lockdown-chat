@@ -17,8 +17,8 @@ public struct Carried {
 
 public struct Message: Identifiable, Equatable {
     /// What a message is. The words for anything but text belong to the screens.
-    /// For `voice` the text is its length in milliseconds, and for `file` a `FileNote`.
-    public enum Kind: String { case text, missed, unsupported, voice, file }
+    /// For `voice` the text is its length in milliseconds, for `file` a `FileNote`, and for `help` the id of a request.
+    public enum Kind: String { case text, missed, unsupported, voice, file, help }
     public let key: String, chat: String, sender: String, mine: Bool, kind: Kind, text: String, time: Int64
     public let status: Status, via: String
     public var id: String { key }
@@ -75,6 +75,23 @@ public final class Engine {
     /// Over radio: private messages from people I never wrote to, and room messages from people no server has introduced.
     private var strangers = Budget(), newcomers = Budget()
     private var granted: [Grant] = []
+    /// The same for calls for help, so that chatter cannot use up their place.
+    private var callers = Budget(), offerers = Budget()
+
+    /// A request came or changed. The alarm is decided already.
+    public var onHelp: (Help, Alarm) -> Void = { _, _ in }
+    /// Somebody offers to help with my request.
+    public var onOffer: (_ help: Help, _ from: String, Alarm) -> Void = { _, _, _ in }
+    /// A request of mine went out again, with this time instead of the phone's.
+    public var onHelpClock: (Int64) -> Void = { _ in }
+    /// The line about a request for apps that do not know them, in the language of this phone.
+    public var helpHeading: (Help) -> String = { $0.kind.rawValue }
+    /// Which kinds make a sound. All of them are always listed.
+    public var helpSounds: Set<Help.Kind> = [.rescue, .medical]
+    var bell = Bell(), offerRings: [String: Int] = [:]
+    /// Added to the date of my requests, and the last known difference to a server, however large.
+    var helpGap: Int64 = 0
+    private(set) var serverGap: Int64?
 
     /// Added to the date of what I send, when the server's clock differs from this phone's by up to a day.
     /// Keys, cards, cleaning and checks use the phone's clock only.
@@ -86,6 +103,7 @@ public final class Engine {
     public func serverTime(_ ms: Int64) -> Bool {
         let d = ms.subtractingReportingOverflow(now())
         let near = !d.overflow && d.partialValue.magnitude < UInt64(Self.day)
+        serverGap = d.overflow || d.partialValue.magnitude > 1 << 50 ? nil : d.partialValue
         exactGap = near ? d.partialValue : 0
         gap = near && d.partialValue.magnitude > 120_000 ? d.partialValue : 0
         return near
@@ -115,6 +133,8 @@ public final class Engine {
     public func accept(_ id: String) {
         guard id != Self.roomChat, id != me.id, !store.isAccepted(id) || store.isRefused(id) else { return }
         var waited: [Message] = []
+        // Accepted only for answering an offer of help. When that request ends, I choose who stays.
+        if !store.isAccepted(id), let h = store.offeredTo(id), store.help(h)?.isFinal == false { store.addHelper(h, id) }
         store.atomically {
             waited = store.accept(id)
             for m in waited where m.kind == .missed { missed(m) }
@@ -122,6 +142,8 @@ public final class Engine {
         let ids = waited.filter { $0.status != .unreadable }.compactMap { $0.key.split(separator: ":").last.map(String.init) }
         if let card = store.card(id) { if !ids.isEmpty { receipt(card, ids) } } else { ids.forEach { store.owe(id, $0) } }
     }
+    /// Accepted for good, and not only for a request.
+    public func welcome(_ id: String) { accept(id); store.dropHelper(id) }
     /// The sender is told nothing, whatever the answer.
     public func refuse(_ id: String) { store.atomically { store.setRefused(id, true); store.deleteChat(Store.request + id) } }
     public func block(_ id: String, _ on: Bool) { store.atomically { store.setBlocked(id, on); if on { store.deleteChat(Store.request + id) } } }
@@ -194,8 +216,10 @@ public final class Engine {
         return m
     }
 
-    private func launch(_ env: Envelope) {
-        let c = Carried(env: env, hops: Self.maxHops, mine: true, expires: expiry(env))
+    var serverTimeNow: Int64 { now() + gap }
+
+    func launch(_ env: Envelope, expires: Int64? = nil) {
+        let c = Carried(env: env, hops: Self.maxHops, mine: true, expires: expires ?? expiry(env))
         store.atomically {
             store.markSeen(env.key, c.expires + Self.seenExtra)
             store.putCarried(c)
@@ -221,23 +245,43 @@ public final class Engine {
         if env.createdMs > t + Self.day { return .tooEarly }
         let expires = expiry(env), isRoom = env.type == Envelope.room
         let forMe = !isRoom && env.recipient == me.signPub
-        if expires <= t || (!forMe && store.isBlocked(env.senderId)) { return .rejected }
+        if expires <= t { return .rejected }
+        let request = isRoom ? decode(env.plaintext(me)).flatMap { Help.read($0, env, size: env.plaintext(me)?.count ?? 0) } : nil
+        // Of someone I blocked, only a call for rescue or for a doctor is heard
+        if !forMe && store.isBlocked(env.senderId) && request?.kind.isUrgent != true { return .rejected }
         // The server applies its own limit, and its sync after an absence comes in one burst
         let fromServer = from?.isServerLink == true
         if isRoom && !fromServer {
             if !allow(env.senderId, Self.roomPerMinute) { return .rejected }
-            if store.card(env.senderId) == nil || store.isHeard(env.senderId), !newcomers.take(from, now()) { return .rejected }
+            if store.card(env.senderId) == nil || store.isHeard(env.senderId) {
+                let room = request?.kind.isUrgent == true ? callers.take(from, now()) : newcomers.take(from, now())
+                if !room { return .rejected }
+            }
         }
 
-        if forMe && !fromServer && !store.wroteTo(env.senderId) && !store.isAccepted(env.senderId) && !strangers.take(from, now()) { return .rejected }
+        let full = forMe && !fromServer && !store.wroteTo(env.senderId) && !store.isAccepted(env.senderId) && !strangers.take(from, now())
         let content = forMe || isRoom ? decode(env.plaintext(me)) : nil
+        let isOffer = env.type == Envelope.privateType && content?.str("k") == "offer"
+        let wanted = isOffer ? content.flatMap(offered) : nil
+        if full && (wanted == nil || !offerers.take(from, now())) { return .rejected }
+        if isOffer, let content {
+            store.markSeen(key, expires + Self.seenExtra)
+            // It does not wait among the requests to write. The blocked and the refused get the same answer as always.
+            if let wanted, !store.isBlocked(env.senderId), !store.isRefused(env.senderId) {
+                introduced(env.senderId, content, heard: !fromServer)
+                take(offer: content, for: wanted, env)
+                if store.isAccepted(env.senderId) { acknowledge(env) }
+            }
+            if !fromServer { receiveAck(.of(me, env), from: nil) }
+            return .new
+        }
         // What a stranger sends becomes a request. What nobody will see is taken from the network all the same, or it would come again and again.
         let welcome = !forMe || mayReach(env.senderId)
         let asks = !welcome && who == .ask && env.type == Envelope.privateType && !store.isBlocked(env.senderId) && !store.isRefused(env.senderId)
         let chat = isRoom ? Self.roomChat : asks ? Store.request + env.senderId : env.senderId
         if forMe, welcome, let content { introduced(env.senderId, content, heard: !fromServer) }
         var first = false
-        var shown: Message?, sound: Data?, carry: Carried?
+        var shown: Message?, sound: Data?, carry: Carried?, stale = false
         func show(_ kind: Message.Kind, _ text: String, _ status: Status = .delivered) {
             shown = Message(key: key, chat: chat, sender: env.senderId, mine: false, kind: kind, text: text, time: min(env.createdMs, t), status: status, via: via)
         }
@@ -249,6 +293,15 @@ public final class Engine {
             } else if forMe, content == nil { show(.text, "", .unreadable) }
             else if let content {
                 switch content.str("k") {
+                case "text" where request != nil:
+                    guard let request else { break }
+                    switch store.putHelp(request, t, me: me.id) {
+                    // In the room it is one line, at its first state
+                    case .first: if !request.isFinal && request.phase(t) != .gone && !store.isBlocked(env.senderId) { show(.help, request.id) }
+                    case .newer(let old): store.dropCarried(old.key)
+                    // Something newer is known, so this one is not passed on
+                    case .stale: stale = true
+                    }
                 case "text":
                     let text = String(content.str("text").prefix(Self.maxText))
                     if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { show(.text, text) }
@@ -275,12 +328,13 @@ public final class Engine {
                 if store.makeRoom(forRequest: env.senderId, t) { first = store.lastMessage(chat) == nil } else { shown = nil }
             }
             if let shown { store.add(shown); if let sound { store.putMedia(key, sound, heard: false) } }
-            if !forMe && relay {
+            if !forMe && relay && !stale {
                 let c = Carried(env: env, hops: min(max(hops - 1, 0), Self.maxHops), mine: false, expires: expires)
                 store.putCarried(c)
                 carry = c
             }
         }
+        if let request, !stale, let h = store.help(request.id) { onHelp(h, alarm(for: h, first: shown != nil)) }
         if asks {
             if shown != nil {
                 if let content { introduced(env.senderId, content, heard: !fromServer) }
@@ -323,6 +377,8 @@ public final class Engine {
     private func applyReceipt(_ env: Envelope, _ content: JSON, _ via: String) {
         for id in (content["ids"] as? [String] ?? []).prefix(500) {
             let key = "\(me.id):\(id)"
+            // An offer of help is no message, but it has arrived too
+            if let e = store.carried(key), e.recipient == env.sender { store.dropCarried(key) }
             // A receipt from anyone but the recipient is worthless
             guard let m = store.message(key), m.mine, m.chat == env.senderId else { continue }
             store.setStatus(key, .delivered, via)
@@ -332,6 +388,7 @@ public final class Engine {
 
     /// The next hop really has it: a server sent `stored`, or a phone confirmed the write.
     func handedOver(_ key: String, _ via: String) {
+        store.helpSent(key)
         if let m = store.message(key), m.mine, m.status == .saved { store.setStatus(key, .onWay, via) }
     }
 
@@ -348,7 +405,11 @@ public final class Engine {
         }
     }
 
-    func live() -> [Carried] { let t = now(); return store.carried().filter { $0.expires > t } }
+    /// Calls for rescue go first on every link.
+    func live() -> [Carried] {
+        let t = now(), all = store.carried().filter { $0.expires > t }, first = Set(store.urgentKeys(t))
+        return first.isEmpty ? all : all.filter { first.contains($0.env.key) } + all.filter { !first.contains($0.env.key) }
+    }
     private func expiry(_ e: Envelope) -> Int64 { e.createdMs + min(e.ttlSeconds, Self.ttl) * 1000 }
 
     private func allow(_ who: String, _ perMinute: Int) -> Bool {

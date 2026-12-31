@@ -1,0 +1,227 @@
+import XCTest
+@testable import LockdownCore
+
+/// Requests for help and rescue, offers, and what may ring.
+final class HelpTests: XCTestCase {
+    private typealias Net = MeshTests.Net
+
+    private func list(_ p: Net.Phone, _ net: Net) -> [Help] { p.store.helps(net.clock, me: p.me.id) }
+    /// A state as another app would write it.
+    private func state(_ x: Identity, _ r: String, _ v: Int, _ s: String, at: Int64, c: String = "rescue", text: String = "Rescue\nHouse 1\nStairs", more: JSON = [:]) throws -> Envelope {
+        let q = (["r": r, "v": v, "c": c, "s": s] as JSON).merging(more) { $1 }
+        return try .make(Envelope.room, from: x, to: nil, encode(["k": "text", "text": text, "req": q]), now: at, ttl: Engine.ttl)
+    }
+    private let r1 = "9f2c51aa07be4d13"
+
+    func testStatesInEveryOrder() throws {
+        let x = try Identity.generate(now: 1_800_000_000_000)
+        func every<T>(_ a: [T]) -> [[T]] { a.count < 2 ? [a] : a.indices.flatMap { i in var b = a; let t = b.remove(at: i); return every(b).map { [t] + $0 } } }
+        for order in every([0, 1, 2, 3]) {
+            let net = Net(1), b = net.phones[0], t = net.clock
+            // The end was written on another device of the same person, which had not seen the third state
+            let all = try [state(x, r1, 1, "open", at: t), state(x, r1, 2, "helped", at: t + 1, more: ["e": 10]), state(x, r1, 3, "open", at: t + 2), state(x, r1, 2, "done", at: t + 3, text: "Rescue: finished")]
+            for i in order + order { b.engine.receive(all[i].bytes, hops: 1, via: "server", from: nil) }
+            XCTAssertEqual(list(b, net).map(\.state), [.done], "\(order)")
+            XCTAssertEqual(list(b, net).first?.place, ""); XCTAssertEqual(list(b, net).first?.details, "")
+            XCTAssertLessThanOrEqual(b.store.messages(Engine.roomChat).count, 1)
+            XCTAssertEqual(b.store.carried().map(\.env.key), [all[3].key], "only the newest is passed on")
+        }
+        for order in every([0, 1, 2]) {
+            let net = Net(1), b = net.phones[0], t = net.clock
+            let all = try [state(x, r1, 1, "open", at: t), state(x, r1, 2, "helped", at: t + 1, more: ["e": 10]), state(x, r1, 3, "open", at: t + 2)]
+            for i in order { b.engine.receive(all[i].bytes, hops: 1, via: "server", from: nil) }
+            XCTAssertEqual(list(b, net).map(\.v), [3])
+        }
+    }
+
+    func testOnlyTheOwnerEndsIt() throws {
+        let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock), y = try Identity.generate(now: net.clock)
+        b.engine.receive(try state(x, r1, 1, "open", at: net.clock).bytes, hops: 1, via: "server", from: nil)
+        b.engine.receive(try state(y, r1, 9, "done", at: net.clock).bytes, hops: 1, via: "server", from: nil)
+        XCTAssertEqual(b.store.help("\(Bytes.hex(x.signPub)):\(r1)")?.state, .open)
+    }
+
+    func testLimitsOfARequest() throws {
+        let net = Net(1), b = net.phones[0]
+        func gives(_ text: String = "Rescue\nHouse 1\nStairs", c: String = "rescue", v: Int = 1, _ more: JSON = [:]) throws -> Message.Kind? {
+            let x = try Identity.generate(now: net.clock), e = try state(x, r1, v, "open", at: net.clock, c: c, text: text, more: more)
+            b.engine.receive(e.bytes, hops: 1, via: "server", from: nil)
+            return b.store.message(e.key)?.kind
+        }
+        XCTAssertEqual(try gives(), .help)
+        XCTAssertEqual(try gives("a\nb\nc", ["n": 3, "g": "24.71362,46.67530,20"]), .help)
+        for bad: JSON in [["n": 0], ["n": 1000], ["g": "91,0,1"], ["g": "1,2"], ["g": "nan,1,1"], ["r": "xyz"], ["s": "gone"]] { XCTAssertEqual(try gives("a\nb\nc", bad), .text, "\(bad)") }
+        XCTAssertEqual(try gives(v: 1001), .text)
+        XCTAssertEqual(try gives("Rescue\n" + String(repeating: "x", count: 81) + "\n"), .text)
+        XCTAssertEqual(try gives("Rescue\n\n" + String(repeating: "x", count: 241)), .text)
+        XCTAssertEqual(try gives(String(repeating: "x", count: 500)), .text)
+        XCTAssertEqual(try gives(c: "something new"), .help)
+        XCTAssertEqual(list(b, net).last?.kind, .general)
+        XCTAssertEqual(Help.clean("a\u{202E}b\u{0}c\u{2066}"), "a b c")
+        XCTAssertEqual(Help.spot(latitude: 24.713621, longitude: 46.6753, metres: 19.2), "24.71362,46.67530,20")
+        XCTAssertNil(Help.spot(latitude: .nan, longitude: 0, metres: 1))
+    }
+
+    func testAnOfferFromAStrangerToTheEnd() {
+        let net = Net(3), a = net.phones[0], b = net.phones[1], c = net.phones[2]
+        a.engine.who = .nobody; b.engine.who = .nobody; c.engine.who = .nobody
+        var rang: [Alarm] = [], offers: [Alarm] = []
+        b.engine.onHelp = { _, x in rang.append(x) }; a.engine.onOffer = { _, _, x in offers.append(x) }
+        net.connect(a, b); net.connect(b, c)
+        let h = a.engine.ask(.rescue, place: "House 14", details: "Stairs fell", people: 3, spot: "24.71362,46.67530,20")!; net.run()
+        XCTAssertEqual(list(b, net).map(\.place), ["House 14"]); XCTAssertEqual(list(c, net).map(\.details), ["Stairs fell"], "through a phone between")
+        XCTAssertEqual(list(b, net).first?.people, 3); XCTAssertEqual(rang, [.sound])
+        XCTAssertTrue(a.store.help(h.id)!.sent)
+        XCTAssertEqual(b.store.messages(Engine.roomChat).map(\.kind), [.help])
+
+        b.engine.send(a.me.id, "let me in"); XCTAssertTrue(b.engine.offer(h.id, minutes: 10, "I have a ladder")); net.run()
+        XCTAssertEqual(a.store.offers(h.id, net.clock).map(\.text), ["I have a ladder"]); XCTAssertEqual(offers, [.sound])
+        XCTAssertTrue(a.texts(b.me.id).isEmpty, "only the offer is let through"); XCTAssertFalse(a.store.isAccepted(b.me.id))
+        XCTAssertTrue(b.store.help(h.id)!.offerSent); XCTAssertEqual(b.store.help(h.id)?.offered, 10)
+        XCTAssertFalse(b.store.carried().contains { $0.env.type == Envelope.privateType }, "it does not travel for ever")
+
+        a.engine.helped(h.id, minutes: 10); net.run()
+        XCTAssertEqual(list(c, net).first?.phase(net.clock), .helped)
+        net.clock += 11 * 60_000
+        XCTAssertEqual(list(c, net).first?.phase(net.clock), .unconfirmed)
+        a.engine.reopen(h.id); net.run(); XCTAssertEqual(list(c, net).first?.phase(net.clock), .open)
+
+        a.engine.send(b.me.id, "second floor"); net.run()
+        b.engine.send(a.me.id, "coming"); net.run()
+        XCTAssertEqual(a.texts(b.me.id), ["second floor", "coming"]); XCTAssertEqual(a.store.helpers(h.id), [b.me.id])
+        a.engine.finish(h.id); net.run()
+        XCTAssertEqual(list(c, net).map(\.state), [.done]); XCTAssertEqual(list(c, net).first?.place, ""); XCTAssertNil(list(c, net).first?.spot)
+        a.engine.keep(h.id, [])
+        XCTAssertFalse(a.store.isAccepted(b.me.id)); XCTAssertTrue(a.store.helpers(h.id).isEmpty)
+        XCTAssertEqual(rang.filter { $0 == .sound }.count, 1, "one alarm for each request")
+        b.engine.offer(h.id, minutes: 5); net.run()
+        XCTAssertEqual(offers.filter { $0 == .sound }.count, 1, "silent after the end")
+    }
+
+    /// Whoever is a stranger, refused or blocked sees the same after an offer.
+    func testAnOfferTellsNothing() {
+        var seen: [String] = []
+        for way in ["ask", "nobody", "refused", "blocked"] {
+            let net = Net(2), a = net.phones[0], b = net.phones[1]
+            a.engine.who = way == "nobody" ? .nobody : .ask
+            net.connect(a, b)
+            let h = a.engine.ask(.medical)!; net.run()
+            if way == "refused" { a.engine.refuse(b.me.id) }
+            if way == "blocked" { a.engine.block(b.me.id, true) }
+            b.engine.offer(h.id, minutes: nil, "on my way"); net.run()
+            seen.append("\(b.store.acks().count) \(b.store.carried().count) \(b.store.help(h.id)!.offerSent)")
+            XCTAssertEqual(a.store.offers(h.id, net.clock).count, ["ask", "nobody"].contains(way) ? 1 : 0, way)
+            XCTAssertTrue(a.store.requests().isEmpty)
+        }
+        XCTAssertEqual(Set(seen).count, 1, "\(seen)")
+    }
+
+    func testManyOffers() throws {
+        let net = Net(1), a = net.phones[0], h = a.engine.ask(.rescue)!
+        var rang = 0
+        a.engine.onOffer = { if $2 == .sound { rang += 1 } }
+        func offer(_ known: Bool) throws -> String {
+            let x = try Identity.generate(now: net.clock), id = Bytes.hex(x.signPub)
+            if known { a.store.meet(id, net.clock - 2 * Engine.day) }
+            net.clock += 1
+            a.engine.receive(try Envelope.make(Envelope.privateType, from: x, to: a.card, encode(["k": "offer", "r": h.r, "s": "on", "text": "me"]), now: net.clock, ttl: 1000).bytes, hops: 1, via: "server", from: nil)
+            return id
+        }
+        for _ in 0..<203 { _ = try offer(false) }
+        XCTAssertEqual(rang, 3); XCTAssertEqual(a.store.offers(h.id, net.clock).count, 200)
+        XCTAssertEqual(a.store.offers(h.id, net.clock).filter { !$0.text.isEmpty }.count, 30)
+        let friend = try offer(true), all = a.store.offers(h.id, net.clock)
+        XCTAssertEqual(all.count, 200); XCTAssertEqual(all.first?.sender, friend); XCTAssertEqual(all.first?.text, "me"); XCTAssertEqual(rang, 4)
+    }
+
+    func testBlockedPeopleAndTheirCalls() {
+        let net = Net(3), a = net.phones[0], b = net.phones[1], c = net.phones[2]
+        b.engine.block(a.me.id, true)
+        var rang: [Alarm] = []
+        b.engine.onHelp = { rang.append($1) }
+        net.connect(a, b); net.connect(b, c)
+        a.engine.ask(.water, place: "House 1"); a.engine.ask(.rescue, place: "House 2"); a.engine.send(Engine.roomChat, "hello"); net.run()
+        XCTAssertEqual(list(b, net).map(\.place), ["House 2"]); XCTAssertEqual(rang, [.none])
+        XCTAssertTrue(b.store.messages(Engine.roomChat).isEmpty); XCTAssertEqual(b.store.unread(Engine.roomChat), 0)
+        XCTAssertEqual(list(c, net).map(\.place), ["House 2"], "it is carried on for the others")
+    }
+
+    func testHiddenPeopleAndThreeAtOnce() {
+        let net = Net(1), a = net.phones[0]
+        a.engine.hidden = true; XCTAssertNil(a.engine.ask(.rescue)); a.engine.hidden = false
+        let all = (0..<3).compactMap { _ in a.engine.ask(.food) }
+        XCTAssertEqual(all.count, 3); XCTAssertNil(a.engine.ask(.rescue))
+        a.engine.hidden = true; a.engine.finish(all[0].id); XCTAssertEqual(a.store.help(all[0].id)?.state, .done, "the end can always be told")
+        a.engine.hidden = false; XCTAssertNotNil(a.engine.ask(.rescue))
+    }
+
+    /// A flood of invented people does not push out a real call, on this phone or in what it carries.
+    func testAFlood() throws {
+        let net = Net(1), b = net.phones[0], friend = try Identity.generate(now: net.clock), id = Bytes.hex(friend.signPub)
+        b.store.meet(id, net.clock - 2 * Engine.day)
+        var rang = 0
+        b.engine.onHelp = { if $1 == .sound { rang += 1 } }
+        let early = try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock)
+        b.engine.receive(early.bytes, hops: 5, via: "server", from: nil)
+        for _ in 0..<1000 { b.engine.receive(try state(try Identity.generate(now: net.clock), r1, 1, "open", at: net.clock).bytes, hops: 5, via: "server", from: nil) }
+        XCTAssertEqual(rang, 5)
+        let real = try state(friend, r1, 1, "open", at: net.clock)
+        b.engine.receive(real.bytes, hops: 5, via: "server", from: nil)
+        XCTAssertEqual(rang, 6, "somebody known still rings")
+        for i in 0..<2100 { b.engine.receive(try Envelope.make(Envelope.room, from: friend, to: nil, encode(["k": "text", "text": "\(i)"]), now: net.clock, ttl: 1000).bytes, hops: 5, via: "server", from: nil) }
+        XCTAssertEqual(list(b, net).count, 500); XCTAssertEqual(list(b, net).first?.owner, id)
+        XCTAssertTrue(list(b, net).contains { $0.key == early.key })
+        XCTAssertTrue(b.store.carried().contains { $0.env.key == real.key }); XCTAssertEqual(b.engine.live().first?.env.key, real.key)
+    }
+
+    func testWhatMayRing() throws {
+        let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock), id = Bytes.hex(x.signPub)
+        var rang: [Alarm] = []
+        b.engine.onHelp = { rang.append($1) }
+        func come(_ c: String, _ n: Int, v: Int = 1, s: String = "open") throws { b.engine.receive(try state(x, "00000000000000\(10 + n)", v, s, at: net.clock + Int64(v), c: c).bytes, hops: 1, via: "server", from: nil) }
+        try come("general", 1); try come("food", 2); try come("food", 2, v: 2); try come("medical", 2, v: 3); try come("rescue", 2, v: 4)
+        XCTAssertEqual(rang, [.none, .silent, .none, .sound, .none])
+        try come("rescue", 3); XCTAssertEqual(rang.last, .silent, "one an hour from somebody new")
+        b.store.meet(id, 0); b.engine.accept(id)
+        for n in 4..<12 { try come("rescue", n); XCTAssertEqual(rang.last, .sound, "accepted people always ring") }
+        b.engine.helpSounds = [.water]
+        try come("rescue", 20); XCTAssertEqual(rang.last, .silent); try come("water", 21); XCTAssertEqual(rang.last, .sound)
+    }
+
+    func testOldRequests() throws {
+        let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock), old = net.clock - 2 * Engine.day
+        var rang: [Alarm] = []
+        b.engine.onHelp = { rang.append($1) }
+        b.engine.receive(try state(x, r1, 1, "open", at: old).bytes, hops: 1, via: "server", from: nil)
+        b.engine.receive(try state(x, "00000000000000aa", 1, "open", at: old, c: "food").bytes, hops: 1, via: "server", from: nil)
+        XCTAssertEqual(list(b, net).map { $0.phase(net.clock) }, [.noNews]); XCTAssertEqual(rang, [.none, .none])
+        net.clock += 6 * Engine.day; XCTAssertTrue(list(b, net).isEmpty)
+        net.clock += 3 * Engine.day; b.store.cleanup(net.clock); XCTAssertTrue(b.store.helpOf(Bytes.hex(x.signPub)).isEmpty)
+    }
+
+    func testAWrongClock() {
+        let net = Net(1), a = net.phones[0], built = net.clock, right = net.clock + 5 * Engine.day
+        XCTAssertEqual(a.engine.clock(built: built), .fine)
+        net.clock -= 30 * Engine.day
+        XCTAssertEqual(a.engine.clock(built: built), .unknown)
+        XCTAssertFalse(a.engine.serverTime(right)); XCTAssertEqual(a.engine.clock(built: built), .other(right))
+        var told: Int64 = 0
+        a.engine.onHelpClock = { told = $0 }
+        // Sent with the phone's own date, refused, and sent again with the server's
+        let h = a.engine.ask(.rescue)!, first = a.engine.live()[0].env
+        XCTAssertEqual(first.createdMs, net.clock)
+        XCTAssertTrue(a.engine.redate(first.key)); XCTAssertEqual(told, right)
+        XCTAssertEqual(a.engine.live().map(\.env.createdMs), [right]); XCTAssertEqual(a.store.help(h.id)?.v, 2)
+        XCTAssertFalse(a.engine.redate(a.engine.live()[0].env.key), "nothing better is known")
+    }
+
+    func testTheLongestRequestIsShort() {
+        let net = Net(1), a = net.phones[0]
+        a.engine.helpHeading = { "Rescue, \($0.people ?? 1) people" }
+        let place = String(repeating: "é", count: 40), details = String(repeating: "é", count: 100)
+        XCTAssertTrue(a.engine.fits(.rescue, place: place, details: details, people: 999, spot: true))
+        XCTAssertFalse(a.engine.fits(.rescue, place: place + "é", details: "", people: nil, spot: false))
+        a.engine.ask(.rescue, place: place, details: details, people: 999, spot: "-24.71362,-146.67530,100000")
+        XCTAssertLessThanOrEqual(a.engine.live()[0].env.bytes.count, 665)
+    }
+}

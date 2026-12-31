@@ -17,6 +17,7 @@ struct RootView: View {
                     SwiftUI.Tab(tr("tab_radar"), systemImage: "dot.radiowaves.left.and.right", value: Tab.radar) { RadarView() }
                     SwiftUI.Tab(tr("tab_chats"), systemImage: "bubble.left.and.bubble.right", value: Tab.chats) { ChatsView() }
                         .badge(m.state.chats.reduce(m.state.roomUnread + m.state.requests.count) { $0 + $1.unread })
+                    SwiftUI.Tab(tr("tab_help"), systemImage: "lifepreserver", value: Tab.help) { HelpView() }.badge(m.state.urgentHelp.count)
                     SwiftUI.Tab(tr("tab_room"), systemImage: "house", value: Tab.hood) { HoodView() }
                     SwiftUI.Tab(tr("tab_settings"), systemImage: "gearshape", value: Tab.settings) { SettingsView() }
                 }
@@ -35,6 +36,10 @@ struct RootView: View {
                     case .requests: RequestsView()
                     case .calls: CallsView()
                     case .hidden: HiddenView()
+                    case .helpPick: HelpPickView()
+                    case .helpForm(let k): HelpFormView(kind: k)
+                    case .help(let id): HelpPage(id: id)
+                    case .helpSounds: HelpSoundsView()
                     case .recorded: SubPage(title: tr("recorded")) { if let r = m.state.recording { RecordText(server: m.state.serverName, days: r.days) } }
                     }
                 }

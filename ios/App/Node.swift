@@ -87,6 +87,11 @@ final class Node {
         engine.relay = store["relay"] != "0" && !engine.hidden
         engine.who = store["who"].flatMap(Engine.Who.init) ?? .ask
         engine.onMessage = { [unowned self] in self.arrived($0) }
+        engine.helpHeading = heading
+        if let s = store["help:sounds"] { engine.helpSounds = Set(s.split(separator: ",").compactMap { Help.Kind(rawValue: String($0)) }) }
+        engine.onHelp = { [unowned self] in self.called($0, $1) }
+        engine.onOffer = { [unowned self] in self.offered($0, $1, $2) }
+        engine.onHelpClock = { [unowned self] in self.helpTime = $0 }
         engine.onRequest = { [unowned self] in self.asked($0, $1) }
         openLive()
         mesh = BleMesh(queue, engine, card: { [unowned self] in self.card! }, now: { [unowned self] in self.now() }, mayJoin: { [unowned self] in self.mayJoin($0) }) { [unowned self] in $0 ? self.touch() : self.publish() }
@@ -140,6 +145,76 @@ final class Node {
     }
     static let requests = "requests"
 
+    // MARK: Requests for help
+
+    /// Notifications about requests begin with this, followed by the id of the request.
+    static let help = "help:"
+    private var helpTime: Int64?, quiet = 0
+    private func note(_ id: String, _ title: String, _ body: String, _ thread: String, sound: Bool, at: Int64? = nil) {
+        let c = UNMutableNotificationContent()
+        c.title = title; c.body = body; c.threadIdentifier = Self.help + thread
+        // The silent switch and a Focus win. Only an approval by Apple would let an app pass them.
+        if sound { c.sound = UNNotificationSound(named: .init("alarm.wav")); c.interruptionLevel = .timeSensitive }
+        let wait = at.map { Double($0 - now()) / 1000 }
+        if let wait, wait < 1 { return }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.help + id, content: c, trigger: wait.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }))
+    }
+    private func called(_ h: Help, _ a: Alarm) {
+        touch()
+        if h.owner == me.id { return remind(h) }
+        let body = [h.place, store.card(h.owner)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        switch a {
+        case .none: if h.isFinal { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.help + h.id]) }
+        case .sound: note(h.id, heading(h), body, h.id, sound: true)
+        // Many silent ones stay one line with a count
+        case .silent: if !foreground { quiet += 1; note("quiet", quiet == 1 ? heading(h) : tr("help_more", String(quiet)), quiet == 1 ? body : heading(h), quiet == 1 ? h.id : "", sound: false) }
+        }
+    }
+    private func offered(_ h: Help, _ from: String, _ a: Alarm) {
+        touch()
+        guard a != .none, a == .sound || !foreground else { return }
+        note("offer:\(h.id)", tr("offer_came"), store.card(from)?.name ?? tr("n_unknown"), h.id, sound: a == .sound)
+    }
+    /// The questions to me about my own request. The system shows them also when the app is closed.
+    private func remind(_ h: Help) {
+        let ids = ["still:", "arrived:"].map { Self.help + $0 + h.id }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        guard !h.isFinal else { return }
+        note("still:\(h.id)", tr("help_still"), heading(h), h.id, sound: h.kind.isUrgent, at: h.askAgainAt)
+        if let at = h.arrivalAt { note("arrived:\(h.id)", tr("help_arrived"), heading(h), h.id, sound: h.kind.isUrgent, at: at) }
+    }
+    /// The signing gives the program its date, in an unknown time zone.
+    private static let built: Int64 = {
+        let d = Bundle.main.executableURL.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]) }?.contentModificationDate
+        return d.map { Int64($0.timeIntervalSince1970 * 1000) - 86_400_000 } ?? 0
+    }()
+    private func ask<T>(_ fallback: T, _ block: @escaping (Node) -> T) async -> T {
+        await withCheckedContinuation { c in queue.async { c.resume(returning: self.engine == nil ? fallback : block(self)) } }
+    }
+    func helpClock() async -> Engine.Clock { await ask(.fine) { $0.engine.clock(built: Self.built) } }
+    func fits(_ k: Help.Kind, _ place: String, _ details: String, _ people: Int?, _ spot: Bool) async -> Bool { await ask(true) { $0.engine.fits(k, place: place, details: details, people: people, spot: spot) } }
+    /// The id of the new request. Nil with three open ones.
+    func ask(_ k: Help.Kind, place: String, details: String, people: Int?, spot: String?, at: Int64?) async -> String? {
+        await ask(nil) { n in
+            n.helpTime = at
+            guard let h = n.engine.ask(k, place: place, details: details, people: people, spot: spot, at: at) else { return nil }
+            n.remind(h); n.touch()
+            return h.id
+        }
+    }
+    private func changed(_ id: String) { if let h = store.help(id) { remind(h) }; touch() }
+    func helped(_ id: String, _ minutes: Int?) { on { $0.engine.helped(id, minutes: minutes); $0.changed(id) } }
+    func reopen(_ id: String) { on { $0.engine.reopen(id); $0.changed(id) } }
+    func finish(_ id: String) { on { $0.engine.finish(id); $0.changed(id) } }
+    func offer(_ id: String, _ minutes: Int?, _ text: String, on yes: Bool) { on { $0.engine.offer(id, minutes: minutes, text, on: yes); $0.touch() } }
+    func hideHelp(_ id: String) { on { $0.engine.hideHelp(id); $0.touch() } }
+    func keep(_ id: String, _ chosen: Set<String>) { on { $0.engine.keep(id, chosen); $0.touch() } }
+    func setHelpSound(_ k: Help.Kind, _ v: Bool) { on { n in
+        if v { n.engine.helpSounds.insert(k) } else { n.engine.helpSounds.remove(k) }
+        n.store["help:sounds"] = n.engine.helpSounds.map(\.rawValue).sorted().joined(separator: ","); n.publish()
+    } }
+
     // MARK: Commands from the screens
 
     /// Nobody can discover a hidden person. Bluetooth stays off, because each link begins with the card.
@@ -161,7 +236,7 @@ final class Node {
         n.publish()
     } }
     func setWho(_ w: Engine.Who) { on { $0.store["who"] = w.rawValue; $0.engine.who = w; $0.publish() } }
-    func accept(_ id: String) { on { $0.engine.accept(id); $0.touch() } }
+    func accept(_ id: String) { on { $0.engine.welcome(id); $0.touch() } }
     func forgetDropped() { on { if $0.store.requests().isEmpty { $0.store["dropped"] = nil; $0.publish() } } }
     func refuse(_ id: String) { on { $0.engine.refuse(id); $0.touch() } }
     func forgive(_ id: String) { on { $0.store.setRefused(id, false); $0.touch() } }
@@ -187,6 +262,7 @@ final class Node {
             self.foreground = on
             guard self.engine != nil else { return }
             self.mesh.setWide(on && self.radar)
+            if on { self.quiet = 0 }
             if !on { self.leftAt = Date(); self.ptt.silence() } else if !was, self.running, self.calls.view == nil {
                 // The system freezes the app in the background, and its connection is likely dead
                 if Date().timeIntervalSince(self.leftAt) > 20 { self.dropServer(); self.attempts = 0; self.lan.refresh(); self.reconnect(0.2) }
@@ -547,6 +623,7 @@ final class Node {
         s.bluetooth = mesh.phase; s.localDenied = lan.denied; s.invite = invite
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
+        s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime
         s.carrying = store.carriedForOthers(); s.revision = revision
         return s
     }
@@ -567,6 +644,7 @@ func shownText(_ m: Message) -> String {
     switch m.kind {
     case .missed: tr(m.mine ? "missed_mine" : "missed")
     case .unsupported: tr("unsupported")
+    case .help: tr("help_one")
     case .voice: tr("voice_msg", minutes(m.voiceMs))
     case .file: m.file.map { $0.isPicture ? tr("photo") : $0.isVideo ? tr("video") : "\u{2068}\($0.name)\u{2069}" } ?? tr("a_file")
     case .text: m.status == .unreadable ? tr("unreadable") : m.text

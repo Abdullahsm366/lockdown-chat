@@ -206,7 +206,11 @@ public final class ServerClient: Link {
             guard let seq = o.int("seq") else { return }
             receive(o)
             store.setCursor(serverId, Self.room, seq)
-        case "relay": receive(o)
+        case "relay", "urgent": receive(o)
+        case "reach":
+            guard Bytes.isHex(o.str("id"), 32), let n = o.int("servers"), (0...100_000).contains(n) else { return }
+            store.helpReached(o.str("id"), Int(n), me: engine.me.id)
+            events.changed()
         case "stored":
             guard let key = match(o) else { return }
             unsent.removeAll { $0.key == key }
@@ -264,6 +268,8 @@ public final class ServerClient: Link {
             "joinProof": info.code.map { engine.me.joinProof($0, nonce) } ?? "",
             "roomAfter": store.cursor(id, Self.room), "membersAfter": store.cursor(id, Self.members)]
         if named { auth["fp"] = fp; auth["sig"] = engine.me.authSignature(id, nonce, fp: fp) }
+        // The server may send urgent requests before the rest of the room
+        if (o.int("req") ?? 0) >= 1 { auth["req"] = 1 }
         canHide = (o.int("hide") ?? 0) >= 1
         if engine.hidden {
             // An older server would show me to everyone. The person decides.
@@ -391,7 +397,11 @@ public final class ServerClient: Link {
             case "expired", "bad_envelope":
                 unsent.removeAll { $0.key == key }
                 uploaded(key)
-                if code == "expired" { engine.expired(key) }
+                // A request goes out again with the server's time
+                if code == "expired", !engine.redate(key) { engine.expired(key) }
+            case "bad_time" where engine.redate(key):
+                unsent.removeAll { $0.key == key }
+                uploaded(key)
             // Stays saved, to arrive another way
             default: refused.insert(key)
             }

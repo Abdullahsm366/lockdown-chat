@@ -169,7 +169,7 @@ struct ConversationView: View {
 private struct Content: View {
     let x: Message, fresh: Bool
     var body: some View {
-        if x.kind == .voice { VoiceRow(x: x, fresh: fresh && !x.mine) } else if let n = x.file { FileCard(x: x, n: n) } else { Text(shownText(x)).font(.text).textSelection(.enabled) }
+        if x.kind == .voice { VoiceRow(x: x, fresh: fresh && !x.mine) } else if let n = x.file { FileCard(x: x, n: n) } else if x.kind == .help { HelpLine(id: x.text) } else { Text(shownText(x)).font(.text).textSelection(.enabled) }
     }
 }
 
@@ -181,9 +181,9 @@ private struct RoomRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) { Text(name ?? tr("no_card")).font(.strong); Text(clock(x.time)).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Content(x: x, fresh: fresh)
-                if x.mine && x.status == .saved { Text(tr("st_saved")).font(.small).foregroundStyle(Color(.inkSoft)) }
+                if x.mine && x.status == .saved && x.kind != .help { Text(tr("st_saved")).font(.small).foregroundStyle(Color(.inkSoft)) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.accessibilityElement(children: x.kind == .voice || x.kind == .file ? .contain : .combine)
+        }.accessibilityElement(children: x.kind == .voice || x.kind == .file || x.kind == .help ? .contain : .combine)
     }
 }
 

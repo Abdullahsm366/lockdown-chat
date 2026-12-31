@@ -163,7 +163,7 @@ struct SettingsView: View {
                 if clean != s.myName { Button(tr("save_name")) { m.node.setName(clean) }.buttonStyle(PrimaryButton()).disabled(!Card.validName(clean)) }
                 Switcher(title: tr("visible"), sub: tr(s.visible ? "visible_on" : "visible_off"), on: Binding(get: { s.visible }, set: { m.node.setVisible($0) }))
                 Switcher(title: tr("stealth"), sub: tr(s.stealth ? "stealth_on" : "stealth_off"), on: Binding(get: { s.stealth }, set: { if $0 { hiding = true } else { m.node.setStealth(false) } })).accessibilityIdentifier("stealth")
-                    .alert(tr("stealth_ask"), isPresented: $hiding) { Button(tr("cancel"), role: .cancel) {}; Button(tr("stealth_go")) { m.node.setStealth(true) } } message: { Text(tr("stealth_b")) }
+                    .alert(tr("stealth_ask"), isPresented: $hiding) { Button(tr("cancel"), role: .cancel) {}; if !s.myOpenHelp.isEmpty { Button(tr("stealth_finish")) { s.myOpenHelp.forEach { m.node.finish($0.id) }; m.node.setStealth(true) } }; Button(tr("stealth_go")) { m.node.setStealth(true) } } message: { Text(s.myOpenHelp.isEmpty ? tr("stealth_b") : "\(tr("stealth_help")) \(tr("stealth_b"))") }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(tr("who_title")).font(.strong)
                     Picker(tr("who_title"), selection: Binding(get: { s.who }, set: { m.node.setWho($0) })) { ForEach(Engine.Who.allCases, id: \.self) { Text(tr("who_\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("who")

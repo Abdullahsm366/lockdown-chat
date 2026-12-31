@@ -81,6 +81,7 @@ public final class Store {
         CREATE TABLE IF NOT EXISTS refused(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS met(id TEXT PRIMARY KEY, at INTEGER);
         CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, peer TEXT, outgoing INTEGER, video INTEGER, time INTEGER, seconds INTEGER, result TEXT);
+        \(Self.helpTables)
         """
         do {
             try Self.exec(db, schema)
@@ -150,7 +151,7 @@ public final class Store {
 
     // MARK: SQL
 
-    private struct Row {
+    struct Row {
         let s: OpaquePointer
         func text(_ i: Int32) -> String? { sqlite3_column_text(s, i).map { String(cString: $0) } }
         func str(_ i: Int32) -> String { text(i) ?? "" }
@@ -160,7 +161,7 @@ public final class Store {
     private static let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     @discardableResult
-    private func q<T>(_ sql: String, _ args: Any?..., map: (Row) -> T) -> [T] {
+    func q<T>(_ sql: String, _ args: Any?..., map: (Row) -> T) -> [T] {
         let s: OpaquePointer
         if let c = cache.removeValue(forKey: sql) { s = c } else {
             var p: OpaquePointer?
@@ -321,10 +322,13 @@ public final class Store {
         run("REPLACE INTO carried VALUES(?,?,?,?,?,?)", c.env.key, c.env.bytes, c.hops, c.mine, c.expires, Int64(Date().timeIntervalSince1970 * 1000))
         guard !c.mine else { return }
         // A cap on what we carry for others. My own messages are never dropped.
-        run("DELETE FROM carried WHERE mine=0 AND k IN (SELECT k FROM carried WHERE mine=0 ORDER BY added DESC LIMIT -1 OFFSET 2000)")
-        if (q("SELECT SUM(LENGTH(env)) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0) > 16 * 1024 * 1024 {
-            run("DELETE FROM carried WHERE mine=0 AND k IN (SELECT k FROM carried WHERE mine=0 ORDER BY added LIMIT 100)")
-        }
+        let count = q("SELECT COUNT(*) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0, size = q("SELECT SUM(LENGTH(env)) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0
+        guard count > 2000 || size > 16 * 1024 * 1024 else { return }
+        // Calls for rescue stay, whatever else comes
+        let keep = Set(urgentKeys(Int64(Date().timeIntervalSince1970 * 1000)))
+        let old = q("SELECT k FROM carried WHERE mine=0 ORDER BY added, rowid LIMIT ?", max(0, Int(count) - 2000) + (size > 16 * 1024 * 1024 ? 100 : 0) + keep.count) { $0.str(0) }
+        let drop = old.filter { !keep.contains($0) }.prefix(max(0, Int(count) - 2000) + (size > 16 * 1024 * 1024 ? 100 : 0))
+        drop.forEach(dropCarried)
     }
     func dropCarried(_ key: String) { run("DELETE FROM carried WHERE k=?", key) }
     public func carriedForOthers() -> Int { Int(q("SELECT COUNT(*) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0) }
@@ -407,6 +411,7 @@ public final class Store {
             run("DELETE FROM media WHERE k IN (SELECT k FROM messages WHERE chat LIKE 'req:%' AND time<?)", now - Self.requestAge)
             run("DELETE FROM messages WHERE chat LIKE 'req:%' AND time<?", now - Self.requestAge)
             run("DELETE FROM acks WHERE until<?", now)
+            cleanHelp(now)
             run("DELETE FROM seen WHERE until<?", now)
             run("DELETE FROM cursors WHERE kind LIKE 'up:%' AND seq<?", now - 10 * Engine.day)
         }
