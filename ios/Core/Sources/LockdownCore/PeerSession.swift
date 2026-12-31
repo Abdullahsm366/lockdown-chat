@@ -132,7 +132,7 @@ public final class PeerSession: Link {
 
     private func fail() { stop(); host.close() }
 
-    private func list(_ p: Data) -> [JSON] { ((try? JSONSerialization.jsonObject(with: p)) as? [Any] ?? []).prefix(50).compactMap { $0 as? JSON } }
+    private func list(_ p: Data) -> [JSON] { decodeList(p).prefix(50).compactMap { $0 as? JSON } }
 
     private func counted(_ p: Data) -> [JSON] {
         let l = list(p).prefix(max(0, Self.itemsPerMinute - items))

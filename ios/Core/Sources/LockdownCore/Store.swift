@@ -318,14 +318,14 @@ public final class Store {
         }.compactMap { $0 }
     }
     func carried(_ key: String) -> Envelope? { q("SELECT env FROM carried WHERE k=?", key) { Envelope.stored($0.blob(0)) }.first ?? nil }
-    func putCarried(_ c: Carried) {
-        run("REPLACE INTO carried VALUES(?,?,?,?,?,?)", c.env.key, c.env.bytes, c.hops, c.mine, c.expires, Int64(Date().timeIntervalSince1970 * 1000))
+    func putCarried(_ c: Carried, _ now: Int64) {
+        run("REPLACE INTO carried VALUES(?,?,?,?,?,?)", c.env.key, c.env.bytes, c.hops, c.mine, c.expires, now)
         guard !c.mine else { return }
         // A cap on what we carry for others. My own messages are never dropped.
         let count = q("SELECT COUNT(*) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0, size = q("SELECT SUM(LENGTH(env)) FROM carried WHERE mine=0") { $0.int(0) }.first ?? 0
         guard count > 2000 || size > 16 * 1024 * 1024 else { return }
         // Calls for rescue stay, whatever else comes
-        let keep = Set(urgentKeys(Int64(Date().timeIntervalSince1970 * 1000)))
+        let keep = Set(urgentKeys(now))
         let old = q("SELECT k FROM carried WHERE mine=0 ORDER BY added, rowid LIMIT ?", max(0, Int(count) - 2000) + (size > 16 * 1024 * 1024 ? 100 : 0) + keep.count) { $0.str(0) }
         let drop = old.filter { !keep.contains($0) }.prefix(max(0, Int(count) - 2000) + (size > 16 * 1024 * 1024 ? 100 : 0))
         drop.forEach(dropCarried)

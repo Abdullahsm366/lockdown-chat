@@ -58,7 +58,10 @@ final class VectorsTests: XCTestCase {
             engine.receive(e.bytes, hops: 1, via: "server", from: nil)
             return store.message(e.key)
         }
-        for p in q["plainText"] as! [JSON] { XCTAssertEqual(try kind(p.str("plaintext"))?.kind, .text, p.str("why")) }
+        for p in q["plainText"] as! [JSON] {
+            // Without any text there is nothing to show
+            XCTAssertEqual(try kind(p.str("plaintext"))?.kind, exact(p.str("plaintext").data)?.str("text").isEmpty == true ? nil : .text, p.str("why"))
+        }
         for p in q["accepted"] as! [JSON] {
             let m = try XCTUnwrap(kind(p.str("plaintext")), p.str("why")), h = try XCTUnwrap(store.help(m.text), p.str("why"))
             XCTAssertEqual([h.kind.rawValue, h.state.rawValue, h.place, "\(h.v)"], [p.str("c"), p.str("s"), p.str("place"), "\(p.int("v") ?? 0)"], p.str("why"))

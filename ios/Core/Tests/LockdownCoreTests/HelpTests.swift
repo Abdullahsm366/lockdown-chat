@@ -261,6 +261,23 @@ final class HelpTests: XCTestCase {
         XCTAssertEqual(b.store.urgentKeys(net.clock), [real.key, end.key])
     }
 
+    func testMalformedInput() {
+        let lists = String(repeating: "[", count: 90_000), objects = String(repeating: "{\"a\":", count: 18_000), done = expectation(description: "read")
+        // As small as the threads of the system's queues
+        let t = Thread {
+            for x in ["{\"k\":" + lists, objects, "{\"k\":" + lists + String(repeating: "]", count: 90_000) + "}", objects + "1" + String(repeating: "}", count: 18_000)] {
+                XCTAssertNil(decode(x.data)); XCTAssertNil(exact(x.data)); XCTAssertTrue(decodeList(x.data).isEmpty)
+            }
+            XCTAssertTrue(decodeList(lists.data).isEmpty); XCTAssertTrue(decodeList((lists + String(repeating: "]", count: 90_000)).data).isEmpty)
+            let text = String(repeating: "[{\\\"", count: 200)
+            XCTAssertNotNil(decode("{\"k\":\"\(text)\",\"l\":[{\"m\":[1]}]}".data), "brackets in a text are only text")
+            done.fulfill()
+        }
+        t.stackSize = 512 * 1024
+        t.start()
+        wait(for: [done], timeout: 30)
+    }
+
     func testReadingExactly() throws {
         func read(_ s: String) -> JSON? { exact(Data(s.utf8)) }
         let o = try XCTUnwrap(read(#" {"a":[1,-2.5,1e2,true,false,null,{}],"b":"x\n\"\\\/\u0041\u0633\ud83d\ude00\ud83d","c":{"d":{}},"a2":[],"e":1e999,"n":1.0} "#))

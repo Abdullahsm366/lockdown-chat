@@ -224,7 +224,7 @@ public final class Engine {
         let c = Carried(env: env, hops: Self.maxHops, mine: true, expires: expires ?? expiry(env))
         store.atomically {
             store.markSeen(env.key, c.expires + Self.seenExtra)
-            store.putCarried(c)
+            store.putCarried(c, now())
         }
         links.forEach { $0.offer(c) }
     }
@@ -337,7 +337,7 @@ public final class Engine {
             if let shown { store.add(shown); if let sound { store.putMedia(key, sound, heard: false) } }
             if !forMe && relay && !stale {
                 let c = Carried(env: env, hops: min(max(hops - 1, 0), Self.maxHops), mine: false, expires: expires)
-                store.putCarried(c)
+                store.putCarried(c, now())
                 carry = c
             }
         }

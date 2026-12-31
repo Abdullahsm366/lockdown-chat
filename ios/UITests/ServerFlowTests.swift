@@ -58,6 +58,12 @@ final class ServerFlowTests: XCTestCase {
         if !e.waitForExistence(timeout: 20) { shot("failure"); XCTFail("missing: \(what)\n\(app.debugDescription)") }
         e.tap()
     }
+    /// The first tap may only stop a page that is still moving.
+    private func write(_ text: String, in e: XCUIElement, _ what: String) {
+        tap(e, what)
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 3) { e.tap() }
+        e.typeText(text)
+    }
     private func allowAlerts() {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for _ in 0..<4 {
@@ -73,7 +79,7 @@ final class ServerFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 30)); shot("01-welcome")
         app.buttons["Get started"].tap()
-        tap(app.textFields["name"], "name field"); app.textFields["name"].typeText("Sara")
+        write("Sara", in: app.textFields["name"], "name field")
         shot("02-name")
         app.swipeUp()
         tap(app.buttons["Next"], "next"); shot("03-permissions")
@@ -84,7 +90,7 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons["Network"], "network tab")
         let address = app.textFields["address"]
         app.swipeUp()
-        tap(address, "address"); address.typeText("127.0.0.1")
+        write("127.0.0.1", in: address, "address")
         app.swipeUp()
         tap(app.buttons["connect"], "connect")
         allowAlerts()

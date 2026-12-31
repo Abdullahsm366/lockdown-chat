@@ -51,7 +51,30 @@ extension String {
 typealias JSON = [String: Any]
 
 func encode(_ o: Any) -> Data { (try? JSONSerialization.data(withJSONObject: o, options: [.withoutEscapingSlashes])) ?? Data() }
-func decode(_ d: Data?) -> JSON? { d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? JSON }
+func decode(_ d: Data?) -> JSON? { anyJSON(d) as? JSON }
+func decodeList(_ d: Data) -> [Any] { anyJSON(d) as? [Any] ?? [] }
+private func anyJSON(_ d: Data?) -> Any? {
+    guard let d, isFlat(d) else { return nil }
+    return try? JSONSerialization.jsonObject(with: d)
+}
+
+/// Nothing in the protocol is nested deeper than a few levels.
+private func isFlat(_ d: Data) -> Bool {
+    var depth = 0, inText = false, skip = false
+    for c in d {
+        if skip { skip = false; continue }
+        if inText { if c == 92 { skip = true } else if c == 34 { inText = false }; continue }
+        switch c {
+        case 34: inText = true
+        case 91, 123:
+            depth += 1
+            if depth > 64 { return false }
+        case 93, 125: depth -= 1
+        default: break
+        }
+    }
+    return true
+}
 
 /// Reads JSON the same way as every other app and server: names count exactly as written, the last of two equal names wins,
 /// and a number out of range spoils only itself. The system leaves the last two open.
