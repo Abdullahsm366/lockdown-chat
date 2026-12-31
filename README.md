@@ -19,7 +19,7 @@ Chat with the people around you when the internet is down. Home computers runnin
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the system fits together, known gaps and what comes next. |
 | [`server/docs/PROTOCOL.md`](server/docs/PROTOCOL.md) | The protocol, with test vectors, for anyone writing a compatible app. |
 
-There is no iPhone app yet. An iPhone, or any phone without the app, uses the chat page that the server opens in its browser. Calls work only between two Android apps, and have not been tried between real phones.
+The iPhone app is in development on the `iphone-app` branch and has no public download yet. Until then an iPhone, or any phone without the app, uses the chat page that the server opens in its browser. Calls work only between two Android apps, and have not been tried between real phones.
 
 ## Status
 
