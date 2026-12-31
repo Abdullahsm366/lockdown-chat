@@ -81,6 +81,9 @@ final class RealServerTests: XCTestCase {
         a.connect(); b.connect()
         try wait("both connected") { a.ready != nil && b.ready != nil }
         XCTAssertEqual(queue.sync { a.ready?.fp?.count }, 64)
+        // A server that knows no problem reports is not sent any
+        let r = try XCTUnwrap(Report(.init(.init(ver: "0.5.0", build: "12", os: "iOS 26.2"), model: "iPhone12,1", arch: "arm64"), []))
+        if queue.sync(execute: { a.client!.reports }) == nil { XCTAssertFalse(queue.sync { a.client!.send(r, site: true) }) }
         try wait("cards") { a.store.card(b.me.id) != nil && b.store.card(a.me.id) != nil }
         try wait("presence") { a.online.contains(b.me.id) && !a.online.contains(a.me.id) }
         let m = queue.sync { a.engine.send(b.me.id, "hello")! }

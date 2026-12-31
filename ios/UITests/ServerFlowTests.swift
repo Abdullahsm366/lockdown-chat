@@ -42,11 +42,14 @@ final class ServerFlowTests: XCTestCase {
     }
 
     private let app = XCUIApplication()
+    private var crashing = false
     override func setUp() { continueAfterFailure = false }
 
     /// A slow simulator sometimes gives no picture in time. That says nothing about the app, so only the picture is lost.
     override func record(_ issue: XCTIssue) {
         if issue.compactDescription.contains("Failed to get screenshot") { print("no picture: \(issue.compactDescription)"); return }
+        // One test makes it crash
+        if crashing, issue.compactDescription.contains("crashed") { print("as it should: \(issue.compactDescription)"); return }
         super.record(issue)
     }
     private func shot(_ name: String) {
@@ -142,6 +145,7 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
+        reporting()
         newPeople(sara)
         back()
         askingForHelp(badr, sara)
@@ -167,6 +171,33 @@ final class ServerFlowTests: XCTestCase {
         tap(app.buttons["merge"], "join two accounts"); prove()
         tap(app.buttons["mergeGoes"], "the other stays"); shot("46-merge"); back(); back()
         app.swipeDown()
+    }
+
+    /// The app crashes, asks about it once, and shows what a report would hold. The server of this test takes no reports.
+    private func reporting() {
+        crashing = true
+        app.terminate(); app.launchArguments = ["-crash"]; app.launch()
+        wait("it crashed", seconds: 40) { app.state == .notRunning }
+        app.launchArguments = []; app.launch(); crashing = false
+        XCTAssertTrue(app.buttons["problemSee"].waitForExistence(timeout: 30), "it asks after a crash"); shot("47-asked")
+        app.buttons["problemSee"].tap()
+        let text = app.staticTexts["reportText"]
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        for part in ["\"kind\" : \"killed\"", "\"app\" : \"ios\"", "\"os\" : \"iOS "] { XCTAssertTrue(text.label.contains(part), text.label) }
+        for secret in ["Sara", "Badr", "127.0.0.1", "Bring tea"] { XCTAssertFalse(text.label.contains(secret), secret) }
+        wait("the server is too old for reports") { app.staticTexts["reportServer"].label.contains("needs an update") }
+        shot("48-report"); app.swipeUp(); shot("49-report-end")
+        let a = XCTAttachment(string: text.label); a.name = "report"; a.lifetime = .keepAlways; add(a)
+        tap(app.buttons["reportDelete"], "delete the report")
+        XCTAssertFalse(app.buttons["problemSee"].waitForExistence(timeout: 3), "asked once")
+        tap(app.tabBars.buttons["Settings"], "settings")
+        for _ in 0..<6 where !app.buttons["reports"].isHittable { app.swipeUp() }
+        tap(app.buttons["reports"], "problem reports"); Thread.sleep(forTimeInterval: 1); shot("50-choices")
+        XCTAssertTrue(app.buttons["reports.ask"].isSelected); XCTAssertFalse(app.buttons["reports.auto"].isEnabled, "no server to send to")
+        app.swipeUp(); shot("51-choices-end"); back()
+        for _ in 0..<3 { app.swipeDown() }
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        tap(app.tabBars.buttons["Settings"], "settings")
     }
 
     /// Somebody new writes, the history shows the calls, and hidden mode keeps the way out of the room.

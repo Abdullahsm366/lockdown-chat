@@ -100,11 +100,11 @@ public final class Store {
     // MARK: Encryption
 
     private static func exec(_ db: OpaquePointer?, _ sql: String) throws {
-        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw CoreError.database(String(cString: sqlite3_errmsg(db))) }
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw CoreError.database(String(cString: sqlite3_errmsg(db)), sqlite3_extended_errcode(db)) }
     }
     private static func open(_ path: String?, _ key: Data?) throws -> OpaquePointer? {
         var db: OpaquePointer?
-        guard sqlite3_open_v2(path ?? ":memory:", &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { sqlite3_close_v2(db); throw CoreError.database("open") }
+        guard sqlite3_open_v2(path ?? ":memory:", &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { let r = sqlite3_extended_errcode(db); sqlite3_close_v2(db); throw CoreError.database("open", r) }
         do {
             // The key is random already, so it is used as it is. The first read fails if it is the wrong one.
             if let key { try exec(db, "PRAGMA key=\"x'\(Bytes.hex(key))'\"") }
@@ -166,7 +166,7 @@ public final class Store {
         let s: OpaquePointer
         if let c = cache.removeValue(forKey: sql) { s = c } else {
             var p: OpaquePointer?
-            guard sqlite3_prepare_v2(db, sql, -1, &p, nil) == SQLITE_OK, let p else { assertionFailure(String(cString: sqlite3_errmsg(db))); return [] }
+            guard sqlite3_prepare_v2(db, sql, -1, &p, nil) == SQLITE_OK, let p else { fault("store.query", num: Int64(sqlite3_extended_errcode(db))); assertionFailure(String(cString: sqlite3_errmsg(db))); return [] }
             s = p
         }
         for (i, a) in args.enumerated() {
@@ -181,7 +181,9 @@ public final class Store {
             }
         }
         var out: [T] = []
-        while sqlite3_step(s) == SQLITE_ROW { out.append(map(Row(s: s))) }
+        var r = sqlite3_step(s)
+        while r == SQLITE_ROW { out.append(map(Row(s: s))); r = sqlite3_step(s) }
+        if r != SQLITE_DONE { fault("store.step", num: Int64(sqlite3_extended_errcode(db))) }
         sqlite3_reset(s); sqlite3_clear_bindings(s)
         if let other = cache.updateValue(s, forKey: sql) { sqlite3_finalize(other) }
         return out

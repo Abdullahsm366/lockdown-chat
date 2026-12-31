@@ -9,7 +9,7 @@ public enum Film {
         e.metadata = []; e.metadataItemFilter = .forSharing(); e.shouldOptimizeForNetworkUse = true
         let watch = Task { for await s in e.states(updateInterval: 0.5) { if case .exporting(let at) = s { progress(at.fractionCompleted) } } }
         defer { watch.cancel() }
-        do { try await e.export(to: to, as: .mp4); return true } catch { try? FileManager.default.removeItem(at: to); return false }
+        do { try await e.export(to: to, as: .mp4); return true } catch { fault("film.shrink", error); try? FileManager.default.removeItem(at: to); return false }
     }
 
     private static func bare(_ a: AVURLAsset) async throws -> AVComposition {

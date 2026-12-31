@@ -157,6 +157,7 @@ private struct Scanner: UIViewRepresentable {
         let v = Preview(), c = context.coordinator, out = AVCaptureMetadataOutput()
         v.backgroundColor = .black
         guard let cam = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: cam), c.session.canAddInput(input) else {
+            fault("scan.camera")
             DispatchQueue.main.async(execute: failed); return v
         }
         c.session.addInput(input); c.session.addOutput(out)
@@ -202,6 +203,8 @@ struct SettingsView: View {
                 Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton())
                 Button(tr("terms")) { m.path.append(.legal("terms")) }.buttonStyle(QuietButton())
                 Button(tr("licenses")) { m.path.append(.licenses) }.buttonStyle(QuietButton())
+                Button(tr("reports")) { m.path.append(.reports) }.buttonStyle(QuietButton()).accessibilityIdentifier("reports")
+                Button(tr("rep_button")) { m.path.append(.report) }.buttonStyle(QuietButton()).accessibilityIdentifier("report")
                 ByLine().foregroundStyle(Color(.inkSoft))
             }.padding(.horizontal, 20).padding(.bottom, 24)
         }.background(Color(.bg)).scrollDismissesKeyboard(.interactively).onAppear { name = s.myName ?? "" }

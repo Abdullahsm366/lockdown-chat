@@ -70,4 +70,4 @@ public struct Envelope {
     }
 }
 
-public enum CoreError: Error { case badSize, badCard, badName, database(String), keychain(Int32) }
+public enum CoreError: Error { case badSize, badCard, badName, database(String, Int32 = 0), keychain(Int32) }

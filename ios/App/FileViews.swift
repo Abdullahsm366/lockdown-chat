@@ -42,7 +42,7 @@ struct AttachView: View {
             do { p = try await Media.prepare(what, max: most) }
             catch Media.Problem.tooBig(let n) { problem = tr("too_big", sizeOf(n), sizeOf(most)) }
             catch Media.Problem.tooLong(let ms) { problem = tr("video_long", minutes(ms), sizeOf(most)) }
-            catch { problem = tr("cannot_open") }
+            catch { if !(error is CancellationError) { fault("file.prepare", error) }; problem = tr("cannot_open") }
         }
         .onDisappear { if !sent, let p { try? FileManager.default.removeItem(at: p.url) } }
     }

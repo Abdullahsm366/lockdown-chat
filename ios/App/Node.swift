@@ -1,5 +1,6 @@
 import Foundation
 import LockdownCore
+import Security
 import UserNotifications
 
 /// Connects the engine to the transports. All its logic runs on one queue.
@@ -46,6 +47,7 @@ final class Node {
     @MainActor weak var model: AppModel?
     /// This phone's clock and the server's are more than a day apart.
     private var clocksDiffer = false
+    private var reports: Reports!
 
     init(output: @escaping (NodeState) -> Void) {
         self.output = output
@@ -55,6 +57,7 @@ final class Node {
     private func now() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     private func on(_ block: @escaping (Node) -> Void) { queue.async { if self.engine != nil { block(self) } } }
 
+    private var told = false
     private func boot() {
         do {
             var dir = URL.applicationSupportDirectory.appending(path: "Lockdown", directoryHint: .isDirectory)
@@ -76,12 +79,16 @@ final class Node {
                 waiting: { [unowned self] in self.store.outgoing().compactMap(\.file).filter { self.packing[$0.blob] == nil && Transfers.has(Self.dir, $0) } },
                 uploaded: { [unowned self] in self.uploaded($0, $1) }, changed: { [unowned self] in self.voicesCame(); self.publish() }))
         } catch {
+            // Before the first unlock the Keychain is closed, and that is no fault
+            if case CoreError.keychain(errSecInteractionNotAllowed) = error {} else if !told { told = true; fault("store.open", error) }
             // Nothing is replaced: the phone may be locked since it restarted. Try again soon.
             failed = true; publish()
             queue.asyncAfter(deadline: .now() + 5) { self.boot() }
             return
         }
-        failed = false
+        failed = false; told = false
+        reports = Reports(store, Self.phone) { [unowned self] in self.now() }
+        Journal.shared?.changed = { [weak self] in self?.on { $0.publish() } }
         store.cleanup(now())
         Media.clean()
         files.adopt(store.files())
@@ -244,6 +251,7 @@ final class Node {
         packing.values.forEach { $0.cancel() }; packing = [:]; away = [:]; card = nil; openChat = nil; recording = nil
         gone.append([engine as Any, store as Any, mesh as Any, phones as Any, calls as Any, ptt as Any, files as Any])
         engine = nil
+        Journal.shared?.erase()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         // The keys go last: an app that was stopped in between finds no database at its next start, and then erases them too
         let dir = URL.applicationSupportDirectory.appending(path: "Lockdown", directoryHint: .isDirectory)
@@ -268,14 +276,14 @@ final class Node {
     private func lived(_ from: String, _ data: Data) { if !ptt.onLive(from, data) { calls.onLive(from, data) } }
 
     private func housekeeping() {
-        queue.asyncAfter(deadline: .now() + 3600) { if self.engine != nil { self.store.cleanup(self.now()); self.files.sweep(self.inUse); self.rotate(); self.engine.devices.tidy(); self.touch() }; self.housekeeping() }
+        queue.asyncAfter(deadline: .now() + 3600) { if self.engine != nil { self.store.cleanup(self.now()); self.files.sweep(self.inUse); self.rotate(); self.engine.devices.tidy(); self.report(); self.touch() }; self.housekeeping() }
     }
 
     private func rotate() {
         let before = me.keyCount
         let fresh = me.rotate(now())
         guard fresh || me.keyCount != before else { return }
-        try? Keys.save(me)
+        do { try Keys.save(me) } catch { fault("keys.save", error) }
         if fresh, let name = store["name"] { publishCard(name) }
     }
 
@@ -737,7 +745,9 @@ final class Node {
             self.store.putServer(full, self.now())
             self.current = full; self.phase = .online; self.problem = self.clocksDiffer ? "e_clock" : nil; self.attempts = 0; self.nextServer = 0
             self.touch(); self.files.next(); self.away.values.forEach { self.files.fetch($0) }
+            self.report()
         }
+        e.report = { [weak self] id, code in self?.reports.answered(id, code); self?.report(); self?.publish() }
         e.presence = { [weak self] in self?.online = $0; self?.publish() }
         e.changed = { [weak self] in self?.touch() }
         e.serverTime = { [weak self] ms in
@@ -762,8 +772,17 @@ final class Node {
         e.closed = { [weak self] code, again in
             guard let self else { return }
             self.client = nil; self.online = []; self.area = []; self.areaKnown = 0
-            self.files.dropped()
+            self.files.dropped(); self.reports.lost()
             if code == "closed_by_app" { return }
+            // The two programs did not understand each other
+            switch code {
+            case "bad_server": fault("server.frame")
+            case "bad_request": fault("server.request")
+            case "bad_card": fault("server.card")
+            case "bad_signature": fault("server.signature")
+            case "server_error": fault("server.error")
+            default: break
+            }
             if code == "cannot_hide" { self.unhidden = s }
             self.problem = Self.explain(code) ?? self.problem
             if !again, let id = s.id { self.halted.insert(id); if code == "cannot_hide" { self.cannotHide.insert(id) } }
@@ -780,14 +799,12 @@ final class Node {
 
     /// For servers whose record the person agreed to. `iPhone14,5` names a model, never one phone.
     private static let device: [String: String] = {
-        var u = utsname()
-        uname(&u)
-        let model = withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }, v = ProcessInfo.processInfo.operatingSystemVersion
+        let v = ProcessInfo.processInfo.operatingSystemVersion
         return ["os": "iOS \(v.majorVersion).\(v.minorVersion)", "model": model, "app": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""]
     }()
 
     private func dropServer() {
-        client?.close(); client = nil
+        client?.close(); client = nil; reports?.lost()
         online = []; area = []; areaKnown = 0
         if phase != .none { phase = .searching }
     }
@@ -839,6 +856,26 @@ final class Node {
         n.refreshNear(); n.publish()
     } }
 
+    // MARK: Problem reports
+
+    /// The home computer that is connected, if it takes reports.
+    private var reportServer: ReportServer? {
+        guard phase == .online, let id = current?.id, let site = client?.reports else { return nil }
+        return ReportServer(id: id, name: current?.name ?? "", site: site)
+    }
+    private func report() {
+        guard let s = reportServer, let c = client, let r = reports.next(s) else { return }
+        if !c.send(r.report, site: r.site) { reports.lost() }
+    }
+    func send(_ r: Report, _ taken: [Entry], to s: ReportServer) { on { n in n.reports.send(r, taken, to: s, site: n.reports.site); n.report(); n.publish() } }
+    func keepDraft(_ note: String) { on { $0.reports.draft = note; $0.publish() } }
+    func dropDraft() { on { $0.reports.draft = nil; $0.publish() } }
+    func reportsAsk() { on { $0.reports.ask(); $0.publish() } }
+    func reportsNever() { on { $0.reports.never(); $0.publish() } }
+    func reportsAuto(_ s: ReportServer) { on { $0.reports.auto(s); $0.report(); $0.publish() } }
+    func setReportSite(_ v: Bool) { on { $0.reports.site = v; $0.publish() } }
+    func clearReports() { on { $0.reports.clear(); $0.publish() } }
+
     // MARK: To the screens
 
     private func touch() { revision += 1; publish() }
@@ -874,6 +911,7 @@ final class Node {
         s.blips = radar ? blips(people) : []
         s.names = store.names(); s.chats = store.chats(); s.roomLast = store.lastMessage(Engine.roomChat); s.roomUnread = store.unread(Engine.roomChat)
         s.helps = store.helps(now(), me: me.id); s.helpSounds = engine.helpSounds; s.helpTime = helpTime
+        s.reports = ReportState(mode: reports.mode, site: reports.site, autoName: reports.autoName, server: reportServer, old: phase == .online && client?.reports == nil, waiting: reports.waiting, sent: reports.sent, draft: reports.draft, refused: reports.refused, asks: Journal.shared?.asks == true)
         s.carrying = store.carriedForOthers(); s.revision = revision
         return s
     }

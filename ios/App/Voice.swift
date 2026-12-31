@@ -89,7 +89,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate {
                 self.since = .now
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             } } live: { node.said($0) }
-        } catch { finish(send: false); problem = "e_mic" }
+        } catch { fault("voice.record", error); finish(send: false); problem = "e_mic" }
     }
 
     func finish(send: Bool) {
@@ -124,7 +124,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate {
             guard p.play() else { throw CocoaError(.fileReadUnknown) }
             player = p
             node.heard(key)
-        } catch { stop(); problem = "cannot_open"; return }
+        } catch { fault("voice.play", error); stop(); problem = "cannot_open"; return }
         while playing == key, let p = player { at = Int(p.currentTime * 1000); try? await Task.sleep(for: .milliseconds(80)) }
     }
 

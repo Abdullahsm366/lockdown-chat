@@ -118,14 +118,16 @@ public final class PhoneLan {
     private func listen(_ port: NWEndpoint.Port) {
         let p = Self.parameters()
         p.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: p, on: port) else { return }
+        let l: NWListener
+        do { l = try NWListener(using: p, on: port) } catch { return fault("phones.listen", error) }
         let id = Bytes.hex(token)
         l.service = .init(name: "ld-\(id)", type: Self.type, txtRecord: NWTXTRecord(["t": id]))
         l.stateUpdateHandler = { [weak self, weak l] s in
             guard let self, let l, self.listener === l else { return }
             switch s {
             case .ready: self.listening = l.port?.rawValue
-            case .failed:
+            case .failed(let e):
+                if port == .any { fault("phones.listen", e) }
                 // Another app may have the usual port, and Bonjour tells whichever it is
                 l.cancel(); self.listener = nil; self.listening = nil
                 self.queue.asyncAfter(deadline: .now() + (port == .any ? 10 : 0)) { [weak self] in if let self, self.running, self.listener == nil { self.listen(.any) } }
@@ -149,7 +151,7 @@ public final class PhoneLan {
             case .waiting(let e), .failed(let e):
                 // -65570 is the system's "policy denied"
                 if case .dns(let code) = e, code == -65570, !self.denied { self.denied = true; self.host.changed(false) }
-                if case .failed = s { b.cancel(); self.browser = nil; self.queue.asyncAfter(deadline: .now() + 10) { [weak self] in if let self, self.running, self.browser == nil { self.browse() } } }
+                if case .failed = s { if !self.denied { fault("phones.browse", e) }; b.cancel(); self.browser = nil; self.queue.asyncAfter(deadline: .now() + 10) { [weak self] in if let self, self.running, self.browser == nil { self.browse() } } }
             default: break
             }
         }

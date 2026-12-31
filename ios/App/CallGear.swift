@@ -170,7 +170,7 @@ final class CallSound {
             e.prepare()
             try e.start()
             s.start()
-        } catch { shut(); failed() }
+        } catch { fault("call.audio", error); shut(); failed() }
     }
 
     private func take(_ s: [Int16]) {
@@ -228,7 +228,7 @@ final class CallCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         session.sessionPreset = .vga640x480
         let want: AVCaptureDevice.Position = front ? .front : .back
         guard let cam = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: want) ?? AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: cam), session.canAddInput(input) else { return }
+              let input = try? AVCaptureDeviceInput(device: cam), session.canAddInput(input) else { return fault("call.camera") }
         session.addInput(input)
         let out = AVCaptureVideoDataOutput()
         out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
@@ -402,7 +402,7 @@ final class LiveVoice {
             try e.start()
             s.start()
             watch(e, q, tries: tries, done)
-        } catch { close(); node.async { done(false) } }
+        } catch { if tries > 0 { fault("voice.live", error) }; close(); node.async { done(false) } }
     }
     /// The microphone, a phone call or a headset can stop the sound. It goes on once nobody here is talking.
     private func watch(_ e: AVAudioEngine, _ q: PttQueue, tries: Int, _ done: @escaping (Bool) -> Void) {

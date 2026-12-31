@@ -184,7 +184,7 @@ final class BlobCall {
         if body.isEmpty { return true }
         if let out {
             guard moved(body.count) else { stop(); return false }
-            do { try out.write(contentsOf: body) } catch { drop(); return false }
+            do { try out.write(contentsOf: body) } catch { fault("file.write", error); drop(); return false }
         } else if small.count < 65_536 { small += body }
         return true
     }
@@ -280,7 +280,7 @@ public final class Transfers {
     @discardableResult
     public static func keep(_ dir: URL, _ n: FileNote, _ content: Data) -> Bool {
         guard Int64(content.count) == n.size, let key = n.key.unb64, let c = try? Crypto.sealFile(key, content) else { return false }
-        return (try? c.write(to: sealed(dir, n.blob), options: .atomic)) != nil
+        do { try c.write(to: sealed(dir, n.blob), options: .atomic); return true } catch { fault("file.save", error); return false }
     }
     public func has(_ n: FileNote) -> Bool { Self.has(dir, n) }
     public func open(_ n: FileNote) -> Data? { Self.open(dir, n) }
@@ -522,7 +522,7 @@ public final class Transfers {
         if kind == PhoneLan.Kind.none { return leave(t, b.last == 1 ? .gone : .waiting, busy: b.last != 1) }
         let bytes = b.part(24, b.count)
         guard kind == PhoneLan.Kind.part, Bytes.read(b, 16, 8) == t.at, t.at + Int64(bytes.count) <= t.asked else { return }
-        do { try t.file.write(contentsOf: bytes) } catch { return leave(t, .failed) }
+        do { try t.file.write(contentsOf: bytes) } catch { fault("file.write", error); return leave(t, .failed) }
         t.at += Int64(bytes.count); t.moved = Date()
         guard t.count(bytes.count) else { return leave(t, nil) }
         guard t.at == t.total else { return askFor(t) }

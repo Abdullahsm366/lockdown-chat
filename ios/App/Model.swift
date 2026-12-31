@@ -84,11 +84,12 @@ struct NodeState {
     var helpTime: Int64?
     /// What the lock of the app keeps, read once at the start.
     var lock: String?
+    var reports = ReportState()
     /// Changes with every database change, so an open conversation reads again.
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock, devices, link(merge: Bool), recovery }
+enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock, devices, link(merge: Bool), recovery, reports, report }
 enum Tab: Hashable { case radar, chats, help, hood, settings }
 
 @MainActor @Observable
@@ -142,6 +143,11 @@ final class AppModel {
 
     func scene(_ p: ScenePhase) {
         front = p == .active
+        Journal.shared?.front(front)
+        #if DEBUG
+        // Only in the program that the screen test runs, never in one for a phone
+        if front, CommandLine.arguments.contains("-crash") { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { fatalError() } }
+        #endif
         if p != .inactive { active(front) }
         // A keyboard lies above the curtain
         if !front, lock.isOn { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }

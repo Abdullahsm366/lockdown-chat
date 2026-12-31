@@ -17,6 +17,7 @@ struct RootView: View {
                 if m.state.off { OffBar().zIndex(1) } else if m.state.noWay { NoWayBar().zIndex(1) }
                 if m.folded, let v = m.state.call { CallBar(v: v).zIndex(1) }
                 DeviceBars().zIndex(1)
+                ProblemBar().zIndex(1)
                 if m.state.recording != nil && m.path.last != .recorded { RecordBar().zIndex(1) }
                 NavigationStack(path: $m.path) {
                     TabView(selection: $m.tab) {
@@ -36,6 +37,8 @@ struct RootView: View {
                         case .devices: DevicesView()
                         case .link(let merge): LinkPage(merge: merge)
                         case .recovery: RecoveryView()
+                        case .reports: ProblemsView()
+                        case .report: ReportView()
                         case .licenses: LicensesView()
                         case .legal(let w): LegalView(which: w)
                         case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)

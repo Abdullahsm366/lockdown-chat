@@ -43,6 +43,8 @@ public final class ServerClient: Link {
         /// The person has to be told what this server records, and has not agreed to it yet. Before joining, the connection ends here.
         public var record: (_ server: ServerInfo, RecordRule) -> Void = { _, _ in }
         public var path: (_ to: String, [PathLink]) -> Void = { _, _ in }
+        /// The answer to a problem report. Without a code it was taken.
+        public var report: (_ id: String, _ code: String?) -> Void = { _, _ in }
         public init() {}
     }
 
@@ -72,6 +74,13 @@ public final class ServerClient: Link {
     private var backoff: [String: Double] = [:]
     private var hadGrants = false
     private var canHide = false, knowsDevices = false
+    /// Nil when this server takes no problem reports. Otherwise, whether its owner passes them on to the project's website now.
+    public private(set) var reports: Bool?
+    public func send(_ r: Report, site: Bool) -> Bool {
+        guard ready, !closed, !linksOnly, reports != nil else { return false }
+        tx(["t": "report", "site": site, "report": r.json])
+        return true
+    }
     /// An attempt to link two devices. On its own connection, or on the ordinary one of the device that has the account.
     private weak var linking: Linking?
     private let linksOnly: Bool
@@ -200,6 +209,8 @@ public final class ServerClient: Link {
             engine.devices.handle(o)
             if let seq = o.int("seq") { store.setCursor(serverId, Self.devs, seq) }
             events.changed()
+        case "report.ok": events.report(o.str("id"), nil)
+        case "report.no": events.report(o.str("id"), o.str("code"))
         case "devs.ok": engine.devices.taken(o.int("n"))
         case "members":
             store.atomically {
@@ -304,6 +315,7 @@ public final class ServerClient: Link {
             if let l = engine.devices.login { auth["devs"] = l }
         }
         canHide = (o.int("hide") ?? 0) >= 1
+        if let r = o["rep"] as? JSON, (r.int("v") ?? 0) >= 1 { reports = r.bool("site") }
         if engine.hidden {
             // An older server would show me to everyone. The person decides.
             guard canHide else { fatalCode = "cannot_hide"; return finish(nil) }

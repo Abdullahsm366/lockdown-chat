@@ -4,7 +4,14 @@ import SwiftUI
 struct LockdownChatApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
-    @State private var model = AppModel()
+    @State private var model: AppModel
+
+    init() {
+        // First of all, because opening the database can already fail
+        Journal.shared = Journal(URL.applicationSupportDirectory.appending(path: "Problems/journal.json"), Node.made)
+        Crashes.shared.start()
+        _model = State(initialValue: AppModel())
+    }
 
     var body: some Scene {
         WindowGroup {

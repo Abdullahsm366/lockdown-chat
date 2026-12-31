@@ -58,7 +58,7 @@ final class Lan {
             case .ready: if self.denied { self.denied = false; self.changed(false) }
             case .waiting(let e), .failed(let e):
                 // -65570 is the system's "policy denied"
-                if case .dns(let code) = e, code == -65570, !self.denied { self.denied = true; self.changed(false) }
+                if case .dns(let code) = e, code == -65570, !self.denied { self.denied = true; self.changed(false) } else if case .failed = s, !self.denied { fault("lan.browse", e) }
             default: break
             }
         }

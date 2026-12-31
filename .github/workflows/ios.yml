@@ -75,3 +75,9 @@ jobs:
         with:
           name: LockdownChat-unsigned
           path: ${{ runner.temp }}/ipa/LockdownChat-unsigned.ipa
+      # Turns the places in a crash report of this very build into lines of the source
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LockdownChat-dSYM
+          path: ${{ runner.temp }}/dd/Build/Products/Release-iphoneos/LockdownChat.app.dSYM
+          if-no-files-found: error
