@@ -304,7 +304,7 @@
 "offer_words" = "Add a few words (optional)";
 "offers" = "Offers of help";
 "offers_none" = "No offers of help yet";
-"offline_call" = "Not on the neighborhood network now. Calls need it";
+"offline_call" = "Cannot be reached now. A call needs a home computer or the same Wi‑Fi.";
 "offline_hint" = "Scan the code on the home computer. Without a server, messages reach people on the same Wi‑Fi and people nearby over Bluetooth.";
 "on_network" = "Servers on your network";
 "online_count" = "Others on this server: %1$@";
@@ -491,7 +491,7 @@
 "who_title" = "Who can write to me?";
 "way_b" = "Choose the ways your phone uses. One that is off does not send, receive or search. Your choice is kept.";
 "way_hidden" = "Hidden mode keeps it off.";
-"way_less" = "The fewer ways are on, the less messages and requests for help, also for rescue, reach you. Calls, pictures and files need the way through a server.";
+"way_less" = "The fewer ways are on, the less messages and requests for help, also for rescue, reach you. Calls, pictures and files need a home server or the same Wi‑Fi. Bluetooth is too slow for them.";
 "way_nobody" = "No phone is connected over it now";
 "way_none" = "Every way to connect is off. Tap to choose one.";
 "way_now" = "Connected now: %1$@";
