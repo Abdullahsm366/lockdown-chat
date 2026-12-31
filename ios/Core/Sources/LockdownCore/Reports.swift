@@ -167,8 +167,10 @@ public struct Report: Equatable {
         if !p.model.isEmpty { h["model"] = p.model }
         if ["arm64", "arm", "x64", "x86"].contains(p.arch) { h["arch"] = p.arch }
         self.id = id; head = h
-        self.note = Self.noted(note)
-        func size(_ f: [Fault]) -> Int { encode(Self.json(h, self.note, f)).count }
+        let words = Self.noted(note)
+        self.note = words
+        let head = h
+        func size(_ f: [Fault]) -> Int { encode(Self.json(head, words, f)).count }
         var some = Array(all.prefix(Self.mostFaults))
         // Some room is left, because another program may write the same content a little longer
         if size(some) > Self.mostBytes - 1000 { some = some.map { $0.cut(15) } }
