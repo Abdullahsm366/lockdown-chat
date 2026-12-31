@@ -116,8 +116,8 @@ public struct Merge: Equatable {
 
 /// One side of linking two devices. N is the new one and P the one with the account. Each step is taken once and in order,
 /// and any fault ends it.
-final class LinkEnd {
-    enum Use: String { case link, merge, move }
+public final class LinkEnd {
+    public enum Use: String { case link, merge, move }
     enum Step: Int { case dead, start, committed, chosen, shown, proved, open }
     struct Fault: Error {}
     struct Reveal { let e: Data, id: Data, r: Data }
