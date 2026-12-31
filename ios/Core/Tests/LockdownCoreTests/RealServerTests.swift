@@ -216,6 +216,68 @@ final class RealServerTests: XCTestCase {
         try wait("not connected") { a.ended?.end == .offline }
     }
 
+    /// Links `new` to `main` through the server, as two people with both screens before them would.
+    private func link(_ main: P, _ new: P, _ use: LinkEnd.Use, scan: Bool) throws {
+        try wait("the server knows the devices") { main.engine.devices.own.list != nil }
+        let info = try XCTUnwrap(queue.sync { main.ready }), id = try XCTUnwrap(info.id)
+        let l = try queue.sync { try main.engine.devices.link(use, isNew: false, server: id, typed: nil, label: "First") }
+        queue.sync { main.client!.link(l) }
+        let typed = try XCTUnwrap(LinkCode.from(scan ? l.qr : l.code.spoken))
+        let n = try queue.sync { try new.engine.devices.link(use, isNew: true, server: id, typed: typed, label: "Second") }
+        let only = queue.sync { () -> ServerClient in
+            let c = ServerClient(new.engine, info, queue: queue, card: { new.card }, linking: n, events: .init())
+            c.connect()
+            return c
+        }
+        defer { queue.sync { only.close() } }
+        try wait("the digits") { l.asksDigits && n.digits != nil }
+        try wait("they are right") { l.type(n.digits!) }
+        if !scan {
+            try wait("digits the other way") { n.asksDigits && l.step == .reply && l.digits != nil }
+            XCTAssertTrue(queue.sync { n.type(l.digits!) })
+        }
+        try wait("it asks") { n.step == .confirm }
+        XCTAssertEqual(queue.sync { n.name }, "Sara")
+        queue.sync { n.agree() }
+        try wait("both are done") { l.step == .done && n.step == .done }
+    }
+
+    func testTwoDevicesOfOnePerson() throws {
+        let main = P("Sara", queue), new = P("Tablet", queue), friend = P("Badr", queue)
+        main.connect(); friend.connect()
+        try wait("connected") { main.ready != nil && friend.ready != nil }
+        try link(main, new, .link, scan: false)
+        new.connect()
+        try wait("the new device is in") { new.ready != nil && new.engine.devices.account == main.me.id && new.store.card(friend.me.id) != nil }
+        try wait("the friend knows both") { friend.store.list(main.me.id)?.has(new.me.id) == true }
+
+        _ = queue.sync { friend.engine.send(main.me.id, "to both") }
+        try wait("it reaches both") { main.theirs(friend.me.id) == ["to both"] && new.theirs(friend.me.id) == ["to both"] }
+        _ = queue.sync { new.engine.send(friend.me.id, "from the second") }
+        try wait("it comes from the person") { friend.theirs(main.me.id) == ["from the second"] }
+        try wait("the first shows it as mine") { main.store.messages(friend.me.id).contains { $0.mine && $0.text == "from the second" } }
+
+        queue.sync { main.engine.devices.remove(new.me.id) }
+        try wait("removed") { new.engine.devices.isRemoved && friend.store.list(main.me.id)?.has(new.me.id) == false }
+        _ = queue.sync { friend.engine.send(main.me.id, "to the first") }
+        try wait("only the first gets it") { main.theirs(friend.me.id) == ["to both", "to the first"] }
+        Thread.sleep(forTimeInterval: 1)
+        queue.sync { XCTAssertEqual(new.theirs(friend.me.id).filter { $0 == "to the first" }, []); XCTAssertEqual(friend.notices + main.notices, []) }
+    }
+
+    func testTwoAccountsBeginToBecomeOne() throws {
+        let stays = P("Sara", queue), goes = P("Old", queue)
+        stays.connect(); goes.connect()
+        try wait("connected") { stays.ready != nil && goes.ready != nil && goes.engine.devices.own.list != nil }
+        try link(stays, goes, .merge, scan: true)
+        try wait("both wait") { stays.engine.devices.waiting.count == 1 && goes.engine.devices.waiting.count == 1 }
+        XCTAssertFalse(queue.sync { goes.engine.devices.isLinked }, "nothing changes yet")
+        // The account that would go can stop it, and the other hears it from the server
+        queue.sync { goes.engine.devices.stopMerge(goes.me.id) }
+        try wait("stopped for both") { stays.engine.devices.waiting.isEmpty && goes.engine.devices.waiting.isEmpty && stays.engine.devices.own.list?.devices.isEmpty == true }
+        queue.sync { XCTAssertEqual(stays.notices + goes.notices, []) }
+    }
+
     func testFilesAndVoice() throws {
         let a = P("Sara", queue), b = P("Badr", queue)
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

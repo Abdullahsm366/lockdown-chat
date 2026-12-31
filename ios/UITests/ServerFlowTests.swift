@@ -167,7 +167,7 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["devAdd"].waitForExistence(timeout: 10)); shot("44-devices")
         tap(app.buttons["devAdd"], "link a device"); prove()
         tap(app.buttons["linkShow"], "show a code")
-        XCTAssertTrue(app.staticTexts["linkProblem"].waitForExistence(timeout: 20)); shot("45-link-old-server"); back()
+        XCTAssertTrue(app.staticTexts["linkCodeShown"].waitForExistence(timeout: 20)); XCTAssertFalse(app.staticTexts["linkProblem"].exists); shot("45-link-code"); back()
         tap(app.buttons["merge"], "join two accounts"); prove()
         tap(app.buttons["mergeGoes"], "the other stays"); shot("46-merge"); back(); back()
         app.swipeDown()
