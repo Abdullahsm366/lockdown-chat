@@ -179,4 +179,10 @@ final class PeopleTests: XCTestCase {
         XCTAssertFalse(t.has(short)); XCTAssertFalse(t.isGone(short), "one that does not fit is not thrown away")
         t.delete(n.blob); XCTAssertTrue(t.isGone(n))
     }
+
+    /// A record that holds more than this app explains is not agreed to by mistake.
+    func testAnUnknownRecord() {
+        for ok: Any? in [nil, NSNull(), ["v": 1, "days": 30] as JSON] { XCTAssertFalse(RecordRule.isStrange(ok)) }
+        for bad: Any? in [["v": 2, "days": 30] as JSON, ["v": 1] as JSON, "yes"] { XCTAssertTrue(RecordRule.isStrange(bad)) }
+    }
 }

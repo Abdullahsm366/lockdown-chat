@@ -178,7 +178,7 @@ final class HelpTests: XCTestCase {
         let net = Net(1), b = net.phones[0], x = try Identity.generate(now: net.clock), id = Bytes.hex(x.signPub)
         var rang: [Alarm] = []
         b.engine.onHelp = { rang.append($1) }
-        func come(_ c: String, _ n: Int, v: Int = 1, s: String = "open") throws { b.engine.receive(try state(x, "00000000000000\(10 + n)", v, s, at: net.clock + Int64(v), c: c).bytes, hops: 1, via: "server", from: nil) }
+        func come(_ c: String, _ n: Int, v: Int = 1, s: String = "open") throws { net.clock += 1; b.engine.receive(try state(x, "00000000000000\(10 + n)", v, s, at: net.clock, c: c).bytes, hops: 1, via: "server", from: nil) }
         try come("general", 1); try come("food", 2); try come("food", 2, v: 2); try come("medical", 2, v: 3); try come("rescue", 2, v: 4)
         XCTAssertEqual(rang, [.none, .silent, .none, .sound, .none])
         try come("rescue", 3); XCTAssertEqual(rang.last, .silent, "one an hour from somebody new")

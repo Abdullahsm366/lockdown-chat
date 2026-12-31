@@ -254,7 +254,8 @@ public final class Engine {
         if isRoom && !fromServer {
             if !allow(env.senderId, Self.roomPerMinute) { return .rejected }
             if store.card(env.senderId) == nil || store.isHeard(env.senderId) {
-                let room = request?.kind.isUrgent == true ? callers.take(from, now()) : newcomers.take(from, now())
+                // A flood from new people does not keep out a call from somebody known
+                let room = request?.kind.isUrgent == true ? !store.isNewcomer(env.senderId, t) || callers.take(from, now()) : newcomers.take(from, now())
                 if !room { return .rejected }
             }
         }

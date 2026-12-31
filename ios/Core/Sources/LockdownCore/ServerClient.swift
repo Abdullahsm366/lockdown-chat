@@ -11,6 +11,10 @@ public struct PathLink: Equatable { public let name: String, ms: Int }
 /// The owner of a server keeps a record of its members' calls and devices, for this many days. `v` changes when it holds more.
 public struct RecordRule: Equatable {
     public let v: Int, days: Int
+    /// The record this app explains to people. A server that keeps more is not joined.
+    static let known = 1
+    /// The server keeps a record that this app cannot explain.
+    static func isStrange(_ o: Any?) -> Bool { o != nil && !(o is NSNull) && RecordRule(o)?.v != known }
     init?(_ o: Any?) {
         guard let o = o as? JSON, let v = o.int("v"), let days = o.int("days"), v > 0, days > 0 else { return nil }
         self.v = Int(v); self.days = Int(days)
@@ -170,6 +174,7 @@ public final class ServerClient: Link {
         case "error": error(o)
         case "log" where ready:
             recording = nil
+            if RecordRule.isStrange(o["log"]) { fatalCode = "bad_version"; return finish(nil) }
             if let r = RecordRule(o["log"]) { if Self.agreed(store, serverId, r) { agree(r) } else { events.record(full, r) } }
             events.changed()
         case "ready":
@@ -276,6 +281,7 @@ public final class ServerClient: Link {
             guard canHide else { fatalCode = "cannot_hide"; return finish(nil) }
             auth["hide"] = true
         }
+        if RecordRule.isStrange(o["log"]) { fatalCode = "bad_version"; return finish(nil) }
         if let r = RecordRule(o["log"]) {
             guard Self.agreed(store, id, r) else { events.record(full, r); fatalCode = "record"; return finish(nil) }
             recording = r

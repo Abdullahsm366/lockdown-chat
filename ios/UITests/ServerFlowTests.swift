@@ -128,6 +128,10 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Bring tea"].waitForExistence(timeout: 20)); shot("11-chats")
         tap(app.tabBars.buttons["Settings"], "settings"); shot("12-settings")
         newPeople(sara)
+        back()
+        askingForHelp(badr, sara)
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
+        tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
         ownPicture(badr, sara)
     }
 
@@ -156,6 +160,28 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
         tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
         XCTAssertTrue(app.staticTexts["On the neighborhood network"].waitForExistence(timeout: 40), "connected again after hidden mode")
+    }
+
+    /// Badr needs water. Then Sara calls for rescue, he offers to come, and she ends it.
+    private func askingForHelp(_ badr: Peer, _ sara: String) {
+        _ = badr.sync { badr.engine.ask(.water, place: "House 31", details: "Drinking water for a family", people: 6) }
+        tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Requests'")).firstMatch, "requests tab")
+        tap(app.buttons["help.water"], "the water request"); Thread.sleep(forTimeInterval: 1); shot("21-help-other")
+        XCTAssertTrue(app.buttons["offerHelp"].isEnabled); back()
+
+        tap(app.buttons["askHelp"], "ask"); XCTAssertTrue(app.buttons["pick.rescue"].waitForExistence(timeout: 10)); shot("22-help-pick")
+        app.buttons["pick.rescue"].tap()
+        tap(app.buttons["Trapped inside"], "a few words"); tap(app.textFields["helpPlace"], "place"); app.textFields["helpPlace"].typeText("House 14")
+        shot("23-help-form"); tap(app.buttons["publishHelp"], "publish")
+        let mine = { badr.store.helps(Int64(Date().timeIntervalSince1970 * 1000), me: badr.me.id).first { $0.owner == sara } }
+        wait("the call reaches Badr") { badr.sync { mine()?.place == "House 14" && mine()?.kind == .rescue } }
+        Thread.sleep(forTimeInterval: 1); shot("24-help-mine")
+        _ = badr.sync { badr.engine.offer(mine()!.id, minutes: 10, "I have a ladder") }
+        tap(app.buttons["theyCome"], "the offer"); wait("everyone sees it") { badr.sync { mine()?.state == .helped && mine()?.minutes == 10 } }
+        Thread.sleep(forTimeInterval: 1); shot("25-help-coming")
+        tap(app.buttons["finishHelp"], "finish"); wait("the end reaches Badr") { badr.sync { mine()?.isFinal == true && mine()?.place == "" } }
+        back(); Thread.sleep(forTimeInterval: 1); shot("26-help-list")
+        tap(app.buttons["helpSounds"], "sounds"); Thread.sleep(forTimeInterval: 1); shot("27-help-sounds"); back()
     }
 
     private func voiceAndFiles(_ badr: Peer, _ sara: String) {
