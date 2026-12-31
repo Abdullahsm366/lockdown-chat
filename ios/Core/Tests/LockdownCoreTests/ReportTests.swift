@@ -56,6 +56,9 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(new.entries, []); XCTAssertFalse(new.asks)
         new.add(fault(3)); new.flush()
         XCTAssertEqual(Journal(file, made).entries.count, 1)
+        try encode(["entries": [["event": fault(4, day: "2020-01-01").json, "made": made.json]]]).write(to: file)
+        let old = Journal(file, made); old.tidy(); old.flush()
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("2020-01-01"), "gone from the file")
         new.erase(); new.flush()
         XCTAssertEqual(Journal(file, made).entries, [])
     }
@@ -130,13 +133,13 @@ final class ReportTests: XCTestCase {
         now += 3_600_000; XCTAssertNil(q.next(home), "the pause doubles")
         now += 3_600_000; XCTAssertNotNil(q.next(home)); q.answered("wrong", nil); XCTAssertEqual(q.waiting, [WaitingReport(server: "Home", later: true)])
         q.answered(r.id, nil); XCTAssertEqual(q.waiting, []); XCTAssertEqual(q.sent.map(\.id), [r.id]); XCTAssertEqual(q.sent, [SentReport(id: r.id, day: Fault.day(Date(timeIntervalSince1970: Double(now) / 1000)), server: "Home", refused: false)])
-        now += 91 * 86_400_000; XCTAssertEqual(q.sent, [])
+        now += 91 * 86_400_000; XCTAssertEqual(q.sent, []); XCTAssertNotNil(store["reports:sent"]); q.tidy(); XCTAssertNil(store["reports:sent"])
 
         for i in 0..<12 { q.send(try XCTUnwrap(Report(phone, [Entry(fault(i), made)])), [], to: home, site: true) }
         XCTAssertEqual(q.waiting.count, 10)
         let bad = try XCTUnwrap(q.next(home)); q.answered(bad.report.id, "bad_report")
         XCTAssertEqual(q.waiting.count, 9); XCTAssertEqual(q.sent.last?.id, bad.report.id); XCTAssertEqual(q.sent.last?.refused, true)
-        now += 31 * 86_400_000; XCTAssertEqual(q.waiting, [])
+        now += 31 * 86_400_000; XCTAssertEqual(q.waiting, []); q.tidy(); XCTAssertNil(store["reports"])
     }
 
     func testReportsByThemselves() throws {

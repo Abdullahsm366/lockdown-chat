@@ -88,6 +88,7 @@ final class Node {
         }
         failed = false; told = false
         reports = Reports(store, Self.phone) { [unowned self] in self.now() }
+        reports.tidy(); Journal.shared?.tidy()
         Journal.shared?.changed = { [weak self] in self?.on { $0.publish() } }
         store.cleanup(now())
         Media.clean()
@@ -276,7 +277,7 @@ final class Node {
     private func lived(_ from: String, _ data: Data) { if !ptt.onLive(from, data) { calls.onLive(from, data) } }
 
     private func housekeeping() {
-        queue.asyncAfter(deadline: .now() + 3600) { if self.engine != nil { self.store.cleanup(self.now()); self.files.sweep(self.inUse); self.rotate(); self.engine.devices.tidy(); self.report(); self.touch() }; self.housekeeping() }
+        queue.asyncAfter(deadline: .now() + 3600) { if self.engine != nil { self.store.cleanup(self.now()); self.files.sweep(self.inUse); self.rotate(); self.engine.devices.tidy(); self.reports.tidy(); Journal.shared?.tidy(); self.report(); self.touch() }; self.housekeeping() }
     }
 
     private func rotate() {

@@ -315,6 +315,8 @@ public final class Journal: @unchecked Sendable {
     func flush() { disk.sync {} }
 
     func add(_ f: Fault) { lock.withLock { load(); put(Entry(f, made)); save() } }
+    /// What is too old goes from the file too.
+    public func tidy() { lock.withLock { load(); let n = all.count; all.removeAll { $0.fault.day < first }; if all.count != n { save() } } }
     /// What the system says about earlier crashes and hangs.
     public func noticed(_ list: [Entry]) {
         lock.withLock {
@@ -363,7 +365,7 @@ public struct WaitingReport: Equatable { public let server: String, later: Bool 
 /// Everything about reports except the journal: what the person chose, what is on its way and what was sent. Runs on the engine's queue.
 /// It lies in the encrypted database, because a note can hold anything.
 public final class Reports {
-    static let most = 10, keep: Int64 = 30 * 86_400_000, keepSent: Int64 = 90 * 86_400_000, firstWait: Int64 = 3_600_000, lastWait: Int64 = 86_400_000
+    static let most = 10, keepWaiting: Int64 = 30 * 86_400_000, keepSent: Int64 = 90 * 86_400_000, firstWait: Int64 = 3_600_000, lastWait: Int64 = 86_400_000
     /// It goes to the server that the person approved, and to no other.
     struct Item { let report: Report, site: Bool, server: String, name: String, at: Int64; var next: Int64 = 0, wait = firstWait }
 
@@ -396,7 +398,7 @@ public final class Reports {
     var items: [Item] {
         get {
             list("reports").compactMap { o in
-                guard let r = Report(saved: Data(o.str("report").utf8)), let at = o.int("at"), abs(now() - at) < Self.keep else { return nil }
+                guard let r = Report(saved: Data(o.str("report").utf8)), let at = o.int("at"), abs(now() - at) < Self.keepWaiting else { return nil }
                 return Item(report: r, site: o.bool("site"), server: o.str("server"), name: o.str("name"), at: at, next: o.int("next") ?? 0, wait: o.int("wait") ?? Self.firstWait)
             }
         }
@@ -407,7 +409,13 @@ public final class Reports {
         let first = Fault.day(Date(timeIntervalSince1970: Double(now() - Self.keepSent) / 1000))
         return list("reports:sent").map { SentReport(id: $0.str("id"), day: $0.str("day"), server: $0.str("server"), refused: $0.bool("refused")) }.filter { $0.day >= first }
     }
-    public func isWaiting(_ id: String) -> Bool { items.contains { $0.report.id == id } }
+    /// What is too old goes from the database too.
+    public func tidy() {
+        let i = items, s = sent
+        if i.count != list("reports").count { items = i }
+        if s.count != list("reports:sent").count { keep(s) }
+    }
+    private func keep(_ all: [SentReport]) { put("reports:sent", all.map { ["id": $0.id, "day": $0.day, "server": $0.server, "refused": $0.refused] }) }
     public func clear() { items = []; draft = nil }
 
     /// The person approved it for this server. What it tells is not told again.
@@ -438,7 +446,7 @@ public final class Reports {
         switch code {
         case nil, "bad_report":
             items.removeAll { $0.report.id == id }
-            put("reports:sent", (sent.filter { $0.id != id } + [SentReport(id: id, day: today, server: i.name, refused: code != nil)]).map { ["id": $0.id, "day": $0.day, "server": $0.server, "refused": $0.refused] })
+            keep(sent.filter { $0.id != id } + [SentReport(id: id, day: today, server: i.name, refused: code != nil)])
         default: items = items.map { var x = $0; if x.report.id == id { x.next = now() + x.wait; x.wait = min(x.wait * 2, Self.lastWait) }; return x }
         }
     }

@@ -49,7 +49,7 @@ final class ServerFlowTests: XCTestCase {
     override func record(_ issue: XCTIssue) {
         if issue.compactDescription.contains("Failed to get screenshot") { print("no picture: \(issue.compactDescription)"); return }
         // One test makes it crash
-        if crashing, issue.compactDescription.contains("crashed") { print("as it should: \(issue.compactDescription)"); return }
+        if issue.compactDescription.contains("crashed"), crashing { print("as it should: \(issue.compactDescription)"); return }
         super.record(issue)
     }
     private func shot(_ name: String) {
@@ -177,7 +177,8 @@ final class ServerFlowTests: XCTestCase {
     private func reporting() {
         crashing = true
         app.terminate(); app.launchArguments = ["-crash"]; app.launch()
-        wait("it crashed", seconds: 40) { app.state == .notRunning }
+        // The test hears of a crash late, and asking about the app before that is an error
+        Thread.sleep(forTimeInterval: 20)
         app.launchArguments = []; app.launch(); crashing = false
         XCTAssertTrue(app.buttons["problemSee"].waitForExistence(timeout: 30), "it asks after a crash"); shot("47-asked")
         app.buttons["problemSee"].tap()
