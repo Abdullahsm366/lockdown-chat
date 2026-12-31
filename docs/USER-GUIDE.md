@@ -35,24 +35,24 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Version 0.7.0 was tried on that PC with test data from 0.6.0: the members and private messages were kept after encryption and after a restart, and the recovery code opened the data. Version 0.8.0 was tried on Linux and on that PC with test data from 0.7.0: the members and messages were kept, and a rescue request went through to its end. Version 0.12.0 was tried on Linux, also with 50 servers and 500 simulated phones on one computer, and was updated from 0.6.0 with test data. It has no result from a real Windows PC yet. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Version 0.7.0 was tried on that PC with test data from 0.6.0: the members and private messages were kept after encryption and after a restart, and the recovery code opened the data. Version 0.8.0 was tried on Linux and on that PC with test data from 0.7.0: the members and messages were kept, and a rescue request went through to its end. Version 0.12.0 was tried on Linux, also with 50 servers and 500 simulated phones on one computer, and was updated from 0.6.0 with test data. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
-| Messages from a computer, with Lockdown Chat for Windows | New in version 0.12.0. A program of its own, for Windows only so far. Tried on Linux between simulated computers with an imitated microphone and camera, and the Windows program under Wine. No result from a real Windows PC, a real phone or real Bluetooth yet. The last part of section 6 has the details |
+| Messages from a computer, with Lockdown Chat for Windows | New in version 0.12.0. A program of its own, for Windows only so far. Tried on Linux between simulated computers with an imitated microphone and camera, and the Windows program under Wine. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed, such as calls or Bluetooth. The last part of section 6 has the details |
 | Lock for the control page | New in server 0.10.1, and off until you turn it on. Tried in a browser with a simulated fingerprint reader. Not tried with real Windows Hello or Touch ID |
 | Updating the server without internet | Works. Tried on Linux between two servers, and on a real Windows PC from 0.5.0 to 0.5.1 and from 0.7.0 to 0.8.0. Not tried on a Mac |
 | Help and rescue requests | New in server 0.8.0, in the browser page. Tried on one real Windows PC and on linked servers on one computer, not in a real neighbourhood. Also in the Android app from 0.5.0, tried on an emulator |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
-| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server, but not yet straight between two phones. No result from a real phone yet. The browser cannot record |
+| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server, but not yet straight between two phones. No separate result from a real phone yet. The browser cannot record |
 | Finding and joining Wi-Fi networks from the control page | The search found a network on a real Windows PC. Joining was tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, from the computer and from the Android app, and needs an extra device. Tried with imitated devices, not real ones |
-| Android app | In development. This guide describes version 0.8.0. There is no public download yet. It was tried on an Android 15 emulator. An earlier version worked directly between two real phones. There is no result for 0.8.0 on a real phone yet |
+| Android app | In development. This guide describes version 0.8.0. There is no public download yet. It was tried on an Android 15 emulator. An earlier version worked directly between two real phones. The project's owner tried 0.8.0 on their own devices and reports that it works. The report is general, so single features are not confirmed |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
 | iPhone app | A test version, 0.4.7, in English only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
-| Voice and video calls | In the Android app and in Lockdown Chat for Windows, between two people on the neighbourhood network. A voice call was tried on the emulator, and 30 seconds of video and voice outside it. Not tried between two real phones |
+| Voice and video calls | In the Android app and in Lockdown Chat for Windows, between two people on the neighbourhood network. A voice call was tried on the emulator, and 30 seconds of video and voice outside it. No separate result between two real phones |
 
 No independent expert has reviewed the encryption. Do not rely on this software alone if exposure of your messages would put you or others in danger.
 
@@ -588,7 +588,7 @@ What you say and write is never recorded, and the server cannot read it.
 
 New in version 0.12.0. Lockdown Chat is a program of its own for writing to people from a computer, with a large screen and a keyboard. It has an account of its own and does not need a server on that computer. It is for Windows only so far. On a Mac or Linux, open the chat page in the browser, as on a phone.
 
-> Tried on Linux in Chromium, between simulated computers: joining, a message request, answers, a picture, a help request, the lock, calls with sound and video, voice messages and linking. The microphone and camera were imitated. The Windows program was tried under Wine. Not yet tried on a real Windows PC, with a real phone, in Firefox, with real Bluetooth, or with a real Wi-Fi search. Some of it may not work on your computer.
+> Tried on Linux in Chromium, between simulated computers: joining, a message request, answers, a picture, a help request, the lock, calls with sound and video, voice messages and linking. The microphone and camera were imitated. The Windows program was tried under Wine. The project's owner tried the program on their own devices and reports that it works. The report is general, so single features are not confirmed. There is no separate result for calls with a real phone, Firefox, real Bluetooth, or a real Wi-Fi search. Some of it may not work on your computer.
 
 **Install it**
 
@@ -637,11 +637,11 @@ New in version 0.12.0. Lockdown Chat is a program of its own for writing to peop
 - When the connection gets weak, the picture goes first and then the sound. You can write to each other all the time, and what stopped comes back by itself.
 - A call needs a server that both of you are connected to, and a browser that can encode sound and pictures itself, such as Chrome or Edge. If yours cannot, the page says so.
 - If a call comes while no page is open, the program opens one. It has to be running. If the page is locked, unlock it to answer.
-- You cannot call someone who uses the page in a phone's browser. Calls between this program and a real phone have not been tried yet.
+- You cannot call someone who uses the page in a phone's browser. Calls between this program and a real phone have no separate result yet.
 
 **On the same computer as the server.** Lockdown Server and Lockdown Chat run side by side. You can close or delete either one without the other. The computer has one Bluetooth and one hotspot, and they belong to the server while it runs. It passes your messages on. When the server is closed, Lockdown Chat uses them itself.
 
-**Updates.** Lockdown Chat gets a new version from the server that it is connected to, and installs it only when you agree. You can also close it with **Close the program** and put the new file in place of the old one. Your account and messages stay. We have not tried an update through a server with this program yet.
+**Updates.** Lockdown Chat gets a new version from the server that it is connected to, and installs it only when you agree. You can also close it with **Close the program** and put the new file in place of the old one. Your account and messages stay. An update of this program through a server has no separate result yet.
 
 **One account on several computers.** You can link up to four more computers to an account. New messages arrive on all of them, and what you write on any of them goes out in your name. A phone can be one of them, with Android app 0.8.0 or later or iPhone app 0.4.6 or later (section 7). The server needs version 0.11.0 or later.
 
@@ -686,7 +686,7 @@ New in version 0.12.0. Lockdown Chat is a program of its own for writing to peop
 
 ## 7. The phone app
 
-> **There is no public download of the app yet. Until there is, use the browser page.** This section describes version 0.8.0, with a short part about the iPhone at the end. It has no result from a real phone yet. On an emulator, 0.8.0 was installed over 0.7.0 and kept a chat. Linked with an earlier version of the computer program, it exchanged messages, old messages, files and a voice call, a device was removed, an account came back with its recovery code, and joining two accounts was begun and stopped. Not tried: linking with Lockdown Chat 0.12.0, and a join that runs its 72 hours. In 0.7.0 two emulated phones without a server made a voice call and exchanged a picture and a 14 MB file, which went on after a break. The lock of 0.6.0 opened there with the number and with a simulated fingerprint. With 0.5.1 a help request went from publishing to finishing there with server 0.8.0, and stopping sent nothing until it was turned on again. With 0.4.0 these worked there too: a voice message, a picture and a voice call. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **There is no public download of the app yet. Until there is, use the browser page.** This section describes version 0.8.0, with a short part about the iPhone at the end. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed. On an emulator, 0.8.0 was installed over 0.7.0 and kept a chat. Linked with an earlier version of the computer program, it exchanged messages, old messages, files and a voice call, a device was removed, an account came back with its recovery code, and joining two accounts was begun and stopped. No separate result yet: linking with Lockdown Chat 0.12.0, and a join that runs its 72 hours. In 0.7.0 two emulated phones without a server made a voice call and exchanged a picture and a 14 MB file, which went on after a break. The lock of 0.6.0 opened there with the number and with a simulated fingerprint. With 0.5.1 a help request went from publishing to finishing there with server 0.8.0, and stopping sent nothing until it was turned on again. With 0.4.0 these worked there too: a voice message, a picture and a voice call. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no separate results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
 It needs Android 8 or later. It adds to the browser page: notifications, your position in a help request, Bluetooth, the radar, relaying neighbours' messages, calls, push to talk, and ways to connect that need no computer.
 
@@ -707,7 +707,7 @@ New in 0.8.0: one account on several devices, a recovery code for your account, 
 
 If you have an earlier version, install the new one over it. Your messages and your server stay. Updating this way worked on the emulator. The first start encrypts your old messages and files.
 
-**From phone to phone:** **Settings** has the button **Send the app to a phone nearby**. Choose Quick Share or Bluetooth. Both work without internet. This has not been tried between two real phones.
+**From phone to phone:** **Settings** has the button **Send the app to a phone nearby**. Choose Quick Share or Bluetooth. Both work without internet. This has no separate result between two real phones.
 
 **Prepare the phone before an outage.** On 30 September 2026 Google began checking the identity of app developers in Brazil, Indonesia, Singapore and Thailand, and [plans to widen this in 2027](https://android.gadgethacks.com/news/google-android-sideloading-restrictions-sept-30-explained/). Directly downloaded APK files are not covered at present. If your phone blocks them later, allowing them goes [through the developer options with a 24-hour wait](https://www.androidauthority.com/google-android-advanced-flow-sideloading-rollout-begins-3700073/). An emergency leaves no time for that.
 
@@ -879,7 +879,7 @@ This is new in version 0.5.0. The **Requests** tab, in the middle, shows the req
 - **Hide this request for me** removes one request from your phone only.
 - If the phone's date looks wrong, the app asks you for the time before it publishes, because a request with a wrong time could be refused.
 
-This was tried on an emulator with the server, from publishing to finishing. The sound of the alarm and the position have no results from a real phone yet.
+This was tried on an emulator with the server, from publishing to finishing. The sound of the alarm and the position have no separate results from a real phone yet.
 
 ### If the server keeps a record
 
@@ -906,7 +906,7 @@ It works like a walkie-talkie between two people in a private chat. It does not 
 - After the phone restarts, open the app once to listen again. A notification reminds you.
 - The receiver can change the playback speed of a clip. People in the browser can play clips but not record them.
 
-This was tried between two emulated phones only. How fast the sound arrives, and how good it is on a real phone, are not known yet.
+The only separate result for this is from two emulated phones. How fast the sound arrives, and how good it is on a real phone, are not known yet.
 
 ### Pictures, videos and files
 
@@ -935,7 +935,7 @@ The **+** button beside the message box opens a menu: **Take a photo**, **Record
 2. Enter the network's name and password, because Android does not let the app read the saved one. Or tap **Take it from a picture of a code** and choose a screenshot of the sharing screen in your phone's Wi-Fi settings.
 3. Tap **Show QR code** so that someone beside you can scan it with any phone's camera, even without this app. Or tap **Send to** and the person gets it encrypted, with a **Join** button.
 
-Whoever gets the password, or takes a picture of the code, can pass it on. The only way to take it back is to change it in the router. Joining from the code has not been tried on a real phone.
+Whoever gets the password, or takes a picture of the code, can pass it on. The only way to take it back is to change it in the router. Joining from the code has no separate result on a real phone.
 
 ### The Network tab
 
@@ -1148,7 +1148,7 @@ You can choose a lower level yourself, for example to save battery. Under the le
 
 From Android 0.4.0, a call does not end when a phone changes to another Wi-Fi, or to another server of the neighbourhood. On the emulator the connection came back 7 to 17 seconds after the Wi-Fi did.
 
-> **Calls have no result between two real phones yet.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. A voice call without a server worked between two emulators in 0.7.0. A video call without a server, and a call over Wi-Fi Direct, have not been tried. Sound quality, the return of sound after a break, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
+> **Calls have no separate result between two real phones yet.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. A voice call without a server worked between two emulators in 0.7.0. A video call without a server, and a call over Wi-Fi Direct, have not been tried. Sound quality, the return of sound after a break, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
 
 ## 9. Link the computers of a neighbourhood
 
