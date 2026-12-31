@@ -6,10 +6,11 @@ import XCTest
 final class PhoneLanTests: XCTestCase {
     private final class Phone {
         let q = DispatchQueue(label: "phone"), net = MeshTests.Net(1), p: MeshTests.Net.Phone, lan: PhoneLan
-        init() {
+        init(seals: Bool = true) {
             let p = net.phones[0], net = net
             self.p = p
             lan = PhoneLan(q, p.engine, label: "lan", host: .init(card: { p.card }, now: { net.clock }, mayJoin: { _ in true }, changed: { _ in }))
+            lan.seals = seals
             q.sync { lan.start() }
         }
         func on<T>(_ b: () -> T) -> T { q.sync(execute: b) }
@@ -27,6 +28,7 @@ final class PhoneLanTests: XCTestCase {
         let port = b.port
         a.on { a.lan.dial("127.0.0.1", port) }
         wait("they know each other") { a.on { a.lan.people.map(\.id) } == [b.p.me.id] && b.on { b.lan.people.map(\.id) } == [a.p.me.id] }
+        XCTAssertTrue(a.on { a.lan.isSealed(b.p.me.id) } && b.on { b.lan.isSealed(a.p.me.id) })
         let m = a.on { a.p.engine.send(b.p.me.id, "no computer here")! }
         wait("it arrives") { b.on { b.p.texts(a.p.me.id) } == ["no computer here"] }
         wait("the receipt comes back") { a.on { a.p.store.message(m.key)?.status } == .delivered }
@@ -51,6 +53,8 @@ final class PhoneLanTests: XCTestCase {
         c.start(queue: q)
         c.send(content: Data("LDS1".utf8) + Data(repeating: 0, count: 8), completion: .contentProcessed { _ in })
         q.sync { read() }
+        // A called phone waits for the first word, which here is that of an older app
+        c.send(content: PhoneLan.record(0, Data([1]) + Data(count: 32)), completion: .contentProcessed { _ in })
         // Hello, then a frame with the first word of the session: type 1 and 32 bytes
         wait("hello and the first frame") { q.sync { got.count >= 12 + 5 + 33 } }
         let mine = a.on { a.lan.token }
@@ -59,6 +63,52 @@ final class PhoneLanTests: XCTestCase {
         c.send(content: Data([0, 0, 4, 0, 1]), completion: .contentProcessed { _ in })
         wait("it hangs up") { q.sync { closed } }
         c.cancel()
+    }
+
+    /// The first version of this link knows nothing of sealing. Both ways round, messages still go.
+    func testAnOlderAppStaysReachable() {
+        for olderCalls in [true, false] {
+            let a = Phone(seals: !olderCalls), b = Phone(seals: olderCalls)
+            wait("both listen") { a.port != 0 && b.port != 0 }
+            let port = b.port
+            a.on { a.lan.dial("127.0.0.1", port) }
+            wait("they know each other") { a.on { a.lan.people.map(\.id) } == [b.p.me.id] && b.on { b.lan.people.map(\.id) } == [a.p.me.id] }
+            XCTAssertFalse(a.on { a.lan.isSealed(b.p.me.id) } || b.on { b.lan.isSealed(a.p.me.id) })
+            _ = a.on { a.p.engine.send(b.p.me.id, "still here")! }
+            wait("it arrives") { b.on { b.p.texts(a.p.me.id) } == ["still here"] }
+            a.on { a.lan.stop() }; b.on { b.lan.stop() }
+        }
+    }
+
+    /// Made by the Android app.
+    func testTheSealMatchesTheVector() throws {
+        let v = try XCTUnwrap(decode(Data(contentsOf: XCTUnwrap(Bundle.module.url(forResource: "direct-vector", withExtension: "json")))))
+        func hex(_ k: String) -> Data { Bytes.unhex(v.str(k))! }
+        let seed = hex("callerSeed")
+        XCTAssertEqual(try Crypto.boxPublic(seed), hex("callerKey"))
+        let s = try LinkSeal.opened(seed, hex("answer"), callerHello: hex("callerHello"), hostHello: hex("hostHello"))
+        XCTAssertEqual(s.channel, hex("channel")); XCTAssertEqual(s.writes, hex("callerWrites")); XCTAssertEqual(s.reads, hex("hostWrites"))
+        XCTAssertEqual(PeerSession.proof(Data(repeating: 0x33, count: 32), s.channel), v.str("authText"))
+        var w = s
+        for r in try XCTUnwrap(v["records"] as? [JSON]) { XCTAssertEqual(try w.seal(UInt8(r.int("kind")!), XCTUnwrap(Bytes.unhex(r.str("content")))), Bytes.unhex(r.str("sealed"))) }
+    }
+    func testTheSealRefusesWhatWasChanged() throws {
+        let seed = Crypto.random(32), one = Crypto.random(12), two = Crypto.random(12), key = try Crypto.boxPublic(seed)
+        let (h, answer) = try LinkSeal.answer(key, callerHello: one, hostHello: two)
+        let c = try LinkSeal.opened(seed, answer, callerHello: one, hostHello: two)
+        XCTAssertEqual(c.channel, h.channel); XCTAssertEqual(c.writes, h.reads); XCTAssertNotEqual(c.writes, c.reads)
+        var from = c, to = h
+        let first = try from.seal(0, Data("one".utf8)), second = try from.seal(2, Data())
+        func body(_ r: Data) -> Data { r.part(5, r.count) }
+        var early = to; XCTAssertNil(early.open(body(second)), "out of order")
+        var bad = body(first); bad[bad.startIndex] ^= 1; XCTAssertNil(to.open(bad))
+        let got = to.open(body(first)); XCTAssertEqual(got?.0, 0); XCTAssertEqual(got?.1, Data("one".utf8))
+        XCTAssertNil(to.open(body(first)), "repeated")
+        let empty = to.open(body(second)); XCTAssertEqual(empty?.0, 2); XCTAssertEqual(empty?.1.count, 0)
+        // Another greeting gives another channel, and then nothing opens
+        var other = try LinkSeal.opened(seed, answer, callerHello: two, hostHello: two)
+        XCTAssertNotEqual(other.channel, h.channel); XCTAssertNil(other.open(body(first)))
+        XCTAssertFalse(PhoneLan.fits(8, 1215)); XCTAssertFalse(PhoneLan.fits(1, 5)); XCTAssertFalse(PhoneLan.fits(10, 262_145)); XCTAssertTrue(PhoneLan.fits(10, 262_144))
     }
 
     func testOnlyNearAddresses() {

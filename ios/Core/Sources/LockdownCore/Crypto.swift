@@ -29,8 +29,8 @@ public enum Crypto {
 
     // MARK: Seal and open: HPKE (RFC 9180) with post-quantum X-Wing. The only place to change if the algorithm changes.
 
-    private static let suite = HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256
-    private static func boxKey(_ seed: Data) throws -> XWingMLKEM768X25519.PrivateKey { try .init(seedRepresentation: seed, publicKey: nil) }
+    static let suite = HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256
+    static func boxKey(_ seed: Data) throws -> XWingMLKEM768X25519.PrivateKey { try .init(seedRepresentation: seed, publicKey: nil) }
 
     static func boxPublic(_ seed: Data) throws -> Data { try boxKey(seed).publicKey.rawRepresentation }
 

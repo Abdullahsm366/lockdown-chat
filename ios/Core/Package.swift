@@ -9,7 +9,7 @@ let package = Package(
     dependencies: [.package(url: "https://github.com/sqlcipher/SQLCipher.swift.git", revision: "356aa093b6b29a66b015f6adb11cf08663504a48")],
     targets: [
         .target(name: "LockdownCore", dependencies: [.product(name: "SQLCipher", package: "SQLCipher.swift")]),
-        .testTarget(name: "LockdownCoreTests", dependencies: ["LockdownCore"], resources: [.copy("Resources/test-vectors.json")]),
+        .testTarget(name: "LockdownCoreTests", dependencies: ["LockdownCore"], resources: [.copy("Resources/test-vectors.json"), .copy("Resources/direct-vector.json")]),
     ],
     swiftLanguageModes: [.v5]
 )

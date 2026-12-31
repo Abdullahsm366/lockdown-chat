@@ -3,12 +3,15 @@ import Network
 
 /// Phones on one router talk directly, without a server and without the internet. The same format as the Android app:
 /// `hello "LDS1" || token(8)`, then records `kind(1) || length(4) || bytes`. Kind 0 is a frame of `PeerSession`,
-/// 1 the count of frames taken so far, 2 a sign of life. The phones find each other with Bonjour.
+/// 1 the count of frames taken so far, 2 a sign of life. Between two apps that know how, everything after hello is sealed
+/// (`LinkSeal`, kinds 8 to 10). An older app goes on in the open. The phones find each other with Bonjour.
 /// Everything runs on `queue`.
 public final class PhoneLan {
     public static let type = "_lockdownpeer._tcp"
     static let magic = Data("LDS1".utf8), port: UInt16 = 47654
-    static let maxFrame = 256 * 1024, maxQueued = 8 << 20, maxLinks = 24, maxFresh = 16
+    enum Kind { static let frame: UInt8 = 0, taken: UInt8 = 1, life: UInt8 = 2, key: UInt8 = 8, answer: UInt8 = 9, sealed: UInt8 = 10 }
+    /// Room for the kind and the tag of a sealed record is left in every frame.
+    static let maxRecord = 256 * 1024, maxFrame = maxRecord - 17, maxQueued = 8 << 20, maxLinks = 24, maxFresh = 16
 
     public struct Host {
         let card: () -> Card, now: () -> Int64
@@ -32,6 +35,11 @@ public final class PhoneLan {
     public private(set) var denied = false
     /// Where others can call this phone, once it listens.
     public private(set) var listening: UInt16?
+
+    /// False makes it behave like the first version, for tests.
+    var seals = true
+    /// Whether the link with this person is sealed.
+    func isSealed(_ id: String) -> Bool { links.contains { $0.card?.id == id && $0.isSealed } }
 
     public init(_ queue: DispatchQueue, _ engine: Engine, label: String, host: Host) { self.queue = queue; self.engine = engine; self.label = label; self.host = host }
 
@@ -198,6 +206,10 @@ public final class PhoneLan {
         let c: NWConnection, weCalled: Bool, name: String?
         var theirs: String?, bySmaller = false, heard = PhoneLan.clock(), card: Card?
         private var session: PeerSession?, up = true, confirming = false
+        /// Until both sides know whether the link is sealed, no frame goes out.
+        private var settled = false, seed: Data?, seal: LinkSeal?
+        private var hello = Data()
+        var isSealed: Bool { seal != nil }
         private var queued = 0, waiting: [(Int, (Bool) -> Void)] = [], taken: UInt32 = 0, confirmed: UInt32 = 0
 
         init(_ lan: PhoneLan, _ c: NWConnection, weCalled: Bool, name: String?) { self.lan = lan; self.c = c; self.weCalled = weCalled; self.name = name }
@@ -211,7 +223,8 @@ public final class PhoneLan {
                     self.write(PhoneLan.magic + self.lan.token)
                     self.read(12) { d in
                         guard d.prefix(4) == PhoneLan.magic, self.lan.greeted(self, d.part(4, 12)) else { return self.drop() }
-                        self.open()
+                        self.hello = Data(d)
+                        if self.weCalled, self.lan.seals { self.offerKey() }
                         self.next()
                     }
                 case .failed, .waiting, .cancelled: self.drop()
@@ -227,13 +240,39 @@ public final class PhoneLan {
         private func life() {
             later(15) { me in
                 if PhoneLan.clock() - me.heard > 50 { return me.drop() }
-                if me.theirs != nil { me.write(PhoneLan.record(2)) }
+                if me.settled { me.write(Kind.life) }
                 me.life()
             }
         }
 
+        private var ours: Data { PhoneLan.magic + lan.token }
+        private func offerKey() {
+            let s = Crypto.random(32)
+            guard let key = try? Crypto.boxPublic(s) else { return }
+            seed = s
+            write(PhoneLan.record(Kind.key, key))
+        }
+        /// The first record says whether the other app knows how to seal.
+        private func settle(_ kind: UInt8, _ b: Data) {
+            settled = true
+            do {
+                if !weCalled, kind == Kind.key, lan.seals {
+                    let (s, answer) = try LinkSeal.answer(b, callerHello: hello, hostHello: ours)
+                    write(PhoneLan.record(Kind.answer, answer))
+                    seal = s
+                    return open()
+                }
+                if weCalled, kind == Kind.answer, let seed {
+                    seal = try LinkSeal.opened(seed, b, callerHello: ours, hostHello: hello)
+                    self.seed = nil
+                    return open()
+                }
+            } catch { return drop() }
+            open()
+            arrived(kind, b)
+        }
         private func open() {
-            let s = PeerSession(lan.engine, label: lan.label, hosting: !weCalled, host: .init(
+            let s = PeerSession(lan.engine, label: lan.label, hosting: !weCalled, channel: seal?.channel, host: .init(
                 myCard: lan.host.card, now: lan.host.now,
                 send: { [weak self] f, done in if let self { self.send(f, done) } else { done(false) } },
                 ready: { [weak self] c in
@@ -261,20 +300,29 @@ public final class PhoneLan {
             read(5) { [weak self] h in
                 guard let self else { return }
                 let size = Int(PhoneLan.number(h.part(1, 5)))
-                guard size <= PhoneLan.maxFrame else { return self.drop() }
-                if size == 0 { self.next() } else { self.read(size) { [weak self] b in self?.arrived(h[h.startIndex], b); if self?.up == true { self?.next() } } }
+                let kind = h[h.startIndex]
+                guard PhoneLan.fits(kind, size), self.seal == nil || kind == Kind.sealed else { return self.drop() }
+                if size == 0 { self.took(kind, Data()) } else { self.read(size) { [weak self] b in self?.took(kind, b) } }
             }
+        }
+        private func took(_ kind: UInt8, _ b: Data) {
+            if !settled { settle(kind, b) }
+            else if seal != nil {
+                guard let (k, content) = seal!.open(b), PhoneLan.fits(k, content.count) else { return drop() }
+                arrived(k, content)
+            } else { arrived(kind, b) }
+            if up { next() }
         }
         private func arrived(_ kind: UInt8, _ b: Data) {
             switch kind {
-            case 0:
+            case Kind.frame where !b.isEmpty:
                 session?.onFrame(b)
                 taken &+= 1
                 guard up else { return }
                 // One waiting confirmation counts everything until it is written
-                if !confirming { confirming = true; lan.queue.async { [weak self] in if let self, self.up { self.confirming = false; self.write(PhoneLan.record(1, PhoneLan.bytes(self.taken))) } } }
+                if !confirming { confirming = true; lan.queue.async { [weak self] in if let self, self.up { self.confirming = false; self.write(Kind.taken, PhoneLan.bytes(self.taken)) } } }
                 if b[b.startIndex] == PeerSession.Frame.env { lan.host.changed(true) }
-            case 1 where b.count == 4:
+            case Kind.taken where b.count == 4:
                 let upTo = PhoneLan.number(b)
                 var done: [(Bool) -> Void] = []
                 while confirmed != upTo, !waiting.isEmpty {
@@ -292,7 +340,12 @@ public final class PhoneLan {
             guard up, !f.isEmpty, f.count <= PhoneLan.maxFrame, queued + f.count <= PhoneLan.maxQueued else { return done(false) }
             queued += f.count
             waiting.append((f.count, done))
-            write(PhoneLan.record(0, f))
+            write(Kind.frame, f)
+        }
+        private func write(_ kind: UInt8, _ content: Data = Data()) {
+            if seal == nil { return write(PhoneLan.record(kind, content)) }
+            guard let r = try? seal!.seal(kind, content) else { return drop() }
+            write(r)
         }
         private func write(_ d: Data) { c.send(content: d, completion: .contentProcessed { [weak self] e in if e != nil { self?.drop() } }) }
 
@@ -309,6 +362,15 @@ public final class PhoneLan {
         }
     }
 
+    /// The length of a record, checked before there is room for it.
+    static func fits(_ kind: UInt8, _ n: Int) -> Bool {
+        switch kind {
+        case Kind.taken: n == 4
+        case Kind.key: n == LinkSeal.keySize
+        case Kind.answer: n == LinkSeal.answerSize
+        default: n <= maxRecord
+        }
+    }
     static func bytes(_ n: UInt32) -> Data { withUnsafeBytes(of: n.bigEndian) { Data($0) } }
     static func number(_ d: Data) -> UInt32 { d.reduce(0) { $0 << 8 | UInt32($1) } }
     static func record(_ kind: UInt8, _ b: Data = Data()) -> Data { Data([kind]) + bytes(UInt32(b.count)) + b }

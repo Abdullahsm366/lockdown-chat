@@ -30,6 +30,8 @@ public final class PeerSession: Link {
     private let host: Host
     /// The hosting side shows its card only after the connecting side proved who it is.
     private let hosting: Bool
+    /// What ties the proof of identity to a sealed link. Nil on an open one.
+    private let channel: Data?
     private let nonce = Crypto.random(32)
     private var sentCards = Set<String>()
     private var budget = 0, items = 0
@@ -39,7 +41,7 @@ public final class PeerSession: Link {
     /// The other side is a home server's computer, not a person.
     public private(set) var isComputer = false
 
-    public init(_ engine: Engine, label: String, hosting: Bool, host: Host) { self.engine = engine; self.label = label; self.hosting = hosting; self.host = host }
+    public init(_ engine: Engine, label: String, hosting: Bool, channel: Data? = nil, host: Host) { self.channel = channel; self.engine = engine; self.label = label; self.hosting = hosting; self.host = host }
 
     public func start() { send(Frame.hello, nonce) }
     public func stop() {
@@ -91,7 +93,7 @@ public final class PeerSession: Link {
     private func authenticated(_ p: Data) {
         let o = decode(p) ?? [:]
         guard peer == nil, let card = Card.from(o["card"] as? JSON), let pub = card.signPub, let sig = o.str("sig").unb64,
-              Crypto.verify(pub, Self.challenge(nonce), sig), card.id != engine.me.id, !(hosting && theirNonce == nil) else { return fail() }
+              Crypto.verify(pub, Self.proof(nonce, channel).data, sig), card.id != engine.me.id, !(hosting && theirNonce == nil) else { return fail() }
         isComputer = o.bool("server")
         if isComputer && !host.allowServer(card) { return fail() }
         if hosting { introduce() }
@@ -114,7 +116,7 @@ public final class PeerSession: Link {
         guard let theirNonce else { return }
         let card = host.myCard()
         sentCards.insert(card.sig)
-        send(Frame.auth, encode(["card": card.json, "sig": engine.me.signature(Self.challengeText(theirNonce))] as JSON))
+        send(Frame.auth, encode(["card": card.json, "sig": engine.me.signature(Self.proof(theirNonce, channel))] as JSON))
     }
 
     public func offer(_ c: Carried) {
@@ -140,6 +142,7 @@ public final class PeerSession: Link {
         return Array(l)
     }
 
+    static func proof(_ n: Data, _ channel: Data?) -> String { channel.map { "LDS1-sealed\n\(Bytes.hex($0))\n\(Bytes.hex(n))" } ?? challengeText(n) }
     static func challengeText(_ n: Data) -> String { "LDC1-peerlink\n\(Bytes.hex(n))" }
     static func challenge(_ n: Data) -> Data { challengeText(n).data }
     static func tag(of key: String) -> Data { Crypto.sha256(key.data).part(0, 8) }
