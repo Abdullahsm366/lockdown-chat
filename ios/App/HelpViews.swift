@@ -13,6 +13,11 @@ extension Help.Kind {
     var quick: [String] { tr("help_\(rawValue)_quick").components(separatedBy: "|") }
 }
 
+private extension Help {
+    /// A new row for each state. A row that moved to another group while a page covered the list kept its old words.
+    var version: String { "\(id) \(v) \(state.rawValue)" }
+}
+
 /// "Rescue, 3 people". It also goes to apps that do not know requests.
 func heading(_ h: Help) -> String {
     if h.isFinal { return tr("help_ended_line", h.kind.name) }
@@ -75,7 +80,7 @@ struct HelpView: View {
     @ViewBuilder private func group(_ title: String, _ list: [Help]) -> some View {
         if !list.isEmpty {
             Text(tr(title)).font(.label).foregroundStyle(Color(.inkSoft)).accessibilityAddTraits(.isHeader).padding(.horizontal, 20).padding(.top, 12)
-            ForEach(list) { h in Button { m.path.append(.help(h.id)) } label: { row(h) }.buttonStyle(.plain).accessibilityIdentifier("help.\(h.kind.rawValue)") }
+            ForEach(list, id: \.version) { h in Button { m.path.append(.help(h.id)) } label: { row(h) }.buttonStyle(.plain).accessibilityIdentifier("help.\(h.kind.rawValue)") }
         }
     }
     private func row(_ h: Help) -> some View {

@@ -181,6 +181,7 @@ final class ServerFlowTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1); shot("25-help-coming")
         tap(app.buttons["finishHelp"], "finish"); wait("the end reaches Badr") { badr.sync { mine()?.isFinal == true && mine()?.place == "" } }
         back(); Thread.sleep(forTimeInterval: 1); shot("26-help-list")
+        XCTAssertTrue(app.buttons["help.rescue"].exists); XCTAssertFalse(app.buttons["help.rescue"].label.contains("House 14"), "the place is gone from the list too")
         tap(app.buttons["helpSounds"], "sounds"); Thread.sleep(forTimeInterval: 1); shot("27-help-sounds"); back()
     }
 
