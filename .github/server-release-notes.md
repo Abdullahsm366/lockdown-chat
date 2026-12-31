@@ -1,5 +1,5 @@
 <!-- server 0.7.0 -->
-**Before you update:** the first start encrypts your stored data. For 10 minutes you can still go back to 0.6.0. After that the unencrypted data is erased, and earlier versions no longer start with it. If you may want to go back later, stop the server and copy its data folder first. That copy is not encrypted, so keep it safe.
+**Before you update:** the first start encrypts your stored data. For 10 minutes you can still go back to 0.6.0. After that the unencrypted data is erased, and earlier versions no longer start with it. If you may want to go back later, stop the server and copy its data folder first. That copy is not encrypted, so keep it safe. After you go back to older data, a browser may miss a few public messages that arrive next.
 
 New since version 0.6.0:
 
@@ -10,11 +10,13 @@ New since version 0.6.0:
 - **Stored data is encrypted.** Write down the recovery code from the Security page. On Windows you need it after Windows is installed again, or on another computer. On macOS and Linux the key is a file in the data folder, so also use the system's own disk encryption.
 - Updated privacy policy.
 
+Known problem: if Bluetooth is turned on but the computer's adapter is not ready, the log file repeats "scan stopped" every few seconds. Turn Bluetooth off on the Connections page to stop it.
+
 To update, stop the server, put the new program in place of the old one, and start it. The first start can take a while if you have a lot of stored data.
 
 The Android app has no public download yet. Phones use the chat page in their browser.
 
-**This is an experimental pre-release.** It was tested by simulation on Linux, and moving data from 0.6.0 was tested on Linux and under Wine. This version has not been tried on a real Windows or macOS computer, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+**This is an experimental pre-release.** It was tested by simulation on Linux, and moving data from 0.6.0 was tested on Linux, under Wine, and with a copy of the data on one real Windows computer. Members and waiting messages were kept, and the recovery code opened the data. It has not been tried on a real macOS computer, or with real Bluetooth, hotspot, LoRa or two-way radio hardware. No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
 
 A join code protects one computer only. The public room is shared by all linked computers, so anyone who joins through an open computer can read and write there.
 
