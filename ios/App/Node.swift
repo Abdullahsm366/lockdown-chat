@@ -704,7 +704,8 @@ final class Node {
     }
 
     private func blips(_ people: [Card]) -> [Blip] {
-        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr(mesh.people.contains { p in p.id == $0.id } ? "d_ble" : "d_lan"), person: $0.id) }
+        let overBluetooth = Set(mesh.people.map(\.id))
+        var out = people.map { Blip(id: "p:\($0.id)", kind: .person, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr(overBluetooth.contains($0.id) ? "d_ble" : "d_lan"), person: $0.id) }
         out += mesh.computers.filter { lan.found[$0.id] == nil }.map { Blip(id: "s:\($0.id)", kind: .server, name: $0.name, rssi: mesh.rssi(of: $0.id), detail: tr("d_srv_ble")) }
         out += lan.found.values.map { Blip(id: "s:\($0.id!)", kind: .server, name: $0.name, rssi: nil, detail: tr($0.id == current?.id && phase == .online ? "d_srv_on" : "d_srv")) }
         if phase == .online, let c = current, lan.found[c.id ?? ""] == nil { out.append(Blip(id: "s:\(c.id ?? "")", kind: .server, name: c.name, rssi: nil, detail: tr("d_srv_on"))) }
