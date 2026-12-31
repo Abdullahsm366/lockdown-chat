@@ -12,40 +12,45 @@ struct RootView: View {
                 if m.state.failed { Text(tr("locked")).font(.text).foregroundStyle(.white).multilineTextAlignment(.center).padding(32) }
             }
         } else if m.state.myName == nil || m.welcoming { Welcome() } else {
-            NavigationStack(path: $m.path) {
-                TabView(selection: $m.tab) {
-                    SwiftUI.Tab(tr("tab_radar"), systemImage: "dot.radiowaves.left.and.right", value: Tab.radar) { RadarView() }
-                    SwiftUI.Tab(tr("tab_chats"), systemImage: "bubble.left.and.bubble.right", value: Tab.chats) { ChatsView() }
-                        .badge(m.state.chats.reduce(m.state.roomUnread + m.state.requests.count) { $0 + $1.unread })
-                    SwiftUI.Tab(tr("tab_help"), systemImage: "lifepreserver", value: Tab.help) { HelpView() }.badge(m.state.urgentHelp.count)
-                    SwiftUI.Tab(tr("tab_room"), systemImage: "house", value: Tab.hood) { HoodView() }
-                    SwiftUI.Tab(tr("tab_settings"), systemImage: "gearshape", value: Tab.settings) { SettingsView() }
-                }
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Page.self) { page in
-                    switch page {
-                    case .join: JoinView()
-                    case .tech: TechView()
-                    case .licenses: LicensesView()
-                    case .legal(let w): LegalView(which: w)
-                    case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)
-                    case .chat(let id): ConversationView(chat: id)
-                    case .safety(let id): SafetyView(id: id)
-                    case .message(let k): MessageView(key: k)
-                    case .file(let k): FileView(key: k)
-                    case .requests: RequestsView()
-                    case .calls: CallsView()
-                    case .hidden: HiddenView()
-                    case .helpPick: HelpPickView()
-                    case .helpForm(let k): HelpFormView(kind: k)
-                    case .help(let id): HelpPage(id: id)
-                    case .helpSounds: HelpSoundsView()
-                    case .recorded: SubPage(title: tr("recorded")) { if let r = m.state.recording { RecordText(server: m.state.serverName, days: r.days) } }
+            // Above the pages and not over them: an inset does not reach the pages of the tabs
+            VStack(spacing: 0) {
+                if m.state.off { OffBar().zIndex(1) } else if m.state.noWay { NoWayBar().zIndex(1) }
+                if m.folded, let v = m.state.call { CallBar(v: v).zIndex(1) }
+                if m.state.recording != nil && m.path.last != .recorded { RecordBar().zIndex(1) }
+                NavigationStack(path: $m.path) {
+                    TabView(selection: $m.tab) {
+                        SwiftUI.Tab(tr("tab_radar"), systemImage: "dot.radiowaves.left.and.right", value: Tab.radar) { RadarView() }
+                        SwiftUI.Tab(tr("tab_chats"), systemImage: "bubble.left.and.bubble.right", value: Tab.chats) { ChatsView() }
+                            .badge(m.state.chats.reduce(m.state.roomUnread + m.state.requests.count) { $0 + $1.unread })
+                        SwiftUI.Tab(tr("tab_help"), systemImage: "lifepreserver", value: Tab.help) { HelpView() }.badge(m.state.urgentHelp.count)
+                        SwiftUI.Tab(tr("tab_room"), systemImage: "house", value: Tab.hood) { HoodView() }
+                        SwiftUI.Tab(tr("tab_settings"), systemImage: "gearshape", value: Tab.settings) { SettingsView() }
+                    }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: Page.self) { page in
+                        switch page {
+                        case .join: JoinView()
+                        case .tech: TechView()
+                        case .licenses: LicensesView()
+                        case .legal(let w): LegalView(which: w)
+                        case .chat(Engine.roomChat): ConversationView(chat: Engine.roomChat)
+                        case .chat(let id): ConversationView(chat: id)
+                        case .safety(let id): SafetyView(id: id)
+                        case .message(let k): MessageView(key: k)
+                        case .file(let k): FileView(key: k)
+                        case .requests: RequestsView()
+                        case .calls: CallsView()
+                        case .hidden: HiddenView()
+                        case .helpPick: HelpPickView()
+                        case .helpForm(let k): HelpFormView(kind: k)
+                        case .help(let id): HelpPage(id: id)
+                        case .helpSounds: HelpSoundsView()
+                        case .recorded: SubPage(title: tr("recorded")) { if let r = m.state.recording { RecordText(server: m.state.serverName, days: r.days) } }
+                        }
                     }
                 }
             }
             .tint(Color(.accent)).foregroundStyle(Color(.ink))
-            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { if m.state.off { OffBar() } else if m.state.noWay { NoWayBar() }; if m.folded, let v = m.state.call { CallBar(v: v) }; if m.state.recording != nil && m.path.last != .recorded { RecordBar() } } }
             .alert(tr("cannot_hide", m.state.unhidden.flatMap { $0.isEmpty ? nil : $0 } ?? tr("server_word")), isPresented: Binding(get: { m.state.unhidden != nil }, set: { _ in })) {
                 Button(tr("hide_stay"), role: .cancel) { m.node.answerUnhidden(false) }
                 Button(tr("hide_off_go")) { m.node.answerUnhidden(true) }

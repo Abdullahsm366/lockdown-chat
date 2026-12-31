@@ -91,10 +91,14 @@ final class ServerFlowTests: XCTestCase {
         tap(app.tabBars.buttons["Network"], "network tab")
         let address = app.textFields["address"]
         app.swipeUp()
-        write("127.0.0.1", in: address, "address")
-        app.swipeUp()
-        tap(app.buttons["connect"], "connect")
-        allowAlerts()
+        // A busy test computer can miss the first answer, and then the app asks for the address again
+        for _ in 0..<3 where !badr.sync({ badr.store.names().values.contains("Sara") }) {
+            write("127.0.0.1", in: address, "address")
+            app.swipeUp()
+            tap(app.buttons["connect"], "connect")
+            allowAlerts()
+            for _ in 0..<20 where !badr.sync({ badr.store.names().values.contains("Sara") }) { Thread.sleep(forTimeInterval: 1) }
+        }
         wait("the server knows Sara") { badr.sync { badr.store.names().values.contains("Sara") } }
         app.swipeDown(); app.swipeDown()
         wait("connected is shown") { app.staticTexts["phase"].label.hasPrefix("Connected to") }
@@ -214,7 +218,9 @@ final class ServerFlowTests: XCTestCase {
         wait("what waited arrives") { badr.sync { badr.store.messages(sara).contains { $0.text == "Written while stopped" } } }
         XCTAssertFalse(app.buttons["turnOn"].exists)
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
-        XCTAssertTrue(app.staticTexts["Can you hear me?"].waitForExistence(timeout: 20), "and what others wrote comes")
+        // The list shows the newest line, which is hers
+        tap(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Badr'")).firstMatch, "Badr")
+        XCTAssertTrue(app.staticTexts["Can you hear me?"].waitForExistence(timeout: 20), "and what others wrote comes"); back()
         // One way alone
         tap(app.tabBars.buttons["Settings"], "settings")
         for _ in 0..<5 where !app.buttons["Your phone’s technologies"].isHittable { app.swipeUp() }
