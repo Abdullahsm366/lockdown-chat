@@ -53,8 +53,9 @@ class StreamTest {
     @Test fun `strangers and dead links are dropped, unsent frames are reported`() {
         val a = App(); val la = LanPeers(a.loop, a.hub, Via.LAN, beaconPort = 0, targets = { emptyList() })
         a.loop.post { la.start() }; assertTrue(wait { la.port != 0 })
-        Socket("127.0.0.1", la.port).use { s -> s.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray()); s.soTimeout = 5000
-            val b = ByteArray(100); var n = 0; while (true) { val r = s.getInputStream().read(b); if (r < 0) break; n += r }; assertEquals(12, n) }
+        Socket("127.0.0.1", la.port).use { s -> s.soTimeout = 5000
+            val b = ByteArray(100); var n = s.getInputStream().readNBytes(12).size // our hello comes first, before the stranger speaks
+            s.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray()); while (true) { val r = s.getInputStream().read(b); if (r < 0) break; n += r }; assertEquals(12, n) }
         assertEquals(0, a.pipes.size)
         val s = Socket("127.0.0.1", la.port)
         s.getOutputStream().write("LDS1".toByteArray() + Random.nextBytes(8))
