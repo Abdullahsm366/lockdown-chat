@@ -72,7 +72,7 @@ struct HoodView: View {
 }
 
 /// The camera, looking for a code. `found` returns true for one that it takes.
-struct Camera: View {
+struct CodeCamera: View {
     var other = "scan_wrong"
     let found: (String) -> Bool
     @State private var allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
@@ -108,7 +108,7 @@ struct ScanServer: View {
     var body: some View {
         if let w = wifi { network(w) } else {
             Text(tr("scan_where")).font(.text)
-            Camera { text in
+            CodeCamera { text in
                 guard let s = ServerInfo.fromQR(text) else { return false }
                 if s.ssid != nil { wifi = s } else { join(s) }
                 return true

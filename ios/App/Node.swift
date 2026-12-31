@@ -558,7 +558,7 @@ final class Node {
     func muteVoice(_ v: Bool) { on { n in n.voiceMuted = v; n.store["ptt:muted"] = v ? "1" : "0"; if v { n.ptt.silence() }; n.publish() } }
 
     func call(_ id: String, video: Bool) { on { n in
-        if n.engine.devices.needsFirst(id) { Task { @MainActor [weak model = n.model] in model?.needs = "call_first" }; return }
+        if n.engine.devices.needsFirst(id) { Task { @MainActor in n.model?.needs = "call_first" }; return }
         n.ended = nil
         if n.phase == .online || (!n.store.isBlocked(id) && n.phones.canLive(id)) { n.calls.dial(id, video: video) } else { var v = CallView(id: "", peer: id, outgoing: true, phase: .ended, video: video); v.end = .offline; n.ended = v }
         n.publish()

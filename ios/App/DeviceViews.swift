@@ -219,7 +219,7 @@ struct LinkSteps: View {
             Text(tr("merge_which")).font(.second).foregroundStyle(Color(.inkSoft))
         } else if scanning {
             Text(tr("link_scan_b")).font(.text)
-            Camera(other: "lk_bad_link_code") { t in guard LinkCode.from(t) != nil else { return false }; begin(t); return true }
+            CodeCamera(other: "lk_bad_link_code") { t in guard LinkCode.from(t) != nil else { return false }; begin(t); return true }
             Button(tr("back")) { scanning = false }.buttonStyle(QuietButton())
         } else if typing {
             Text(tr("link_type_b")).font(.strong)

@@ -281,7 +281,7 @@
      },
      {
       "type": "li",
-      "text": "The lists of people you accepted, refused or blocked stay on that phone or in that browser, or on the computers linked to one account. The server does not get them in a form it can read, and the other person is not told. They see only that the message was not marked as received, and may guess the reason."
+      "text": "The lists of people you accepted, refused or blocked stay on that phone or in that browser, or on the devices linked to one account. The server does not get them in a form it can read, and the other person is not told. They see only that the message was not marked as received, and may guess the reason."
      }
     ]
    },
@@ -377,7 +377,7 @@
      },
      {
       "type": "li",
-      "text": "Files that come this way download by themselves, whatever their kind, if they are from people you accepted, wrote to or called. The limits are 25 MB for a file, and 100 MB from one person and 500 MB from everyone in a day. What is over the limit waits until you tap it, or until a later day has room for it."
+      "text": "Files that come this way download by themselves, whatever their kind, if they are from people you accepted, wrote to or called. The limits are 25 MB for a file, and 100 MB from one person and 500 MB from everyone in a day. What is over the limit waits until you tap it. On Android it may also download by itself on a later day that has room for it."
      },
      {
       "type": "li",
@@ -847,6 +847,10 @@
      },
      {
       "type": "li",
+      "text": "From version 0.4.6 the app can show you a recovery code of 56 characters. It is your account: whoever has it can write in your name and open private messages that reach them, on another device. Before it shows the code, links a device or joins accounts, the app asks for its own lock or, if that is off, for the lock of the iPhone. On an iPhone without a passcode and with the app's lock off, it asks for nothing. The code does not open the app's lock, and only the main device shows it. The app does not store the written code or send it to anyone. The code brings back your account, not your messages."
+     },
+     {
+      "type": "li",
       "text": "While the phone is on and was unlocked once since it started, the system lets the app open its encrypted database even when the phone is locked."
      },
      {
@@ -855,7 +859,7 @@
      },
      {
       "type": "li",
-      "text": "Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, to read a server's code, for video calls, and to take a photo or video that you choose to send; the microphone, during a call, while you record a voice message, and for sound in a video you take; adding to Photos, only when you save a picture or video there; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message, or the name of the person calling, may appear in them."
+      "text": "Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, to read the code of a server or of a device you link, for video calls, and to take a photo or video that you choose to send; the microphone, during a call, while you record a voice message, and for sound in a video you take; adding to Photos, only when you save a picture or video there; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message, or the name of the person calling, may appear in them."
      },
      {
       "type": "li",
@@ -1075,7 +1079,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The messaging program from version 0.11 can use one account on several devices: a main one and up to four more. For now this works between computers only. The phone apps cannot be linked yet."
+      "text": "The messaging program for computers from version 0.11 and the iPhone app from version 0.4.6 can use one account on several devices: a main one and up to four more. This needs a server with version 0.11 or later. The Android app cannot be linked yet."
      },
      {
       "type": "li",
@@ -1091,7 +1095,7 @@
      },
      {
       "type": "li",
-      "text": "The name of a device is made of its system and the name of the computer. It goes encrypted and only to your own devices."
+      "text": "The name of a device is made of its system and the name of the computer. For an iPhone it is only \"iPhone\". It goes encrypted and only to your own devices."
      },
      {
       "type": "li",
@@ -1099,11 +1103,11 @@
      },
      {
       "type": "li",
-      "text": "Old messages go to a new device only if you allow it on the main device, for the last 30 days or for everything, and only in the first 7 days after linking. They travel as encrypted files through the server, and stay there as long as other files do."
+      "text": "Old messages go to a new device only if you allow it on the main device, for the last 30 days or for everything, and only in the first 7 days after linking. They travel as encrypted files through the server, and stay there as long as other files do. An iPhone neither sends nor receives old messages this way."
      },
      {
       "type": "li",
-      "text": "When you remove a device, it gets nothing new. If it is connected, the program there also erases the account and its messages. If not, what is on it stays until someone erases it there. The program cannot reach a device that is switched off or that someone has changed."
+      "text": "When you remove a device, it gets nothing new. If it is connected, the program or app there also erases the account, its messages and its files. If not, what is on it stays until someone erases it there. Nothing can reach a device that is switched off or that someone has changed."
      },
      {
       "type": "p",
@@ -1259,11 +1263,11 @@
      },
      {
       "type": "li",
-      "text": "Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered."
+      "text": "Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered. Only on an iPhone, from version 0.4.6, a recovery code that you wrote down before brings back the account, without the messages."
      },
      {
       "type": "li",
-      "text": "Blocking someone works only on the phone or browser where you did it, and on the computers linked to the same account. A block by a server owner works on that server only, not on the rest of the neighborhood."
+      "text": "Blocking someone works only on the phone or browser where you did it, and on the devices linked to the same account. A block by a server owner works on that server only, not on the rest of the neighborhood."
      },
      {
       "type": "li",
@@ -1398,7 +1402,7 @@
      },
      {
       "type": "p",
-      "text": "If you use messaging on a computer, keep its recovery code in a safe place. Nobody, including the publisher, can bring your account back without it."
+      "text": "If you use messaging on a computer or the iPhone app from version 0.4.6, keep the recovery code in a safe place, and give it to nobody. Nobody, including the publisher, can bring a lost account back without it."
      },
      {
       "type": "p",
