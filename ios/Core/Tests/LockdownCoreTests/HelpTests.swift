@@ -311,6 +311,26 @@ final class HelpTests: XCTestCase {
         XCTAssertFalse(a.store.isAccepted(b.me.id))
     }
 
+    /// Whoever I offered help to can write to me until their request ends.
+    func testTheOwnerDoesNotStayByThemselves() {
+        let net = Net(2), a = net.phones[0], b = net.phones[1]
+        b.engine.who = .nobody
+        net.connect(a, b)
+        let h = a.engine.ask(.water)!, other = a.engine.ask(.food)!; net.run()
+        b.engine.offer(h.id, minutes: 5); XCTAssertTrue(b.store.isAccepted(a.me.id))
+        b.engine.offer(h.id, minutes: nil, on: false); XCTAssertFalse(b.store.isAccepted(a.me.id), "taken back")
+        b.engine.offer(h.id, minutes: 5); b.engine.offer(other.id, minutes: 5); net.run()
+        a.engine.send(b.me.id, "thanks"); net.run(); XCTAssertEqual(b.texts(a.me.id), ["thanks"])
+        a.engine.finish(h.id); net.run(); XCTAssertTrue(b.store.isAccepted(a.me.id), "the other request is still open")
+        a.engine.finish(other.id); net.run(); XCTAssertFalse(b.store.isAccepted(a.me.id))
+        b.engine.send(a.me.id, "are you well?"); XCTAssertTrue(b.store.isAccepted(a.me.id))
+        // Somebody accepted before stays
+        let last = a.engine.ask(.help)!; net.run(); b.engine.offer(last.id, minutes: 5); net.run(); a.engine.finish(last.id); net.run()
+        XCTAssertTrue(b.store.isAccepted(a.me.id))
+        let more = a.engine.ask(.rescue)!; net.run(); b.store.setBlocked(a.me.id, true)
+        XCTAssertFalse(b.engine.offer(more.id, minutes: 5)); XCTAssertTrue(b.store.isBlocked(a.me.id))
+    }
+
     func testTheLongestRequestIsShort() {
         let net = Net(1), a = net.phones[0]
         a.engine.helpHeading = { "Rescue, \($0.people ?? 1) people" }

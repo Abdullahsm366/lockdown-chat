@@ -223,7 +223,11 @@
      },
      {
       "type": "li",
-      "text": "The iPhone app keeps requests and offers of help encrypted on your phone, for about 8 days after their last change. After a request ends, only its type, name and times remain there."
+      "text": "The iPhone app keeps requests and offers of help encrypted on your phone, for about 8 days after their last change. After a request ends, only its type, name and times remain there. If the list of requests is full, a further one appears as an ordinary room message, and its place and details then stay in the chat like any message."
+     },
+     {
+      "type": "li",
+      "text": "Someone you accepted only by answering their offer of help needs your acceptance again after the request ends, unless you choose to keep them."
      },
      {
       "type": "li",

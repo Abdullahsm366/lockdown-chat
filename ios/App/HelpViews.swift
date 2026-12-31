@@ -355,7 +355,7 @@ private struct OfferSheet: View {
             HStack(spacing: 8) { ForEach([10, 30, 60], id: \.self) { n in Chip(text: tr("minutes_n", String(n)), on: minutes == n) { minutes = n } } }
             Chip(text: tr("not_sure"), on: minutes == nil) { minutes = nil }
             TextField(tr("offer_words"), text: $text).modifier(Field()).onChange(of: text) { if text.count > 200 { text = String(text.prefix(200)) } }
-            Text(tr("offer_private")).font(.second).foregroundStyle(Color(.inkSoft))
+            Text(tr("offer_private") + " " + tr("offer_until")).font(.second).foregroundStyle(Color(.inkSoft))
             Button(tr("offer_send")) { m.node.offer(id, minutes, text, on: true); dismiss() }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendOffer")
             Button(tr("cancel")) { dismiss() }.buttonStyle(QuietButton())
         }.presentationDetents([.medium, .large])

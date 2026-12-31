@@ -301,7 +301,9 @@ public final class Engine {
                     switch store.putHelp(request, t, me: me.id) {
                     // In the room it is one line, at its first state
                     case .first: if !request.isFinal && request.phase(t) != .gone && !store.isBlocked(env.senderId) { show(.help, request.id) }
-                    case .newer(let old): store.dropCarried(old.key)
+                    case .newer(let old):
+                        store.dropCarried(old.key)
+                        if request.isFinal { store.leaveHelp(request) }
                     // Something newer is known, so this one is not passed on
                     case .stale: stale = true
                     // It is still passed on, and shown as the text it also is

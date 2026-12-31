@@ -272,6 +272,12 @@ extension Store {
 
     /// People who became accepted only because I answered their offer.
     func addHelper(_ help: String, _ id: String) { q("INSERT OR IGNORE INTO helpers VALUES(?,?)", help, id) { _ in } }
+    /// Their request ended, or I took my offer back. Its owner stays only if I accepted them for another reason, or help them with something else.
+    func leaveHelp(_ h: Help) {
+        guard helpers(h.id).contains(h.owner) else { return }
+        dropHelper(h.owner)
+        if let other = helpOf(h.owner).first(where: { $0.id != h.id && !$0.isFinal && $0.offered != nil }) { addHelper(other.id, h.owner) } else { unaccept(h.owner) }
+    }
     func dropHelper(_ id: String) { q("DELETE FROM helpers WHERE id=?", id) { _ in } }
     public func helpers(_ help: String) -> [String] { q("SELECT id FROM helpers WHERE help=? ORDER BY rowid", help) { $0.str(0) } }
     func unaccept(_ id: String) { q("DELETE FROM accepted WHERE id=?", id) { _ in } }
@@ -369,12 +375,17 @@ extension Engine {
     /// Offers help to the owner of a request, or takes it back. False if their card is not known yet.
     @discardableResult
     public func offer(_ id: String, minutes: Int?, _ text: String = "", on: Bool = true) -> Bool {
-        guard let h = store.help(id), h.owner != me.id, let card = store.card(h.owner) else { return false }
+        guard let h = store.help(id), h.owner != me.id, !store.isBlocked(h.owner), let card = store.card(h.owner) else { return false }
         var o: JSON = ["k": "offer", "r": h.r, "s": on ? "on" : "off"]
         if on, let minutes { o["eta"] = min(max(minutes, 1), 240) }
         if on, !text.isEmpty { o["text"] = String(Help.clean(text).prefix(Self.offerMax)) }
         guard let env = try? Envelope.make(Envelope.privateType, from: me, to: card, encode(withCard(o)), now: serverTimeNow, ttl: Self.ttl) else { return false }
-        if on { accept(h.owner) }
+        if on, !h.isFinal, !store.isAccepted(h.owner) {
+            // They can answer until their request ends
+            accept(h.owner)
+            store.addHelper(h.id, h.owner)
+        }
+        if !on { store.leaveHelp(h) }
         store.atomically { if let old = store.setOffered(id, on ? minutes ?? 0 : nil, env.key) { store.dropCarried(old) } }
         launch(env)
         return true

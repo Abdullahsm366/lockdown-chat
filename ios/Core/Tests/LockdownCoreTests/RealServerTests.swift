@@ -154,6 +154,28 @@ final class RealServerTests: XCTestCase {
         try wait("seen again") { a.online.contains(b.me.id) }
     }
 
+    func testHelpThroughTheServer() throws {
+        let a = P("Sara", queue), b = P("Badr", queue), c = P("Noura", queue)
+        a.connect(); b.connect()
+        try wait("both connected") { a.ready != nil && b.ready != nil && b.store.card(a.me.id) != nil }
+        _ = queue.sync { a.engine.send(Engine.roomChat, "written before") }
+        try wait("the room") { b.theirs(Engine.roomChat) == ["written before"] }
+        let id = queue.sync { a.engine.ask(.rescue, place: "House 14", details: "Stairs fell", people: 3)!.id }
+        try wait("the request") { b.store.help(id)?.place == "House 14" }
+        try wait("the server says that it has it") { a.store.help(id)?.computers == 1 }
+        c.connect()
+        try wait("somebody who comes later") { c.store.help(id) != nil && c.theirs(Engine.roomChat).contains("written before") }
+        queue.sync { XCTAssertEqual(c.store.carried().first?.env.key, c.store.help(id)?.key, "the call comes before the rest of the room") }
+
+        queue.sync { XCTAssertTrue(b.engine.offer(id, minutes: 10, "I have a ladder")) }
+        try wait("the offer") { a.store.offers(id, a.engine.now()).map(\.text) == ["I have a ladder"] }
+        queue.sync { a.engine.helped(id, minutes: 10) }
+        try wait("somebody is coming") { c.store.help(id)?.state == .helped }
+        queue.sync { a.engine.finish(id) }
+        try wait("the end") { b.store.help(id)?.state == .done && c.store.help(id)?.state == .done && c.store.help(id)?.place == "" }
+        queue.sync { XCTAssertFalse(b.store.isAccepted(a.me.id)); XCTAssertEqual(a.notices, []) }
+    }
+
     func testCallAndPushToTalk() throws {
         let a = P("Sara", queue), b = P("Badr", queue)
         queue.sync { a.live(.video); b.live(.video) }

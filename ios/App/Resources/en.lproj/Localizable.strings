@@ -242,6 +242,7 @@
 "offer_help" = "I can help";
 "offer_in" = "In %1$@ minutes";
 "offer_private" = "Only the person who asked sees your offer, with your name.";
+"offer_until" = "They can write to you until their request ends. If you write to them after that, they stay in your chats.";
 "offer_saved" = "Your offer is saved, not sent yet";
 "offer_send" = "Send offer";
 "offer_sent" = "Your offer was sent";
