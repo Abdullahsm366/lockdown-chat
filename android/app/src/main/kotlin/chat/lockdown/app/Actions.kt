@@ -5,6 +5,7 @@ import android.net.wifi.WifiNetworkSuggestion
 import android.os.Build
 import android.provider.Settings
 import chat.lockdown.core.Level
+import chat.lockdown.core.OpenTo
 import chat.lockdown.core.ServerInfo
 import chat.lockdown.core.WifiShare
 
@@ -18,6 +19,16 @@ interface Actions {
     fun visible(on: Boolean) {}
     fun relay(on: Boolean) {}
     fun language(l: String) {}
+    fun openTo(v: OpenTo) {}
+    fun hidden(on: Boolean) {}
+    fun acceptPerson(id: String) {}
+    fun refuse(id: String) {}
+    fun undoRefusal(id: String) {}
+    fun requestsSeen() {}
+    /** One line of the call log, or all of it. */
+    fun forgetCalls(id: String?) {}
+    fun answerServer(yes: Boolean) {}
+    fun startOver() {}
     fun send(chat: String, text: String) {}
     fun resend(key: String) {}
     fun opened(chat: String?) {}
@@ -70,6 +81,15 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun radar(on: Boolean) = node.setRadar(on)
     override fun visible(on: Boolean) = node.setVisible(on)
     override fun relay(on: Boolean) = node.setRelay(on)
+    override fun openTo(v: OpenTo) = node.setOpenTo(v)
+    override fun hidden(on: Boolean) = node.setHidden(on)
+    override fun acceptPerson(id: String) = node.accept(id)
+    override fun refuse(id: String) = node.refuse(id)
+    override fun undoRefusal(id: String) = node.undoRefusal(id)
+    override fun requestsSeen() = node.requestsSeen()
+    override fun forgetCalls(id: String?) = node.forgetCalls(id)
+    override fun answerServer(yes: Boolean) = node.answerServer(yes)
+    override fun startOver() = node.startOver()
     override fun language(l: String) = a.setLanguage(l)
     override fun send(chat: String, text: String) = node.send(chat, text)
     override fun resend(key: String) = node.resend(key)

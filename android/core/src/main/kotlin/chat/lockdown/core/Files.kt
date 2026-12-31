@@ -99,6 +99,46 @@ class BlobHttp(private val http: OkHttpClient, private val base: HttpUrl, privat
 }
 
 /**
+ * Files as they lie on this phone: sealed, each under the key in its message, exactly as they travel. The keys are in the
+ * encrypted database, so a file whose message was deleted cannot be opened any more.
+ */
+class Shelf(private val dir: File) {
+    init { dir.mkdirs() }
+    fun sealed(blob: String) = File(dir, "$blob.enc")
+    /** Versions before 0.4.0 kept it open. */
+    private fun plain(blob: String) = File(dir, blob)
+    private fun key(n: FileNote) = n.key.unb64()!!
+
+    /** Is all of it here? */
+    fun has(n: FileNote) = sealed(n.blob).length() == n.size + BlobHttp.TAG || plain(n.blob).let { it.isFile && it.length() == n.size }
+    /** Takes [from], which is deleted. @return false if it could not be written; then nothing is left behind. */
+    fun put(n: FileNote, from: File): Boolean {
+        val tmp = File(dir, "${n.blob}.tmp")
+        return try { Crypto.sealFile(key(n), from, tmp); (tmp.length() == from.length() + BlobHttp.TAG && tmp.renameTo(sealed(n.blob))).also { if (it) from.delete() } }
+            catch (_: IOException) { false } finally { tmp.delete() }
+    }
+    /** Writes it open to [to]. Keep that no longer than needed. */
+    fun open(n: FileNote, to: File): Boolean = try {
+        if (sealed(n.blob).exists()) Crypto.openFile(key(n), sealed(n.blob), to).also { if (!it) to.delete() } else if (plain(n.blob).length() != n.size) false else { plain(n.blob).copyTo(to, true); true }
+    } catch (_: IOException) { to.delete(); false }
+    /** The same in memory, for pictures. */
+    fun bytes(n: FileNote): ByteArray? = try { if (sealed(n.blob).exists()) Crypto.openFile(key(n), sealed(n.blob).readBytes()) else plain(n.blob).takeIf { it.isFile && it.length() == n.size }?.readBytes() } catch (_: IOException) { null }
+    /**
+     * Seals what an earlier version left open. The open file goes only once the sealed one is complete. Anyone can write a message that
+     * names a file of someone else, so [mine] count first. If two others disagree about the key, the file stays open.
+     */
+    fun upgrade(notes: List<FileNote>, mine: List<FileNote> = emptyList()) = notes.groupBy { it.blob }.forEach { (blob, all) ->
+        val p = plain(blob)
+        if (!p.isFile) return@forEach
+        // Half a file, which no message can open
+        if (all.none { it.size == p.length() }) { p.delete(); return@forEach }
+        val n = mine.firstOrNull { it.blob == blob && it.size == p.length() } ?: all.filter { it.size == p.length() }.distinctBy { it.key }.singleOrNull() ?: return@forEach
+        val tmp = File(dir, "$blob.tmp")
+        try { Crypto.sealFile(key(n), p, tmp); if (tmp.length() == n.size + BlobHttp.TAG && Crypto.checkFile(key(n), tmp) && tmp.renameTo(sealed(blob))) p.delete() } catch (_: IOException) {} finally { tmp.delete() }
+    }
+}
+
+/**
  * Sends waiting files one after another and fetches those the person asks for. A transfer that breaks continues later from
  * where it stopped. Call from the engine thread; the work itself runs on [up] and [down].
  */
@@ -129,9 +169,8 @@ class Transfers(
     fun of(name: String) = all[name]
     fun snapshot(): Map<String, Progress> = HashMap(all)
 
-    init { dir.mkdirs() }
-    fun file(name: String) = File(dir, name)
-    private fun sealed(name: String) = File(dir, "$name.enc")
+    val shelf = Shelf(dir)
+    private fun sealed(name: String) = shelf.sealed(name)
     private fun part(name: String) = File(dir, "$name.part")
 
     fun show(name: String, p: Progress?) { if (p == null) all.remove(name) else all[name] = p; host.changed() }
@@ -171,7 +210,7 @@ class Transfers(
             try {
                 val b = s.blobs; val f = sealed(name)
                 val total = n.size + BlobHttp.TAG
-                if (f.length() != total) Crypto.sealFile(n.key.unb64()!!, file(name), f)
+                if (f.length() != total) throw IOException("not sealed yet")
                 var h = b.have(id)
                 if (h?.done != true) {
                     if (h != null && h.bytes >= total) h = null
@@ -179,7 +218,7 @@ class Transfers(
                 }
                 post {
                     pause = FIRST_PAUSE; store["ticket:$name"] = ""
-                    if (name !in stopped) { f.delete(); file(name).renameTo(file(id)); host.uploaded(name, n.copy(blob = id)) }
+                    if (name !in stopped) { f.renameTo(sealed(id)); host.uploaded(name, n.copy(blob = id)) }
                     ended(null, 0)
                 }
             } catch (e: IOException) { failed(e) }
@@ -200,7 +239,7 @@ class Transfers(
 
     fun fetch(n: FileNote) {
         val name = n.blob
-        if (all[name]?.state == State.MOVING || file(name).exists()) return
+        if (all[name]?.state == State.MOVING || shelf.has(n)) return
         stopped -= name; wanted[name] = n
         val s = host.server().takeIf { !busy } ?: return show(name, Progress(State.WAITING, part(name).length(), n.size))
         val total = n.size + BlobHttp.TAG
@@ -208,10 +247,8 @@ class Transfers(
         down.execute {
             val end = try {
                 s.blobs.get(name, part(name), total, moving(name, total))
-                val open = File(dir, "$name.open")
-                if (Crypto.openFile(n.key.unb64()!!, part(name), open)) { open.renameTo(file(name)); part(name).delete(); null }
-                else { open.delete(); part(name).delete(); Progress(State.FAILED) }
-                
+                if (Crypto.checkFile(n.key.unb64()!!, part(name)) && part(name).renameTo(sealed(name))) null
+                else { part(name).delete(); Progress(State.FAILED) }
             } catch (_: BlobHttp.Stopped) { if (name in stopped) null else Progress(State.WAITING, part(name).length(), n.size) }
             catch (e: BlobHttp.Refused) { Progress(if (e.code == 404) State.GONE else State.FAILED) }
             catch (_: IOException) { Progress(State.WAITING, part(name).length(), n.size) }
@@ -222,7 +259,7 @@ class Transfers(
         }
     }
 
-    fun delete(name: String) { stop(name); listOf(file(name), sealed(name), part(name)).forEach(File::delete) }
+    fun delete(name: String) { stop(name); listOf(File(dir, name), sealed(name), part(name)).forEach(File::delete) }
 
     /** Removes what no message mentions any more. */
     fun sweep(keep: Set<String>) { dir.listFiles()?.filter { it.name.substringBefore('.') !in keep && it.lastModified() < now() - 3_600_000 }?.forEach(File::delete) }

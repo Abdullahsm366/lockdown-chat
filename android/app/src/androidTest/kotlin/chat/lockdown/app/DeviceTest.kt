@@ -40,8 +40,8 @@ class DeviceTest {
         await("sent and received") { node.db.messages(id).drop(before).any { it.mine && it.text.startsWith(Engine.FILE) && it.status == Status.DELIVERED } }
         await("comes back") { node.db.messages(id).drop(before).any { !it.mine && it.text.startsWith(Engine.FILE) } }
         val n = FileNote.fromText(node.db.messages(id).last { !it.mine && it.text.startsWith(Engine.FILE) }.text)!!
-        await("downloads by itself") { node.fileOf(n).length() == n.size }
-        assertNotNull(Media.read(node.fileOf(n), 400)); println("DEVICE picture ${n.name} ${n.size} bytes")
+        await("downloads by itself") { node.shelf.has(n) }
+        assertNotNull(Media.read(node.shelf.bytes(n)!!, 400)); assertTrue("nothing lies open", java.io.File(c.filesDir, "files").list()!!.all { it.endsWith(".enc") }); println("DEVICE picture ${n.name} ${n.size} bytes")
     }
 
     @Test fun voiceMessageFromTheMicrophone() {

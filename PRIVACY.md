@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.2), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.3), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -22,7 +22,8 @@ Sites you download the app from, such as GitHub, have their own policies.
 ## What is kept on your phone
 
 - Your identity: keys that the app creates on your phone, and the name you type. It does not have to be your real name.
-- Your messages, the names and public keys of people the app has learned about, and the people you blocked.
+- Your messages, the names and public keys of people the app has learned about, and the people you accepted, refused or blocked.
+- A list of your last 1,000 calls: the person, the time, the length, the result, and whether it was voice or video. It is on your phone only. You can delete one line or all of them. Deleting a chat also deletes that person's calls from it.
 - The servers you added: their name, address, join code and Wi-Fi network name.
 - The certificate fingerprints of other servers in the same neighborhood, to check them when you move around, and your answer about each computer that asked to connect over Bluetooth.
 - Voice messages, and the photos, videos and files that you send or download, in the app's private storage.
@@ -31,7 +32,13 @@ Sites you download the app from, such as GitHub, have their own policies.
 - On Android, which extra ways to connect you turned on, the LoRa device or radio modem you chose, and the call sign you typed.
 - Encrypted or public messages that your phone carries for others for a limited time.
 
-Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically.
+From version 0.4 on Android and version 0.3 on iPhone, the app encrypts what it keeps: its database with a random key that the phone's system protects, and each file with its own key.
+
+- This does not help if someone gets into your unlocked phone and opens the app.
+- When you open a file in another app or hand it to one, or prepare a file to send, a readable copy exists for a while. On Android, a copy handed to another app is deleted within about two hours while the app is running, or when the app next starts. What you save to your gallery or folders is no longer protected by the app.
+- On Android, if the data of an earlier version cannot be encrypted when you update, it stays as it was and the settings tell you. After a successful update the old unencrypted data is deleted, but traces may remain in the phone's storage until they are overwritten.
+
+The app does not back up its data to the cloud, and does not delete your messages from your phone automatically, except message requests.
 
 ## Your name and the radar
 
@@ -44,13 +51,14 @@ Private keys are stored encrypted. The app does not add its own encryption to me
 
 ## Hidden mode
 
-Hidden mode needs server version 0.7 or later, and an app or chat page that offers it. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous.
+Hidden mode needs server version 0.7 or later, and an app or chat page that offers it, such as the Android app from version 0.4 and the iPhone app from version 0.3. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous. An older server would show you to everyone, so the app asks you before it connects to one.
 
 - While it is on, you do not appear in the member list, as connected, or on the radar, and your server does not copy your name and public key to neighboring servers. To people who know you, you look away.
 - People you write to or call see your name and identity.
 - The server owner still sees you in their list and records, and servers can see whom you write to.
 - People who already have your name and public key keep them. Neighboring servers that have them forget them after about 30 days.
-- While hidden, your phone does not pass on other people's messages. If you choose to connect directly to a particular phone or computer, that device sees who you are.
+- While hidden, the app does not use Bluetooth or any extra way to connect, does not pass on other people's messages, and does not let you write in the neighborhood room. Your name and public key travel inside your encrypted messages.
+- Calls to you do not ring, and may appear as missed. You can still call others.
 
 ## The neighborhood room is not secret
 
@@ -66,10 +74,11 @@ A name does not prove who someone is. Compare the "safety number" face to face t
 
 ## Message requests
 
-Message requests are in the chat page of servers from version 0.7.
+Message requests are in the Android app from version 0.4, in the iPhone app from version 0.3 and in the chat page of servers from version 0.7.
 
 - If someone you have not written to, called or accepted writes to you, their message waits as a request. You accept, refuse or block, or choose to receive no one new. A request is deleted after 30 days.
-- The lists of people you accepted, refused or blocked stay in that browser. They are not sent to the server, and the other person is not told. They see only that the message was not marked as received, and may guess the reason.
+- Until you accept, calls from that person do not ring and their files are not downloaded.
+- The lists of people you accepted, refused or blocked stay on that phone or in that browser. They are not sent to the server, and the other person is not told. They see only that the message was not marked as received, and may guess the reason.
 
 ## Calls and voice messages
 
@@ -99,7 +108,7 @@ From version 0.3, the Android app asks on your Wi-Fi network which servers are t
 - When you choose "photo" or "video", the app makes it smaller if it is large, and removes the hidden data about the place and the device before sending. It is sent under a general name, such as photo.jpg. What appears in the picture itself is sent.
 - When you choose "file", it is sent exactly as it is, with its name and any hidden data in it.
 - Each file is encrypted with its own key before it is uploaded to the server. In a private chat only the recipient gets the key. In the neighborhood room the key is in the public message, so everyone on the network can open the file.
-- In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message.
+- In private chats, pictures of up to 1 MB from people you accepted, wrote to or called download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message.
 - Received files stay in the app's private storage. They go to your phone's gallery or folders only if you press Save, and to another app only if you open them with it.
 
 ## Sharing a Wi-Fi password
@@ -139,7 +148,7 @@ A server owner can turn on a record of calls and devices. It is off until they d
 
 It does not include private messages or anything that was said, shown or written. The server cannot read or hear that.
 
-- Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server.
+- Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version.
 - Nothing is recorded about people whose app did not tell them, such as earlier versions of the app. In a call with someone who agreed, "someone else" stands in their place.
 - Only the server owner sees the record, on the control page of their computer. It is not copied to neighboring servers. The owner can erase it at any time.
 - This describes the official version. A server changed by someone else could keep a record without telling you.
@@ -236,7 +245,8 @@ What this policy says about the app applies to the iPhone app too, except as fol
 - Pictures of up to 1 MB download automatically only in private chats, and only from people you have written to.
 - Calls ring only while the app is open or shortly after you leave it. A call that has begun goes on when you leave the app, and the microphone stays on until the call ends or you mute it.
 - Your private keys are kept in the iPhone's Keychain for that phone only. They do not move to another phone with a backup.
-- Your messages and the files in the app are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them.
+- While the phone is on and was unlocked once since it started, the system lets the app open its encrypted database even when the phone is locked.
+- Your messages and the files in the app are left out of iCloud and computer backups. The system adds its own protection after a restart until you first unlock the phone.
 - Permissions: Bluetooth and the local network, to find phones and servers and connect to them; the camera, to read a server's code, for video calls, and to take a photo or video that you choose to send; the microphone, during a call, while you record a voice message, and for sound in a video you take; adding to Photos, only when you save a picture or video there; and notifications, which the phone creates itself without a notification service on the internet. The text of a private message, or the name of the person calling, may appear in them.
 - When you pick from your photos, the app receives only what you picked and cannot see the rest of your library.
 - The app does not ask for your location, and does not use mobile data to reach a server.

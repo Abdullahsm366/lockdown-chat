@@ -21,9 +21,15 @@ data class CallView(
  */
 class Calls(private val me: Identity, private val store: Store, private val now: () -> Long, private val later: (Long, () -> Unit) -> Unit, private val host: Host) {
     interface Host {
+        /** A card that came with a call from someone in hidden mode. */
+        fun learn(card: Card) {}
+        /** My own card while I am in hidden mode, see [Engine.hiddenCard]. */
+        fun hiddenCard(): Card? = null
         /** @return false when no server is connected. */
         fun live(to: String, priority: Int, data: ByteArray): Boolean
         fun askPath(to: String)
+        /** Nothing came from the other phone for a while. Find out if the way to the server is dead, and look for another. */
+        fun doubt(to: String) {}
         /** Bytes of video sent and not confirmed yet. */
         fun videoBacklog(): Long
         /** What this phone can do: null if it cannot make calls at all. */
@@ -148,10 +154,14 @@ class Calls(private val me: Identity, private val store: Store, private val now:
 
     private fun onSignal(from: String, bytes: ByteArray) {
         val env = Envelope.parse(bytes)?.takeIf { it.type == Envelope.PRIVATE && it.senderId == from } ?: return
-        if (store.isBlocked(from)) return
+        // A stranger's call does not ring and gets no answer. The missed call that follows waits as a request
+        if (store.reach(from) != Reach.OPEN) return
         val o = try { JSONObject(String(env.plaintext(me) ?: return)) } catch (_: JSONException) { return }
         val id = o.optString("call")
         if (o.optString("k") != "call" || !ID.matches(id)) return
+        o.optJSONObject("card")?.let(::cardFrom)?.takeIf { it.id == from }?.let(host::learn)
+        // While hidden I look away. The missed call that follows tells me
+        if (o.optString("op") == "offer" && host.hiddenCard() != null) return
         val key = o.optString("key").unb64()?.takeIf { it.size == 32 }
         val theirBest = if (o.optString("max") == "video") Level.VIDEO else Level.VOICE
         val c = call
@@ -202,6 +212,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         val o = JSONObject().put("k", "call").put("op", op).put("call", id)
         if (key != null) o.put("key", key.b64())
         if (max != null) o.put("max", max)
+        if (op == "offer" || op == "accept") host.hiddenCard()?.let { o.put("card", it.toJson()) }
         host.live(to.id, 0, byteArrayOf(FrameOpener.SIGNAL.toByte()) + Envelope.private(me, to, o.toString().toByteArray(), now(), 60).bytes)
     }
 
@@ -229,6 +240,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
             CallPhase.ACTIVE -> {
                 val silent = now() - c.lastReportIn
                 if (silent > LOST_MS) { signal(c.peer, "end", c.id); return finish(c, CallEnd.LOST) }
+                if (silent > DOUBT_MS) host.doubt(c.peer.id)
                 // Our accept may have been lost
                 if (!c.outgoing && !c.heard) signal(c.peer, "accept", c.id, c.myKey, wireBest())
                 val r = measured(c)
@@ -285,6 +297,7 @@ class Calls(private val me: Identity, private val store: Store, private val now:
         const val RING_MS = 45_000L
         const val OFFER_AGE = 60_000L
         const val LOST_MS = 60_000L
+        const val DOUBT_MS = 2500L
         const val SETTLE_MS = 5000L
         const val MAX_BACKLOG = 32 * 1024L
         val RATES = listOf(150, 300, 600)

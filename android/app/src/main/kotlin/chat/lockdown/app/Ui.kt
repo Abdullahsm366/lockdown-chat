@@ -45,10 +45,12 @@ fun <T> dbState(initial: T, vararg keys: Any?, read: () -> T): State<T> =
 
 /** Pages above the tabs, as strings so they survive rotation. */
 private const val FILE = "file:"; private const val WIFI = "wifi"; private const val JOIN = "join"; private const val TECH = "tech"; private const val LICENSES = "licenses"; private const val LEGAL = "legal:"
+private const val REQUESTS = "requests"; private const val SHUT = "shut"; private const val CALLS = "calls"; private const val HIDDEN = "hidden"; private const val RECORD = "record"
 private const val SAFETY = "safety:"; private const val WHERE = "where:"; private const val CHAT = "chat:"
 
 @Composable
 fun Root(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableStateFlow<String?>, node: Node? = null) {
+    if (s.broken) return BrokenScreen(act::startOver)
     if (!s.loaded) { Box(Modifier.fillMaxSize().background(Field.bg)); return }
     var onboarding by rememberSaveable { mutableStateOf(false) }
     if (s.myName == null || onboarding) { Onboarding(s, lang, act, { onboarding = it }); return }
@@ -56,6 +58,7 @@ fun Root(s: NodeState, lang: String, act: Actions, db: Db, chatRequest: MutableS
     val call = s.call ?: s.ended
     var folded by rememberSaveable(call?.id, call?.phase == CallPhase.INCOMING) { mutableStateOf(false) }
     if (call != null && !folded) return CallScreen(call, s, act, db, node) { if (s.call == null) act.closeEnded() else folded = true; chatRequest.value = call.peerId }
+    if (s.serverAsk != null) return ServerAskScreen(s.serverAsk, act)
     if (call != null) Column(Modifier.background(Field.server)) { CallBar(call) { folded = false }; Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { Pages(s, lang, act, db, chatRequest, node) } }
     else Pages(s, lang, act, db, chatRequest, node)
 }
@@ -67,7 +70,7 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
     fun open(p: String) { stack = stack + p }
     fun back() { stack = stack.dropLast(1) }
     val requested by chatRequest.collectAsState()
-    LaunchedEffect(requested) { requested?.let { stack = listOf(CHAT + it); chatRequest.value = null } }
+    LaunchedEffect(requested) { requested?.let { stack = listOf(if (it == Notices.REQUESTS) REQUESTS else CHAT + it); chatRequest.value = null } }
     val top = stack.lastOrNull()
     LaunchedEffect(top) { act.opened(top?.takeIf { it.startsWith(CHAT) }?.removePrefix(CHAT)) }
 
@@ -75,11 +78,16 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
         BackHandler { back() }
         when {
             top == JOIN -> ScanScreen(::back, act::joinShared) { act.connect(it); if (it.wifiSsid != null) act.joinWifi(it); stack = emptyList(); tab = Tab.HOOD }
-            top.startsWith(FILE) -> chat.lockdown.core.FileNote.fromText(top.removePrefix(FILE))?.let { n -> node?.let { FileScreen(n, it.fileOf(n), ::back) } }
+            top.startsWith(FILE) -> chat.lockdown.core.FileNote.fromText(top.removePrefix(FILE))?.let { n -> node?.let { FileScreen(n, it::openCopy, ::back) } }
             top == WIFI -> WifiShareScreen(s, null, null, act, db, ::back)
             top.startsWith("$WIFI:") -> WifiShareScreen(s, null, top.removePrefix("$WIFI:"), act, db, ::back)
             top.startsWith("$WIFI=") -> WifiShareScreen(s, chat.lockdown.core.WifiShare.fromText(top.removePrefix("$WIFI=")), null, act, db, ::back)
             top.startsWith(TECH) -> TechPages(top.removePrefix(TECH), s, act, db, ::back) { open(TECH + it) }
+            top == REQUESTS -> RequestsScreen(s, act, db, ::back) { open(CHAT + it) }
+            top == SHUT -> ShutOutScreen(s, act, db, ::back)
+            top == CALLS -> CallLogScreen(s, act, db, ::back) { open(CHAT + it) }
+            top == HIDDEN -> HiddenScreen(act, ::back)
+            top == RECORD -> RecordScreen(s, ::back)
             top == LICENSES -> LicensesScreen(::back)
             top.startsWith(LEGAL) -> LegalScreen(top.removePrefix(LEGAL), lang, ::back)
             top.startsWith(SAFETY) -> SafetyScreen(top.removePrefix(SAFETY), s, act, db, ::back) { stack = emptyList() }
@@ -90,16 +98,17 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
         return
     }
     BackHandler(tab != Tab.RADAR) { tab = Tab.RADAR }
-    val unread by dbState(0, s.revision) { db.chats().sumOf { it.unread } + db.unread(ROOM_CHAT) }
+    val unread by dbState(0, s.revision) { db.chats().sumOf { it.unread } + db.requests().size + db.unread(ROOM_CHAT) }
     Column(Modifier.fillMaxSize().background(LocalBrand.current.bg)) {
         Box(Modifier.weight(1f)) {
             when (tab) {
                 Tab.RADAR -> RadarScreen(s, act, onChat = { open(CHAT + it) }, onSafety = { open(SAFETY + it) }, onTech = { open(TECH) }, onSettings = { tab = Tab.SETTINGS }, onHood = { tab = Tab.HOOD }, onChats = { tab = Tab.CHATS }, onJoin = { open(JOIN) })
-                Tab.CHATS -> ChatsScreen(s, db) { open(CHAT + it) }
+                Tab.CHATS -> ChatsScreen(s, db, { open(REQUESTS) }, { open(CALLS) }) { open(CHAT + it) }
                 Tab.HOOD -> HoodScreen(s, act, { open(JOIN) }, { open(WIFI) }) { open(CHAT + it) }
                 Tab.SETTINGS -> SettingsScreen(s, lang, act, db, ::open)
             }
         }
+        Signs(s, { open(RECORD) }) { tab = Tab.SETTINGS }
         HorizontalDivider(color = LocalBrand.current.divider)
         Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = 6.dp)) {
             Tab.entries.forEach { t ->
@@ -130,6 +139,7 @@ private fun Onboarding(s: NodeState, lang: String, act: Actions, busy: (Boolean)
             Spacer(Modifier.height(56.dp))
             Text(str(R.string.welcome_title), style = MaterialTheme.typography.displaySmall, color = Field.text)
             Text(str(R.string.welcome_body), color = Field.soft)
+            Text(str(R.string.welcome_log), color = Field.soft, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button({ step = 1 }, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(Field.text, Field.ink)) { Text(str(R.string.start)) }
             ByLine(Field.soft)
@@ -182,16 +192,18 @@ fun reach(id: String, s: NodeState): String = str(when {
 })
 
 @Composable
-private fun ChatsScreen(s: NodeState, db: Db, open: (String) -> Unit) {
+private fun ChatsScreen(s: NodeState, db: Db, requests: () -> Unit, calls: () -> Unit, open: (String) -> Unit) {
     val b = LocalBrand.current
     val chats by dbState(emptyList<ChatRow>(), s.revision) { db.chats() }
-    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && !db.isBlocked(it.id) } }
+    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && !db.isBlocked(it.id) && !db.isRequest(it.id) } }
+    val waiting by dbState(0, s.revision) { db.requests().size }
     val room by dbState<Pair<ChatMessage?, Int>>(null to 0, s.revision) { db.messages(ROOM_CHAT).lastOrNull() to db.unread(ROOM_CHAT) }
     val roomName by dbState<String?>(null, s.revision, room) { room.first?.let { db.card(it.senderId)?.name } }
     var query by rememberSaveable { mutableStateOf("") }
     val withChat = chats.map { it.id }.toSet()
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 20.dp)) {
-        item { Header(str(R.string.tab_chats), null) }
+        item { Header(str(R.string.tab_chats), null) { RoundButton(Icon.PHONE, str(R.string.call_log), b.accent, calls) } }
+        if (waiting > 0) item { Line(str(R.string.requests), str(R.string.requests_line), { Glyph(Icon.LOCK, Modifier.padding(12.dp), color = b.accent) }, { Badge(containerColor = b.lamp, contentColor = b.onLamp) { Text("$waiting") } }, requests) }
         item {
             Column(Modifier.padding(16.dp, 4.dp, 16.dp, 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Field.bg).clickable { open(ROOM_CHAT) }.padding(18.dp), Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -264,6 +276,9 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
     val list by dbState(emptyList<ChatMessage>(), id, s.revision) { db.messages(id) }
     val card by dbState<Card?>(null, id, s.revision) { db.card(id) }
     val blocked by dbState(false, id, s.revision) { db.isBlocked(id) }
+    val asks by dbState<Boolean?>(null, id, s.revision) { db.isRequest(id) }
+    if (asks == null) return Box(Modifier.fillMaxSize().background(b.bg))
+    if (asks == true) return RequestScreen(id, s, act, db, back) {}
     val unheard by dbState(emptySet<String>(), id, s.revision) { db.unheard(id).toSet() }
     val attach = rememberAttach(act)
     if (attach.chosen.value != null) return AttachScreen(attach, id, card?.name ?: "", s.phase == ServerPhase.ONLINE, node?.maxFile ?: 0, act)
@@ -288,6 +303,7 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
             item { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Glyph(Icon.LOCK, size = 16.dp, color = b.inkSoft); Text(str(R.string.encrypted), style = MaterialTheme.typography.bodySmall, color = b.inkSoft) } }
             items(list, key = { it.key }) { m ->
                 Bubble(m, where, node, m.key in unheard, act, open, s.links.slow.firstOrNull().takeIf { slowOnly(s, id) })
+                if (m.key == list.last().key && m.mine && m.status != Status.DELIVERED && list.none { !it.mine || it.status == Status.DELIVERED }) Text(str(R.string.first_hint), Modifier.fillMaxWidth().padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
                 if (m.text == Engine.MISSED && !m.mine && s.canCall && s.call == null && !blocked) TextButton({ act.call(id, false) }) { Text(str(R.string.call)) }
             }
         }
@@ -358,7 +374,7 @@ private fun RoomScreen(s: NodeState, act: Actions, db: Db, node: Node?, back: ()
             }
         }
         if (slowOnly(s, null)) SlowBar(s)
-        Composer(str(R.string.write_room), true, if (noRoute(s, null)) str(R.string.no_route_b) else null, attach = attach.takeIf { !slowOnly(s, null) }) { act.send(ROOM_CHAT, it) }
+        Composer(str(if (s.hidden) R.string.hidden_room else R.string.write_room), !s.hidden, if (noRoute(s, null)) str(R.string.no_route_b) else null, attach = attach.takeIf { !slowOnly(s, null) }) { act.send(ROOM_CHAT, it) }
     }
 }
 
@@ -480,15 +496,20 @@ private fun SettingsScreen(s: NodeState, lang: String, act: Actions, db: Db, ope
             s.update?.let { UpdateCard(it, act) }
             OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(str(R.string.name)) }, singleLine = true, shape = RoundedCornerShape(12.dp))
             if (name.trim() != s.myName) Primary(str(R.string.save_name), enabled = Card.validName(name.trim())) { act.setName(name) }
-            Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_on else R.string.visible_off), s.visible, act::visible)
+            OpenToPick(s.openTo, act::openTo)
+            Quiet(str(R.string.shut_out)) { open(SHUT) }
+            Quiet(str(R.string.call_log)) { open(CALLS) }
+            Toggle(str(R.string.hide_mode), str(if (s.hidden) R.string.hidden_is_on else R.string.hidden_is_off), s.hidden) { if (it) open(HIDDEN) else act.hidden(false) }
+            if (!s.hidden) Toggle(str(R.string.visible), str(if (s.visible) R.string.visible_on else R.string.visible_off), s.visible, act::visible)
             s.bluetoothProblem?.let { Text(str(it), style = MaterialTheme.typography.bodyMedium, color = b.danger) }
-            Toggle(str(R.string.relay), str(R.string.relay_b), s.relay, act::relay)
+            if (!s.hidden) Toggle(str(R.string.relay), str(R.string.relay_b), s.relay, act::relay)
             if (carried > 0) Text(str(R.string.carrying, "$carried"), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
             if (s.canRecord) TalkSettings(s.talk, { act.talk { mute(it) } }) { act.talk { twoTaps(it) } }
             if (Lang.all.size > 1) Row(verticalAlignment = Alignment.CenterVertically) { Text(str(R.string.language), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); LanguagePick(lang, false, act::language) }
             Quiet(str(R.string.your_tech)) { open(TECH) }
             Quiet(str(R.string.share_app)) { act.shareApp() }
             Text(str(R.string.share_app_b, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
+            Text(str(if (s.sealed) R.string.sealed else R.string.not_sealed), style = MaterialTheme.typography.bodySmall, color = if (s.sealed) b.inkSoft else b.danger)
             Quiet(str(R.string.privacy)) { open(LEGAL + "privacy") }
             Quiet(str(R.string.terms)) { open(LEGAL + "terms") }
             Quiet(str(R.string.licenses)) { open(LICENSES) }

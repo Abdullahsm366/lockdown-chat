@@ -79,16 +79,18 @@ object Media {
     }
 
     /** The right way up, and no larger than needed. */
-    fun read(f: File, side: Int): Bitmap? = try {
-        if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
+    fun read(f: File, side: Int): Bitmap? = read({ if (Build.VERSION.SDK_INT >= 28) ImageDecoder.createSource(f) else error("") }, { f.inputStream() }, side)
+    fun read(b: ByteArray, side: Int): Bitmap? = read({ if (Build.VERSION.SDK_INT >= 28) ImageDecoder.createSource(java.nio.ByteBuffer.wrap(b)) else error("") }, { b.inputStream() }, side)
+    private fun read(new: () -> ImageDecoder.Source, open: () -> java.io.InputStream, side: Int): Bitmap? = try {
+        if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(new()) { d, info, _ ->
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val k = maxOf(info.size.width, info.size.height).toFloat() / side
             if (k > 1) d.setTargetSize((info.size.width / k).toInt().coerceAtLeast(1), (info.size.height / k).toInt().coerceAtLeast(1))
         } else {
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; open().use { BitmapFactory.decodeStream(it, null, o) }
             var s = 1; while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= side) s *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })?.let { b ->
-                val turn = when (ExifInterface(f.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+            open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }?.let { b ->
+                val turn = when (open().use(::ExifInterface).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
                 val k = minOf(1f, side.toFloat() / maxOf(b.width, b.height))
                 if (turn == 0f && k == 1f) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postScale(k, k); postRotate(turn) }, true)
             }

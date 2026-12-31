@@ -17,7 +17,7 @@ object Keys {
     private const val ROW = "identity"
 
     fun loadOrCreate(db: Db): Identity {
-        val o = db[ROW]?.let { JSONObject(String(open(requireNotNull(it.unb64())))) }
+        val o = db[ROW]?.let { JSONObject(String(unwrap(ALIAS, requireNotNull(it.unb64())))) }
         if (o != null) {
             val a = o.getJSONArray("box")
             return Identity(o.getString("sign").unb64()!!, List(a.length()) { i -> a.getJSONObject(i).let { BoxKey(it.getString("seed").unb64()!!, it.getLong("created"), it.getLong("retired")) } })
@@ -29,18 +29,20 @@ object Keys {
     fun save(db: Db, me: Identity) {
         val box = JSONArray(me.boxKeys.map { JSONObject().put("seed", it.seed.b64()).put("created", it.createdMs).put("retired", it.retiredMs) })
         val raw = JSONObject().put("sign", me.signSeed.b64()).put("box", box).toString().toByteArray()
-        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, wrapKey()) }
-        db[ROW] = (c.iv + c.doFinal(raw)).b64()
+        db[ROW] = wrap(ALIAS, raw).b64()
     }
 
-    private fun open(b: ByteArray): ByteArray =
-        Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, b, 0, 12)) }.doFinal(b, 12, b.size - 12)
+    /** Encrypts [raw] with the Keystore's key [alias], which is made on first use. */
+    fun wrap(alias: String, raw: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.ENCRYPT_MODE, existing(alias) ?: create(alias)); iv + doFinal(raw) }
+    fun unwrap(alias: String, b: ByteArray): ByteArray =
+        Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, existing(alias) ?: throw java.security.KeyException("no $alias"), GCMParameterSpec(128, b, 0, 12)) }.doFinal(b, 12, b.size - 12)
+    fun exists(alias: String) = keystore().containsAlias(alias)
 
-    private fun wrapKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+    private fun keystore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    private fun existing(alias: String) = keystore().getKey(alias, null) as? SecretKey
+    private fun create(alias: String): SecretKey {
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
             generateKey()
         }

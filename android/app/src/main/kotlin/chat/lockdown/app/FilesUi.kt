@@ -37,6 +37,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import chat.lockdown.core.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -112,10 +113,9 @@ private fun Mark(i: Icon, modifier: Modifier = Modifier) = Box(modifier.size(56.
 fun FileCard(m: ChatMessage, n: FileNote, node: Node?, act: Actions, sample: Map<String, Transfers.Progress> = emptyMap(), open: () -> Unit) {
     val b = LocalBrand.current
     val p = (node?.transfers?.collectAsState()?.value ?: sample)[n.blob]
-    val local = node?.fileOf(n)
     // Read again whenever a transfer ends
-    val here by produceState(m.mine, n.blob, p?.state) { value = withContext(Dispatchers.IO) { local?.exists() ?: m.mine } }
-    val picture by produceState(remember(n.thumb) { n.thumb.unb64()?.takeIf { it.isNotEmpty() }?.let(::small) }, n.blob, here) { if (here && n.isPicture && local != null) withContext(Dispatchers.IO) { Media.read(local, 800) }?.let { value = it } }
+    val here by produceState(m.mine, n.blob, p?.state) { value = withContext(Dispatchers.IO) { node?.shelf?.has(n) ?: m.mine } }
+    val picture by produceState(remember(n.thumb) { n.thumb.unb64()?.takeIf { it.isNotEmpty() }?.let(::small) }, n.blob, here) { if (here && n.isPicture && node != null) withContext(Dispatchers.IO) { node.shelf.bytes(n)?.let { Media.read(it, 800) } }?.let { value = it } }
     val moving = p != null && p.state in setOf(Transfers.State.MOVING, Transfers.State.PACKING)
     Column(Modifier.width(240.dp), Arrangement.spacedBy(6.dp)) {
         val shown = picture
@@ -157,7 +157,19 @@ private fun small(b: ByteArray): android.graphics.Bitmap? {
 }
 
 @Composable
-fun FileScreen(n: FileNote, f: File, back: () -> Unit) {
+fun FileScreen(n: FileNote, copy: (FileNote) -> File?, back: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
+    var handedOver by remember { mutableStateOf(false) }
+    val f by produceState<File?>(null, n.blob) {
+        // The open copy lives as long as this screen, or a little longer if another app shows it
+        try { value = withContext(Dispatchers.IO) { copy(n) }; failed = value == null; awaitCancellation() } finally { if (!handedOver) value?.delete() }
+    }
+    val file = f ?: return Page("\u2068${n.name}\u2069", back) { if (failed) Text(str(R.string.cannot_open), color = LocalBrand.current.danger) else CircularProgressIndicator(Modifier.size(24.dp)) }
+    OpenFile(n, file, { handedOver = true }, back)
+}
+
+@Composable
+private fun OpenFile(n: FileNote, f: File, handOver: () -> Unit, back: () -> Unit) {
     val c = LocalContext.current; val b = LocalBrand.current
     var said by remember { mutableStateOf<Int?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(n.mime)) { u -> if (u != null) said = if (Media.write(c, f, u)) R.string.kept else R.string.not_kept }
@@ -173,6 +185,7 @@ fun FileScreen(n: FileNote, f: File, back: () -> Unit) {
         Primary(str(R.string.save)) { if ((n.isPicture || n.isVideo) && Media.keep(c, f, n)) said = R.string.kept else try { pick.launch(n.name) } catch (_: ActivityNotFoundException) { said = R.string.no_app } }
         if (!n.isPicture && !n.isVideo) Quiet(str(R.string.open_with)) {
             val i = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(c, c.packageName + ".files", f, n.name), n.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            handOver()
             try { c.startActivity(Intent.createChooser(i, null)) } catch (_: ActivityNotFoundException) { said = R.string.no_app }
         }
     }

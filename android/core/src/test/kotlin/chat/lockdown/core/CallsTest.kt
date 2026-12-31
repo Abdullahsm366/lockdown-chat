@@ -36,6 +36,9 @@ class CallsTest {
         override fun videoBacklog() = backlog
         override fun best() = able
         override fun changed(v: CallView?) { view = v; if (v?.phase == CallPhase.ACTIVE && levels.lastOrNull() != v.level) levels += v.level }
+        var hidden = false
+        override fun hiddenCard() = card.takeIf { hidden }
+        override fun learn(card: Card) = store.putCard(card)
         override fun audio(opus: ByteArray, seq: Long) { assertEquals(60, opus.size); heard++ }
         override fun picture(h264: ByteArray) { seen++ }
         override fun wantWholePicture() { wanted++ }
@@ -57,6 +60,19 @@ class CallsTest {
         b.calls.accept(false); run(300)
         assertEquals(CallPhase.ACTIVE, a.view?.phase); assertEquals(CallPhase.ACTIVE, b.view?.phase)
         a.media(); b.media()
+    }
+
+    @Test fun hiddenPeopleCallAndAreNotCalled() = with(World()) {
+        a.hidden = true; b.store.cards -= a.me.id; a.calls.dial(b.me.id, false); run(500); assertEquals(CallPhase.INCOMING, b.view?.phase); assertEquals("a", b.store.card(a.me.id)?.name)
+        b.calls.accept(false); run(300); assertEquals(CallPhase.ACTIVE, a.view?.phase); a.calls.hangUp(); run(500)
+        c.calls.dial(a.me.id, false); run(50_000); assertNull(a.view); assertEquals(CallEnd.NO_ANSWER, c.ended?.end)
+    }
+
+    @Test fun aStrangersCallNeitherRingsNorIsAnswered() = with(World()) {
+        b.store.openTo = OpenTo.ASK; a.calls.dial(b.me.id, false); run(50_000)
+        assertNull(b.view); assertNull(b.ended); assertEquals(CallEnd.NO_ANSWER, a.ended?.end); assertTrue(a.levels.isEmpty())
+        // The same as someone whose phone stays silent, so the caller cannot tell
+        b.store.accept(a.me.id); a.ended = null; a.calls.dial(b.me.id, false); run(500); assertEquals(CallPhase.INCOMING, b.view?.phase)
     }
 
     @Test fun videoCallOnAGoodPath() = with(World().connected()) {
@@ -131,5 +147,13 @@ class CallsTest {
         val fake = Envelope.private(c.me, b.card, """{"k":"call","op":"end","call":"${b.view!!.id}"}""".toByteArray(), clock, 60)
         b.calls.onLive(a.me.id, byteArrayOf(0) + fake.bytes); b.calls.onLive(c.me.id, byteArrayOf(0) + fake.bytes)
         assertEquals(CallPhase.ACTIVE, b.view!!.phase)
+    }
+
+    @Test fun voiceReturnsWithTheLink() {
+        val p = LevelPicker(Level.VOICE)
+        assertEquals(Level.VOICE, p.update(0.0, 50, 1000, 0)); assertEquals(Level.CHAT, p.update(0.0, 50, 6000, 5000))
+        assertEquals(Level.CHAT, p.update(0.0, 50, 12_000, 11_000)); assertEquals(Level.VOICE, p.update(0.0, 50, 100, 12_000))
+        // A weak link still has to prove itself
+        assertEquals(Level.CHAT, p.update(.5, 50, 100, 13_000)); assertEquals(Level.CHAT, p.update(0.0, 50, 100, 14_000))
     }
 }

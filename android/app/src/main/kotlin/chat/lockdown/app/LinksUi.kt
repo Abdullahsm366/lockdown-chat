@@ -95,6 +95,7 @@ private fun WaysScreen(s: NodeState, act: Actions, back: () -> Unit, more: () ->
         Text(str(R.string.always_on), style = MaterialTheme.typography.titleMedium)
         Fact(Icon.WIFI, str(R.string.ways_server), phaseText(s))
         Fact(Icon.BLUETOOTH, str(R.string.t_ble), str(if (!s.bluetoothOn) R.string.cs_bt else if (!s.bluetoothAllowed) R.string.cs_ask else R.string.ble_does))
+        if (s.hidden) Alert(str(R.string.hide_mode), str(R.string.hidden_ways), null) {}
         Text(str(R.string.ways_pick), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
         s.links.ways.forEach { w ->
             val st = stateText(w.via, w.state)
@@ -137,6 +138,7 @@ private fun ClassicPart(l: LinksView, act: Actions) = Column(Modifier.padding(st
 @Composable
 private fun MoreScreen(s: NodeState, back: () -> Unit, open: (String) -> Unit) = Page(str(R.string.more_ways), back) {
     val l = s.links
+    if (s.hidden) Alert(str(R.string.hide_mode), str(R.string.hidden_ways), null) {}
     Text(str(R.string.more_intro), color = LocalBrand.current.inkSoft)
     @Composable fun way(i: Icon, title: Int, sub: Int, page: String, on: Boolean) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalBrand.current.surfaceRaised).clickable(role = Role.Button) { open(page) }.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Glyph(i, color = LocalBrand.current.accent)

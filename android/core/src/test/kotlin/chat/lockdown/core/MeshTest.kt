@@ -26,6 +26,16 @@ class MemStore : Store {
     val media = HashMap<String, ByteArray>()
     override fun putMedia(key: String, data: ByteArray) { media[key] = data }
     override fun <T> atomically(block: () -> T) = block()
+    var openTo = OpenTo.EVERYONE; val accepted = HashSet<String>(); val refused = HashSet<String>(); val requests = LinkedHashMap<String, Int>()
+    override fun reach(id: String) = when { id in blocked || id in refused -> Reach.SHUT; id in accepted || openTo == OpenTo.EVERYONE -> Reach.OPEN; openTo == OpenTo.ASK -> Reach.ASK; else -> Reach.SHUT }
+    override fun isAccepted(id: String) = id in accepted
+    override fun accept(id: String) { accepted += id; refused -= id; requests -= id }
+    val familiar = HashSet<String>()
+    override fun isFamiliar(id: String) = id in familiar
+    override fun requests() = requests.entries.mapIndexed { i, (id, b) -> Waiting(id, i.toLong(), msgs.values.count { it.chatId == id }, b.toLong(), id in familiar) }
+    override fun dropRequest(id: String) { requests -= id; msgs.values.removeAll { it.chatId == id } }
+    override fun release(id: String) { requests -= id }
+    override fun ask(id: String, bytes: Int) { requests.merge(id, bytes, Int::plus) }
 }
 
 /** Simulated phones whose data goes through the real Bluetooth fragmenter. */

@@ -10,7 +10,7 @@ class PttServerTest {
     private val bin = System.getenv("LOCKDOWN_SERVER")
     private val exec = Executors.newSingleThreadScheduledExecutor()
     private var proc: Process? = null
-    private val port = 17543
+    private val port = 17743
     private val dir = File.createTempFile("ldp", "").apply { delete(); mkdirs() }
     private fun <T> on(b: () -> T): T = exec.submit(b).get(20, TimeUnit.SECONDS)
     private fun await(what: String, c: () -> Boolean) { repeat(150) { if (c()) return; Thread.sleep(100) }; fail("did not happen: $what") }
@@ -52,7 +52,7 @@ class PttServerTest {
 
     @Test fun talksThroughTheServer() {
         if (bin == null) return println("skipped: no server")
-        proc = ProcessBuilder(bin, "-no-browser", "-data", dir.path, "-tls-port", "$port", "-port", "17580", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
+        proc = ProcessBuilder(bin, "-no-browser", "-data", dir.path, "-tls-port", "$port", "-port", "17780", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
         await("server") { try { java.net.Socket("127.0.0.1", port).close(); true } catch (_: java.io.IOException) { false } }
         val a = P("Sara"); val b = P("Badr"); a.connect(); b.connect()
         await("cards") { a.ready && b.ready && on { a.store.card(b.me.id) != null && b.store.card(a.me.id) != null } }

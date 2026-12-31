@@ -178,7 +178,7 @@ class PttDesk(private val ctx: Context, private val host: Host) {
 
     fun press(chat: String) {
         if (mic != null || host.inCall() || !VoiceEncoder.available) return
-        host.player.stop(); ptt.hold()
+        host.player.stop(); ptt.hold(); host.engine.accept(chat)
         to = chat; since = 0; shortAt = 0; keep = true
         var id: String? = null
         talking = true; host.soundTaken()
@@ -245,7 +245,7 @@ class PttBoot : BroadcastReceiver() {
         val wait = goAsync()
         thread {
             try {
-                if (PttDesk.listens(Node.of(c).db)) {
+                if (try { PttDesk.listens(Node.of(c).db) } catch (_: IllegalStateException) { false }) {
                     Notices.channels(c); val t = Lang.wrap(c)
                     c.getSystemService(NotificationManager::class.java).notify(74, NotificationCompat.Builder(c, Notices.MESSAGES).setSmallIcon(R.drawable.ic_stat_lockdown)
                         .setContentTitle(t.getString(R.string.app_name)).setContentText(t.getString(R.string.ptt_reopen)).setAutoCancel(true).setContentIntent(Notices.open(c, null)).build())

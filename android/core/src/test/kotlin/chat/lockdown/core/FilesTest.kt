@@ -18,6 +18,25 @@ class FilesTest {
         }
     }
 
+    @Test fun openFilesOfEarlierVersionsAreSealed() {
+        val shelf = Shelf(File(dir, "shelf")); val a = Crypto.randomBytes(70_000); val out = File(dir, "out")
+        fun note(n: Int, size: Int) = FileNote("a.jpg", "image/jpeg", size.toLong(), "%032x".format(n), Crypto.randomBytes(32).b64())
+        val n = note(1, a.size); val cut = note(2, 99); val gone = note(3, 5); File(dir, "shelf/${n.blob}").writeBytes(a); File(dir, "shelf/${cut.blob}").writeBytes(ByteArray(50))
+        assertTrue(shelf.has(n) && !shelf.has(cut) && !shelf.has(gone)); assertContentEquals(a, shelf.bytes(n)); assertTrue(shelf.open(n, out)); assertContentEquals(a, out.readBytes())
+        repeat(2) { shelf.upgrade(listOf(n, cut, gone)) }
+        assertEquals(listOf("${n.blob}.enc"), File(dir, "shelf").list()!!.toList()); assertTrue(shelf.has(n)); assertContentEquals(a, shelf.bytes(n)); assertTrue(shelf.open(n, out)); assertContentEquals(a, out.readBytes())
+        // A changed file is not shown
+        shelf.sealed(n.blob).let { f -> f.writeBytes(f.readBytes().also { it[9] = (it[9] + 1).toByte() }) }; assertNull(shelf.bytes(n)); assertFalse(shelf.open(n, out)); assertFalse(out.exists())
+    }
+
+    @Test fun sealingDoesNotTrustForeignNotes() {
+        val shelf = Shelf(File(dir, "foreign")); val a = Crypto.randomBytes(100); val blob = "cd".repeat(16)
+        fun note(size: Long = 100) = FileNote("a.jpg", "image/jpeg", size, blob, Crypto.randomBytes(32).b64())
+        val mine = note(); val same = note(); File(dir, "foreign/$blob").writeBytes(a)
+        shelf.upgrade(listOf(note(99), same, mine)); assertContentEquals(a, shelf.bytes(mine)); assertNull(shelf.bytes(note(99)))
+        shelf.upgrade(listOf(same, mine), listOf(mine)); assertContentEquals(a, shelf.bytes(mine)); assertNull(shelf.bytes(same)); assertEquals(listOf("$blob.enc"), File(dir, "foreign").list()!!.toList())
+    }
+
     @Test fun namesAreMadeSafe() {
         assertEquals("passwd", FileNote.cleanName("../../etc/passwd")); assertEquals("a.exe", FileNote.cleanName("C:\\x\\a.exe"))
         assertEquals("cod.exe", FileNote.cleanName("cod\u202E.exe")); assertEquals("file", FileNote.cleanName(".. ")); assertEquals(100, FileNote.cleanName("x".repeat(300) + ".pdf").length)
@@ -59,7 +78,7 @@ class FilesTest {
                 override fun onClosed(code: String?, retry: Boolean) {}
             }).also { it.connect() }
         }
-        fun add(bytes: ByteArray, name: String): FileNote = FileNote(name, "video/mp4", bytes.size.toLong(), Bytes.hex(Crypto.randomBytes(16)), Crypto.randomBytes(32).b64()).also { files.file(it.blob).writeBytes(bytes); waiting += it; files.next() }
+        fun add(bytes: ByteArray, name: String): FileNote = FileNote(name, "video/mp4", bytes.size.toLong(), Bytes.hex(Crypto.randomBytes(16)), Crypto.randomBytes(32).b64()).also { assertTrue(files.shelf.put(it, File(dir, "in").apply { writeBytes(bytes) })); assertFalse(File(dir, "in").exists()); waiting += it; files.next() }
         fun got() = store.msgs.values.filter { !it.mine }.mapNotNull { FileNote.fromText(it.text) }
     }
     private class RealCursors : ServerCursors { val m = HashMap<String, Long>(); override fun cursor(serverId: String, kind: String) = m["$serverId/$kind"] ?: 0; override fun setCursor(serverId: String, kind: String, seq: Long) { m["$serverId/$kind"] = seq } }
@@ -74,14 +93,14 @@ class FilesTest {
         on { a.to = b.me.id; a.add(small, "small.mp4") }
         await("first file is announced") { b.got().size == 1 }
         val n = on { b.got()[0] }; assertEquals("small.mp4", n.name); on { b.files.fetch(n) }
-        await("first file arrives") { b.files.file(n.blob).exists() }; assertContentEquals(small, b.files.file(n.blob).readBytes())
+        await("first file arrives") { b.files.shelf.has(n) }; assertContentEquals(small, b.files.shelf.bytes(n))
 
         // The link breaks in the middle of the upload, then in the middle of the download
         on { a.most = 0; a.cutAt = 6_000_000; a.add(big, "big.mp4") }
         await("second file is announced") { b.got().size == 2 }
         val m = on { b.got()[1] }
         on { b.most = 0; b.cutAt = 6_000_000; b.files.fetch(m) }
-        await("second file arrives") { b.files.file(m.blob).exists() }; assertContentEquals(big, b.files.file(m.blob).readBytes())
+        await("second file arrives") { b.files.shelf.has(m) }; assertContentEquals(big, b.files.shelf.bytes(m)); assertTrue(File(dir, "Badr").list()!!.all { it.endsWith(".enc") }, "nothing lies open")
         assertEquals(emptyList(), a.starts + b.starts, "a transfer started over"); assertEquals(Long.MAX_VALUE, a.cutAt); assertEquals(Long.MAX_VALUE, b.cutAt)
 
         // A file waits while a call is on, and one that no server has says so

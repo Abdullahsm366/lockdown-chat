@@ -24,6 +24,7 @@ interface Store {
     fun putCard(card: Card)
     fun isBlocked(id: String): Boolean
     fun carried(): List<Carried>
+    fun carried(key: String): Carried? = carried().firstOrNull { it.env.dedupeKey == key }
     fun putCarried(c: Carried)
     fun dropCarried(key: String)
     fun acks(): List<Ack>
@@ -44,6 +45,21 @@ interface Store {
     fun wroteTo(id: String): Boolean = true
     /** Did this card come from a server or a QR code, not only from a phone nearby? */
     fun vouched(id: String): Boolean = false
+    /** What to do with what this person sends me in private. */
+    fun reach(id: String): Reach = if (isBlocked(id)) Reach.SHUT else Reach.OPEN
+    fun isAccepted(id: String): Boolean = true
+    /** Lifts a refusal, and turns this person's request into a conversation. */
+    fun accept(id: String) {}
+    fun requests(): List<Waiting> = emptyList()
+    fun isFamiliar(id: String): Boolean = true
+    /** Turns a request into a conversation and leaves the person a stranger. */
+    fun release(id: String) {}
+    /** Deletes a request without an answer, because newer ones need its place. */
+    fun dropRequest(id: String) {}
+    /** A message found no place among the requests. */
+    fun countLost() {}
+    /** What this person sent so far waits as a request. */
+    fun ask(id: String, bytes: Int) {}
     /** Everything inside is saved together or not at all. */
     fun <T> atomically(block: () -> T): T
 }
@@ -67,8 +83,18 @@ const val ROOM_CHAT = "room"
 class Engine(val me: Identity, private val store: Store, private val now: () -> Long, private val onMessage: (ChatMessage) -> Unit = {}) {
     /** Told of a voice message and the id of its recording instead of [onMessage]. */
     var onVoice: ((ChatMessage, String) -> Unit)? = null
+    /** Told of a message that waits as a request, instead of [onMessage]. */
+    var onRequest: (ChatMessage) -> Unit = {}
+    /** Someone called while I was away. Told besides [onMessage], with the id of the call. */
+    var onMissed: (ChatMessage, String) -> Unit = { _, _ -> }
     /** Does this phone carry other people's messages? Its owner decides. */
     var relay = true
+    /** My card while I am in hidden mode: it goes inside what I send, because nobody else tells who I am. */
+    var hiddenCard: () -> Card? = { null }
+    private fun private(to: Card, plain: JSONObject, type: Int = Envelope.PRIVATE): Envelope {
+        hiddenCard()?.let { plain.put("card", it.toJson()) }
+        return Envelope.private(me, to, plain.toString().toByteArray(), now(), TTL, type)
+    }
     private val links = LinkedHashSet<Link>()
     private val roomRate = HashMap<String, ArrayDeque<Long>>()
 
@@ -97,11 +123,31 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     fun attach(link: Link) { links += link }
     fun detach(link: Link) { links -= link; strangerLinks -= link }
 
+    /** I accept this person: I said so, wrote to them or called them. Receipts that waited for this go out now. */
+    fun accept(id: String) {
+        if (id == ROOM_CHAT || store.isBlocked(id) || store.isAccepted(id) && store.reach(id) == Reach.OPEN) return
+        store.atomically { store.accept(id); store.card(id)?.let { payOwed(it) } }
+    }
+    /** The request becomes a conversation because everyone may write to me now. The person is not accepted by that. */
+    fun release(id: String) = store.atomically { store.release(id); store.card(id)?.let { payOwed(it) } }
+    private fun payOwed(card: Card) = store.takeOwed(card.id).chunked(100).forEach { receipt(card, it) }
+
+    /** Room for one more message that waits? A new person may push out the oldest one that this phone never saw before. */
+    private fun hasRoom(id: String, size: Int): Boolean {
+        val all = store.requests(); var bytes = all.sumOf { it.bytes } + size
+        all.firstOrNull { it.id == id }?.let { return it.messages < Waiting.EACH && bytes <= Waiting.BYTES }
+        val unknown = ArrayDeque(all.filter { !it.familiar }.sortedBy { it.sinceMs }); var people = all.size; val familiar = store.isFamiliar(id)
+        while (people >= Waiting.PEOPLE || bytes > Waiting.BYTES || !familiar && unknown.size >= Waiting.UNFAMILIAR) {
+            val out = unknown.removeFirstOrNull() ?: return false
+            store.dropRequest(out.id); people--; bytes -= out.bytes
+        }
+        return true
+    }
+
     /** @return the saved message, or null if the recipient's card is unknown. */
     fun sendText(chatId: String, text: String): ChatMessage? {
-        val plain = JSONObject().put("k", "text").put("text", text).toString().toByteArray()
-        val env = if (chatId == ROOM_CHAT) Envelope.room(me, plain, now(), TTL)
-        else Envelope.private(me, store.card(chatId) ?: return null, plain, now(), TTL)
+        val plain = JSONObject().put("k", "text").put("text", text)
+        val env = if (chatId == ROOM_CHAT) Envelope.room(me, plain.toString().toByteArray(), now(), TTL) else private(store.card(chatId) ?: return null, plain)
         val m = ChatMessage(env.dedupeKey, chatId, me.id, true, text, env.createdMs, Status.SAVED, "")
         launch(env, m)
         return m
@@ -109,34 +155,35 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
 
     /** Tells someone who did not answer that I called. Stored like any message. */
     fun sendMissed(peerId: String, callId: String): ChatMessage? {
-        val plain = JSONObject().put("k", "missed").put("call", callId).toString().toByteArray()
-        val env = Envelope.private(me, store.card(peerId) ?: return null, plain, now(), TTL)
+        val plain = JSONObject().put("k", "missed").put("call", callId)
+        val env = private(store.card(peerId) ?: return null, plain)
         return ChatMessage(env.dedupeKey, peerId, me.id, true, MISSED, env.createdMs, Status.SAVED, "").also { launch(env, it) }
     }
 
     /** @param clip see [VoiceClip]. Null if it does not fit or the recipient's card is unknown. */
     fun sendVoice(peerId: String, ms: Int, clip: ByteArray, id: String = Bytes.hex(Crypto.randomBytes(16))): ChatMessage? {
         if (clip.size > VoiceClip.MAX_BYTES || ms !in 1..VoiceClip.MAX_MS + 1000) return null
-        val plain = JSONObject().put("k", "voice").put("id", id).put("ms", ms).put("data", clip.b64()).toString().toByteArray()
-        val env = Envelope.private(me, store.card(peerId) ?: return null, plain, now(), TTL)
+        val plain = JSONObject().put("k", "voice").put("id", id).put("ms", ms).put("data", clip.b64())
+        val env = private(store.card(peerId) ?: return null, plain)
         return ChatMessage(env.dedupeKey, peerId, me.id, true, VOICE + ms, env.createdMs, Status.SAVED, "").also { store.atomically { store.putMedia(it.key, clip); launch(env, it) } }
     }
 
     /** Only to one person. There is no way to send it to the room, which is not encrypted. */
     fun sendWifi(peerId: String, w: WifiShare): ChatMessage? {
         if (!w.isValid) return null
-        val env = Envelope.private(me, store.card(peerId) ?: return null, w.toJson().put("k", "wifi").toString().toByteArray(), now(), TTL)
+        val env = private(store.card(peerId) ?: return null, w.toJson().put("k", "wifi"))
         return ChatMessage(env.dedupeKey, peerId, me.id, true, WIFI + w.toJson(), env.createdMs, Status.SAVED, "").also { launch(env, it) }
     }
 
     /** The file must be on a server already. */
     fun sendFile(chatId: String, n: FileNote): ChatMessage? {
-        val plain = n.toJson().toString().toByteArray()
-        val env = if (chatId == ROOM_CHAT) Envelope.room(me, plain, now(), TTL) else Envelope.private(me, store.card(chatId) ?: return null, plain, now(), TTL)
+        val env = if (chatId == ROOM_CHAT) Envelope.room(me, n.toJson().toString().toByteArray(), now(), TTL) else private(store.card(chatId) ?: return null, n.toJson())
         return ChatMessage(env.dedupeKey, chatId, me.id, true, n.toText(), env.createdMs, Status.SAVED, "").also { launch(env, it) }
     }
 
     private fun launch(env: Envelope, m: ChatMessage?) {
+        // Whoever I write to may answer
+        if (m != null) accept(m.chatId)
         val c = Carried(env, MAX_HOPS, true, expiry(env))
         store.atomically {
             store.markSeen(env.dedupeKey, c.expiresMs + SEEN_EXTRA)
@@ -163,13 +210,24 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
         val expires = expiry(env)
         if (env.createdMs > now() + DAY) return Outcome.TOO_EARLY
         if (expires <= now()) return Outcome.REJECTED
-        if (store.isBlocked(env.senderId)) return Outcome.REJECTED
+        val forMe = env.type != Envelope.ROOM && env.recipient.contentEquals(me.signPub)
+        // What a blocked person sends me is taken and dropped below, so that nobody sees a difference
+        if (!forMe && store.isBlocked(env.senderId)) return Outcome.REJECTED
         // The server applies its own limit, and its sync after an absence comes in one burst
         if (env.type == Envelope.ROOM && from !is ServerClient && !allowRoom(env.senderId)) return Outcome.REJECTED
 
-        val forMe = env.type != Envelope.ROOM && env.recipient.contentEquals(me.signPub)
         if ((forMe || env.type == Envelope.ROOM) && from !is ServerClient && !store.wroteTo(env.senderId) && !store.vouched(env.senderId) && !allowStranger(env.type == Envelope.ROOM, from)) return Outcome.REJECTED
+        val reach = if (!forMe) Reach.OPEN else store.reach(env.senderId)
+        if (reach == Reach.SHUT || reach == Reach.ASK && env.type == Envelope.PRIVATE && !hasRoom(env.senderId, env.bytes.size)) {
+            store.markSeen(key, expires + SEEN_EXTRA)
+            if (reach == Reach.ASK) store.countLost()
+            if (from !is ServerClient) receiveAck(Ack.of(me, env), null)
+            return Outcome.NEW
+        }
+        val asks = reach == Reach.ASK && env.type == Envelope.PRIVATE
         val content = if (forMe || env.type == Envelope.ROOM) parse(env.plaintext(me)) else null
+        // Servers do not hand out the card of someone in hidden mode, so it comes inside
+        if (forMe) content?.optJSONObject("card")?.let(::cardFrom)?.takeIf { it.id == env.senderId }?.let { learnCard(it, nearby = true) }
         var shown: ChatMessage? = null
         var carry: Carried? = null
         store.atomically {
@@ -201,13 +259,16 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
             else if (content != null && content.optString("k") != "call") {
                 shown = ChatMessage(key, if (env.type == Envelope.ROOM) ROOM_CHAT else env.senderId, env.senderId, false, UNSUPPORTED, minOf(env.createdMs, now()), Status.DELIVERED, via).also(store::addMessage)
             }
+            if (asks && shown != null) store.ask(env.senderId, env.bytes.size)
             if (!forMe && relay) {
                 carry = Carried(env, (hops - 1).coerceIn(0, MAX_HOPS), false, expires).also(store::putCarried)
             }
         }
-        shown?.let { m -> if (forMe && Engine.voiceMs(m.text) != null) onVoice?.invoke(m, content!!.optString("id")) ?: onMessage(m) else onMessage(m) }
+        shown?.let { m -> if (asks) onRequest(m) else if (forMe && Engine.voiceMs(m.text) != null) onVoice?.invoke(m, content!!.optString("id")) ?: onMessage(m) else onMessage(m) }
+        if (!asks) shown?.takeIf { forMe && it.text == MISSED }?.let { onMissed(it, content!!.optString("call")) }
         if (forMe && content != null) {
-            if (env.type == Envelope.PRIVATE) acknowledge(env)
+            // The sender of a request learns nothing before I accept it
+            if (asks) store.owe(env.senderId, env.idHex) else if (env.type == Envelope.PRIVATE) acknowledge(env)
             // It reached me outside the server, so tell its carriers it arrived
             if (from !is ServerClient) receiveAck(Ack.of(me, env), null)
         }
@@ -218,10 +279,10 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     /** A proof of arrival that stops carrying an envelope. Passes between phones up to the server. */
     fun receiveAck(a: Ack, from: Link?): Boolean {
         if (!a.isValid() || !store.putAck(a, now() + 9 * DAY)) return false
-        // My own message is only released by the recipient's encrypted receipt, which changes its state
-        val own = a.envelopeKey.startsWith(me.id)
-        if (!own || store.carried().any { it.env.dedupeKey == a.envelopeKey && it.env.type == Envelope.RECEIPT }) store.dropCarried(a.envelopeKey)
         links.toList().filter { it !== from }.forEach { it.offerAck(a) }
+        // It is there, so sending it again is of no use. What I see changes only with the recipient's encrypted receipt, which may wait until I am accepted
+        val e = store.carried(a.envelopeKey)?.env
+        if (e != null && e.type != Envelope.ROOM && e.recipientId == a.key.substringBefore('|')) store.dropCarried(a.envelopeKey)
         return true
     }
 
@@ -231,8 +292,8 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
     }
 
     private fun receipt(card: Card, ids: List<String>) {
-        val plain = JSONObject().put("k", "receipt").put("ids", JSONArray(ids)).toString().toByteArray()
-        launch(Envelope.private(me, card, plain, now(), TTL, Envelope.RECEIPT), null)
+        val plain = JSONObject().put("k", "receipt").put("ids", JSONArray(ids))
+        launch(private(card, plain, Envelope.RECEIPT), null)
     }
 
     private fun applyReceipt(env: Envelope, content: JSONObject, via: String) {
@@ -260,7 +321,7 @@ class Engine(val me: Identity, private val store: Store, private val now: () -> 
         if (old == null || card.ts > old.ts) { store.putCard(card); if (nearby && !vouched) store.fromNearby(card.id) }
         else if (!nearby && !vouched) store.putCard(old) // Saved again without the mark of one met nearby
         // On slow links a message can arrive before the card of its sender
-        if (old == null) store.atomically { store.takeOwed(card.id).chunked(100).forEach { receipt(card, it) } }
+        if (old == null && store.reach(card.id) == Reach.OPEN) store.atomically { payOwed(card) }
         return true
     }
 
