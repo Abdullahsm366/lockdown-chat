@@ -194,6 +194,7 @@
 "lock_again" = "The same number again";
 "lock_call" = "Call";
 "lock_change" = "Change the number";
+"lock_easy" = "Too easy to guess. Choose another.";
 "lock_differ" = "The two numbers are not the same.";
 "lock_face" = "Open with %@";
 "lock_face_b" = "The number stays valid. After a face or finger is added on the phone, the app asks for the number once.";

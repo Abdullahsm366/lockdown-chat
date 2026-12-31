@@ -196,8 +196,9 @@ struct LockSettingsView: View {
     }
 
     @ViewBuilder private func choose(_ button: String) -> some View {
-        let n = AppLock.digits(number)
+        let typed = AppLock.digits(number), easy = typed.map(AppLock.isEasy) == true, n = easy ? nil : typed
         NumberField(text: $number, label: "lock_new", id: "lockNew")
+        if easy { Text(tr("lock_easy")).font(.label).foregroundStyle(Color(.danger)) }
         NumberField(text: $again, label: "lock_again", id: "lockAgain")
         if n != nil, again.count >= number.count, AppLock.digits(again) != n { Text(tr("lock_differ")).font(.label).foregroundStyle(Color(.danger)) }
         Button(tr(button)) { Task { if let n { await m.lockOn(n); number = ""; again = ""; changing = false; proved = m.lock.isOn } } }

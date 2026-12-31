@@ -42,6 +42,12 @@ public struct AppLock: Equatable {
         return d.count == s.count && (least...64).contains(d.count) && d.allSatisfy { $0 < 10 } ? d.map(String.init).joined() : nil
     }
 
+    /// Too easy to guess: one to three digits repeated, or counting up or down. The same rule as in the Android app.
+    public static func isEasy(_ number: String) -> Bool {
+        let d = number.compactMap(\.wholeNumberValue)
+        return (1...3).contains { n in d.indices.allSatisfy { d[$0] == d[$0 % n] } } || [1, 9].contains { step in zip(d, d.dropFirst()).allSatisfy { ($1 - $0 + 10) % 10 == step } }
+    }
+
     // MARK: The number
 
     /// Slow on purpose.

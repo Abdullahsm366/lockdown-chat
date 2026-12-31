@@ -10,6 +10,8 @@ final class LockTests: XCTestCase {
 
     func testTheNumber() {
         XCTAssertEqual(AppLock.digits("\u{0664}\u{0668}\u{0662}\u{0669}\u{0661}\u{0663}"), "482913"); XCTAssertNil(AppLock.digits("12345")); XCTAssertNil(AppLock.digits("12345a")); XCTAssertNil(AppLock.digits("½½½½½½"))
+        for n in ["000000", "121212", "123123", "123456", "789012", "987654", "109876"] { XCTAssertTrue(AppLock.isEasy(n), n) }
+        for n in ["482913", "123457", "112233", "121213"] { XCTAssertFalse(AppLock.isEasy(n), n) }
         // Computed with Python's hashlib
         XCTAssertEqual(Bytes.hex(AppLock.secret("482913", salt: Data("salt".utf8), rounds: 1000).hash), "398c1ecc21c2b1b8082ff77d427bac83f3164a984cf1cdcb0565273d44e38eb1")
         XCTAssertNil(AppLock(nil, now: 0).text); XCTAssertFalse(AppLock(nil, now: 0).locked)
