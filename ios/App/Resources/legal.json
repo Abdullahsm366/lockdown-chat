@@ -802,11 +802,11 @@
     "blocks": [
      {
       "type": "p",
-      "text": "From version 0.4.4 the iPhone app connects directly to other phones with the app on the same Wi-Fi network, without a server. This is on from the start, while you let people nearby see your name. Think of it before you join a Wi-Fi network that strangers use."
+      "text": "From version 0.4.4 the iPhone app connects directly to other phones with the app on the same Wi-Fi network, without a server. This is on from the start, while you let people nearby see your name. After an update from an earlier version, the app tells you once and lets you turn it off. Think of it before you join a Wi-Fi network that strangers use."
      },
      {
       "type": "li",
-      "text": "The app announces a random number on that network, not your name or identity. The number changes when this way starts again. Others on the network can see that a phone at your local address uses Lockdown Chat."
+      "text": "The app announces a random number on that network, not your name or identity. The number changes when this way starts again. The iPhone may add its own local name, which it makes from the name of the phone in its settings. If your name is in it and you do not want it seen, change the name of the phone. Others on the network can see that a phone at your local address uses Lockdown Chat."
      },
      {
       "type": "li",
@@ -847,7 +847,7 @@
      },
      {
       "type": "li",
-      "text": "Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page, and can add the phone's position to it. Everyone on the network can read it."
+      "text": "Whoever holds the unlocked phone can send a rescue or medical request in your name from the lock page, and can add the phone's position to it. Everyone on the network can read it. If you were in hidden mode or had stopped sending, this ends when the request goes out. When you open the app, it tells you about the request and what it changed."
      },
      {
       "type": "li",
