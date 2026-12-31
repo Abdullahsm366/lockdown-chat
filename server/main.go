@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version = "0.5.1"
+	version = "0.6.0"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 

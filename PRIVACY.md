@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.2) and iPhone (version 0.1), the local server program (version 0.6) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 

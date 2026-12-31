@@ -23,7 +23,7 @@ There is no iPhone app yet. An iPhone, or any phone without the app, uses the ch
 
 ## Status
 
-Server 0.5.1 and Android app 0.2.0. The app has no public download yet.
+Server 0.6.0 and Android app 0.2.0. The app has no public download yet.
 
 | Tested | How |
 |---|---|
@@ -36,7 +36,7 @@ Server 0.5.1 and Android app 0.2.0. The app has no public download yet.
 | LoRa and two-way radio | A program built on the official Meshtastic library, and two Dire Wolf modems joined by sound, without radios |
 | Wi-Fi control on Linux | With a stand-in for the `nmcli` command |
 
-**Not tested yet:** any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
+**Not tested yet:** version 0.6.0 on real Windows, any version on a real Mac, a real neighbourhood of linked houses, real Bluetooth, hotspot, LoRa or two-way radio hardware, the Android app on a real phone, and Safari.
 
 ## How messages are protected
 

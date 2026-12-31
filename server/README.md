@@ -50,7 +50,7 @@ Bluetooth is off until you turn it on. It carries messages and not calls or file
 
 All of these work at the same time, and the server is the bridge between them: a message that arrives by one goes on by the others, once. The control page shows for each whether it works, is off, or needs a device.
 
-**LoRa and two-way radio** need extra hardware: a LoRa radio with the Meshtastic firmware and its region set, or a two-way radio with a KISS modem (for example the free Dire Wolf program and a sound cable). Add them under "Add a LoRa or two-way radio". Nothing is sent by radio before you do. They are very slow, so they carry short messages only:
+**LoRa and two-way radio** need extra hardware: a LoRa radio with the Meshtastic firmware and its region set, or a two-way radio with a KISS modem (for example the free Dire Wolf program and a sound cable). Add them on the page "Connections", under "LoRa" or "Two-way radio". Nothing is sent by radio before you do. They are very slow, so they carry short messages only:
 
 - A private message goes by radio when the person is on none of the linked computers. If that person was never heard by radio, it waits 10 minutes first.
 - Short messages of the public room go too, in a small share of the time. When the room is busy, most of them stay on the network.
@@ -68,8 +68,8 @@ The browser page sends text and files, shares a Wi-Fi password with one person i
 
 ## Join the servers of a neighbourhood
 
-1. On the first server's control page, open "Add another computer" and copy the key.
-2. On every other computer, enter it under "Join a neighbour's network".
+1. On the first server's control page, open "Neighbours", then "My neighbour wants to join me", and copy the key.
+2. On every other computer, enter it on the same page under "I want to join my neighbour".
 3. Computers on one network find each other. If one does not appear, enter its address under "A computer does not appear?".
 4. Give every server at least two neighbours, so that the neighbourhood does not split when one is switched off.
 
@@ -77,7 +77,7 @@ The computers must be able to reach each other: by routers, repeaters, cables or
 
 ## Keep it running
 
-"Start with the computer and keep it awake" on the control page is off until you turn it on. It adds the program to your own sign-in list and holds off idle sleep. Turning it off removes both. After a power cut the program starts when someone signs in. Closing a laptop's lid can still put it to sleep.
+"Start with the computer and keep it awake", under "Settings", is off until you turn it on. It adds the program to your own sign-in list and holds off idle sleep. Turning it off removes both. After a power cut the program starts when someone signs in. Closing a laptop's lid can still put it to sleep.
 
 Reserve the computer's address in the router's settings (DHCP). If the address changes, people who use the browser page cannot open their accounts at the new address. Their way back is the account text, which they must save **before** the change under "Move my account", or the old address: give it back to the computer and the accounts return.
 
@@ -109,7 +109,7 @@ go test ./...
 
 ## Updates
 
-A server passes new versions of itself and of the Android app to linked servers and to phones, without internet. To bring one in, download `lockdown-update-….zip` anywhere, then use **Add an update file** on the control page, or put it next to the program before starting it. One house is enough for the whole neighbourhood. Installing always needs the owner's click.
+A server passes new versions of itself and of the Android app to linked servers and to phones, without internet. To bring one in, download `lockdown-update-….zip` anywhere, then use **Add an update file** under "Settings", or put it next to the program before starting it. One house is enough for the whole neighbourhood. Installing always needs the owner's click.
 
 The program never looks for updates on the internet.
 

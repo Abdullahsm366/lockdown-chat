@@ -19,72 +19,92 @@
   <div class="hero"><h1 id="name"></h1><p id="status" role="status"></p></div>
   <img class="scene" src="/art/scene.svg" alt="">
 </header>
-<main class="admin">
+<main class="desk">
+<nav class="menu noprint" aria-label="Pages">
+  <a href="#home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+  <a href="#people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18.500 14.500c2 .8 3 2.700 3 5.500"/></svg>Members</a>
+  <a href="#network"><svg viewBox="0 0 24 24"><path d="M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16.300a4.200 4.200 0 0 1 6 0"/><circle cx="12" cy="19.500" r=".8"/></svg>Connections</a>
+  <a href="#neighbours"><svg viewBox="0 0 24 24"><path d="M12 7v5M12 12 5 16M12 12l7 4"/><circle cx="12" cy="5" r="2.200"/><circle cx="4.500" cy="17.500" r="2.200"/><circle cx="19.500" cy="17.500" r="2.200"/></svg>Neighbours</a>
+  <a href="#options"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings<i id="upDot" hidden></i></a>
+</nav>
+<div id="pages">
+<div class="alerts noprint">
   <p id="lost" class="warn" hidden>Lost contact with the server. If you stopped it, start the program again.</p>
-  <section id="start" class="panel stack noprint" hidden>
-    <h2>Getting started</h2>
-    <ol class="todo">
-      <li id="step1"><b>Connect this computer to your router or repeater</b><small>By cable or Wi-Fi. It does not need internet.</small></li>
-      <li id="step2"><b>Scan the code with a phone on the same network</b><small>Write a name on the phone, and it joins.</small></li>
-      <li id="step3"><b>Leave this computer on</b><small>Turn off sleep in its power settings. You can close this page, and the server keeps working.</small><button class="alwaysOn">Start with the computer and stay awake</button></li>
-    </ol>
-  </section>
-  <div id="moved" class="warn row noprint" hidden><p class="grow" id="movedText"></p><button id="movedOk">Got it</button></div>
-  <p id="copy" class="warn noprint" hidden></p>
-  <p id="clock" class="warn noprint" hidden></p>
   <p id="oops" class="warn" role="alert" hidden></p>
-  <div class="cols">
-    <section class="panel stack poster">
-      <img class="logo printed" src="/brand/logo/latin-compact-on-light.svg" alt="">
-      <p class="printed">Chat over the neighbourhood network, without internet.</p>
-      <h2 class="noprint">Invite phones</h2>
-      <p id="noNet" class="warn" hidden>This computer is not on any network. Connect it to the router or repeater.</p>
-      <div id="joinArea" class="stack">
-        <div id="addrBox" class="stack noprint"><label for="addr">This computer is on more than one network. Which one are the phones on?</label><select id="addr"></select></div>
-        <div class="qrs">
-          <figure id="wifiFig"><img id="wifiQr" alt="Code to join the Wi-Fi network"><figcaption>1. Scan to join the Wi-Fi</figcaption></figure>
-          <figure><img id="qr" alt="Code to open the chat"><figcaption id="qrCap"></figcaption></figure>
-        </div>
-        <p>Or type this address in the phone's browser, on the same network:</p>
-        <p class="big ltr" id="url"></p>
-        <div id="steadyBox" hidden><p>This address also works on most phones, and stays the same when the numbers change: <b class="ltr" id="steady"></b></p><small>A browser keeps a separate account for each address. Whoever joined with one address should go on using it, or move the account first with “Move my account” in the chat.</small></div>
-        <p id="codeLine">Join code: <span class="big ltr" id="code"></span></p>
-        <div class="row noprint"><button id="print">Print as a poster</button></div>
-        <details class="noprint">
-          <summary>Let the code connect phones to your Wi-Fi</summary>
-          <div class="stack">
-            <small>Type your router's Wi-Fi name and password, and phones join with one scan. Anyone who scans the code can read them.</small>
-            <div><label for="wname">Wi-Fi network name</label><input type="text" id="wname" maxlength="32" autocomplete="off"></div>
-            <div><label for="wpass">Wi-Fi password</label><input type="text" id="wpass" class="ltr" maxlength="63" autocomplete="off"></div>
-            <button id="saveWifi" class="main">Save Wi-Fi</button>
-          </div>
-        </details>
+  <div id="moved" class="warn row" hidden><p class="grow" id="movedText"></p><button id="movedOk">Got it</button></div>
+  <p id="copy" class="warn" hidden></p>
+  <p id="clock" class="warn" hidden></p>
+</div>
+
+<section id="page-home" class="page board">
+  <div id="next" class="noprint"><small>Next step</small><b id="nextText"></b><span class="grow soft" id="nextNote"></span><button id="nextGo" class="main"></button></div>
+  <section class="panel invite poster">
+    <img class="logo printed" src="/brand/logo/latin-compact-on-light.svg" alt="">
+    <p class="printed">Chat over the neighbourhood network, without internet.</p>
+    <h2 class="noprint">Add a phone</h2>
+    <p id="noNet" class="soft" hidden>The code appears here once this computer is on a network.</p>
+    <div id="joinArea" class="stack">
+      <div class="qrs">
+        <figure id="wifiFig"><img id="wifiQr" alt="Code to join the Wi-Fi network"><figcaption>1. Scan to join the Wi-Fi</figcaption></figure>
+        <figure><img id="qr" alt="Code to open the chat"><figcaption id="qrCap"></figcaption></figure>
       </div>
-      <fieldset class="noprint stack" id="modes">
-        <legend><b>Who can join?</b></legend>
+      <p class="ltr url"></p>
+      <p id="codeLine">Join code: <b class="ltr" id="code"></b></p>
+      <div id="addrBox" class="noprint"><label for="addr">Which network are the phones on?</label><select id="addr"></select></div>
+      <button id="more" class="noprint">More ways</button>
+    </div>
+  </section>
+  <div class="side2 noprint">
+    <div class="stats">
+      <a class="panel stat" href="#people"><b id="tPeople"></b><span>connected now</span></a>
+      <a class="panel stat" href="#people"><b id="tAll"></b><span>members</span></a>
+      <a class="panel stat" href="#neighbours"><b id="tServers"></b><span>neighbours linked</span></a>
+      <div class="panel stat"><b id="tWait"></b><span>messages waiting</span></div>
+    </div>
+    <div class="pair">
+      <section class="panel"><h2>Connections <a href="#network">Manage</a></h2><ul id="hWays" class="list"></ul></section>
+      <section class="panel"><h2>Members <a href="#people">Manage</a></h2><ul id="hPeople" class="list"></ul></section>
+    </div>
+  </div>
+</section>
+
+<section id="page-people" class="page two" hidden>
+  <section class="panel stack">
+    <h2>Who can join?</h2>
+    <fieldset class="stack" id="modes">
+        <legend class="sr">Who can join?</legend>
         <label class="choice"><input type="radio" name="mode" value="open"><span>Anyone on the network</span></label>
         <label class="choice"><input type="radio" name="mode" value="code"><span>Only people with the join code</span></label>
         <label class="choice"><input type="radio" name="mode" value="closed"><span>No one new. Current members stay</span></label>
         <small id="viaNote">People you already let in stay. Anyone else needs this computer's own permission, even if a neighbour's computer let them in. The public room is shared by all linked computers.</small>
         <button id="rotate">Change the join code</button>
       </fieldset>
-    </section>
+  </section>
+  <section class="panel stack">
+    <h2>Members <small id="count"></small></h2>
+    <input type="text" id="find" placeholder="Search names" aria-label="Search names">
+    <ul id="members" class="list"></ul>
+    <div id="blockedBox" hidden><h3>Blocked on this server</h3><ul id="blocked" class="list"></ul></div>
+  </section>
+</section>
 
-    <section class="panel stack">
-      <h2>People <small id="count"></small></h2>
-      <input type="text" id="find" placeholder="Search names" aria-label="Search names">
-      <ul id="members" class="list"></ul>
-      <div id="blockedBox" hidden><h3>Blocked on this server</h3><ul id="blocked" class="list"></ul></div>
-    </section>
-
-    <section class="panel stack">
-      <h2>This computer's connections</h2>
-      <p id="allNote">All of these work at the same time. What arrives by one goes on by the others.</p>
-      <ul id="techs" class="list"></ul>
-
-      <div id="wifiBox" class="stack">
-        <div class="row"><h3 class="grow">Wi-Fi</h3><button id="scan">Find networks</button></div>
-        <p id="wifiMsg" role="status" hidden></p>
+<section id="page-network" class="page" hidden>
+  <section class="panel stack">
+    <h2>How this computer connects</h2>
+    <p class="soft">All of these work at the same time. Press one to set it up.</p>
+    <div class="ways">
+      <details class="way" id="wCable">
+        <summary><span class="dot"></span><b>Cable</b><span class="now"></span></summary>
+        <div class="stack">
+          <p>Connect the cable to the router or repeater. There is nothing to set up here.</p>
+        </div>
+      </details>
+      <details class="way" id="wWifi">
+        <summary><span class="dot"></span><b>Wi-Fi</b><span class="now"></span></summary>
+        <div class="stack">
+          <p id="wifiNone" hidden>Connect to Wi-Fi from the system settings. This computer has no Wi-Fi card, or the system does not allow it from here.</p>
+<div id="wifiBox" class="stack"><button id="scan" class="main">Find networks</button>
+<p id="wifiMsg" role="status" hidden></p>
         <button id="openLocation" hidden>Open the location setting in Windows</button>
         <ul id="nets" class="list"></ul>
         <form id="joinForm" class="stack" hidden>
@@ -93,10 +113,11 @@
           <div class="row"><button type="submit" class="main">Connect</button><button type="button" id="jcancel">Cancel</button></div>
         </form>
         <button id="typeNet">Connect to a hidden network, or type its name</button>
-      </div>
-
-      <details id="apBox">
-        <summary>Broadcast a network without a router</summary>
+</div>
+        </div>
+      </details>
+      <details class="way" id="wAp">
+        <summary><span class="dot"></span><b>Own Wi-Fi broadcast</b><span class="now"></span></summary>
         <div class="stack">
           <p id="apState" role="status"></p>
           <form id="apForm" class="stack">
@@ -108,53 +129,70 @@
           <button id="openHotspot" hidden>Open the hotspot in Windows Settings</button>
         </div>
       </details>
-
-      <div id="btBox" class="stack">
-        <div class="row"><h3 class="grow">Bluetooth</h3><button id="btSwitch"></button></div>
-        <p id="btState" role="status"></p>
-        <small>While Bluetooth is on and anyone can join, nearby phones with the app can become members without asking you, and so can the people whose cards they carry.</small>
-        <ul id="btLinks" class="list"></ul>
-      </div>
-
-      <details id="radioBox">
-        <summary>Add a LoRa or two-way radio</summary>
+      <details class="way" id="wBt">
+        <summary><span class="dot"></span><b>Bluetooth</b><span class="now"></span><button id="btSwitch" class="switch" role="switch" aria-label="Bluetooth"></button></summary>
         <div class="stack">
-          <p>These usually reach further than Wi-Fi but are very slow, so they carry short messages only. Voice messages, video and files stay on Wi-Fi and cable.</p>
+          <p id="btState" role="status"></p>
+<small>While Bluetooth is on and anyone can join, nearby phones with the app can become members without asking you, and so can the people whose cards they carry.</small>
+<ul id="btLinks" class="list"></ul>
+        </div>
+      </details>
+      <details class="way" id="wLora">
+        <summary><span class="dot"></span><b>LoRa</b><span class="now"></span></summary>
+        <div class="stack">
+          <p>For a LoRa radio with Meshtastic. It usually reaches further than Wi-Fi but is very slow, so it carries short messages only.</p>
+<ul id="lora" class="list"></ul>
+<button class="addRadio" data-mode="lora">Add this radio</button>
+        </div>
+      </details>
+      <details class="way" id="wKiss">
+        <summary><span class="dot"></span><b>Two-way radio</b><span class="now"></span></summary>
+        <div class="stack">
+          <p>For a two-way radio through a KISS modem. It usually reaches further than Wi-Fi but is very slow, so it carries short messages only.</p>
+<ul id="kiss" class="list"></ul>
+<button class="addRadio" data-mode="kiss">Add this radio</button>
+        </div>
+      </details>
+    </div>
+    <div id="radioPark" hidden><div id="radioBox" class="stack">
           <small>Names, keys and public room messages can be read by anyone in range. Private messages stay encrypted, but others can see who sends to whom.</small>
           <form id="radioForm" class="stack">
-            <label class="choice"><input type="radio" name="rmode" value="lora" checked><span>LoRa radio with Meshtastic</span></label>
-            <label class="choice"><input type="radio" name="rmode" value="kiss"><span>Two-way radio through a KISS modem</span></label>
             <div><label for="rport">Where is it plugged in?</label><select id="rport"></select></div>
             <div id="raddrBox" hidden><label for="raddr">Its network address</label><input type="text" id="raddr" class="ltr" placeholder="127.0.0.1:8001" autocomplete="off"></div>
             <div id="rcallBox" hidden><label for="rcall">Your radio call sign <small>it is sent with every packet</small></label><input type="text" id="rcall" class="ltr" maxlength="9" autocomplete="off"></div>
             <button type="submit" class="main">Start this radio</button>
           </form>
-        </div>
-      </details>
-    </section>
+    </div></div>
+  </section>
+</section>
 
-    <section class="panel stack">
-      <h2>Other computers in the neighbourhood</h2>
-      <p id="netState" role="status"></p>
-      <p id="netWarn" class="warn" hidden></p>
-      <ul id="links" class="list"></ul>
-      <details>
-        <summary>Add another computer</summary>
+<section id="page-neighbours" class="page two" hidden>
+  <section class="panel stack">
+    <h2>Neighbours' computers</h2>
+    <p id="netState" role="status"></p>
+    <p id="netWarn" class="warn" hidden></p>
+    <ul id="links" class="list"></ul>
+  </section>
+  <section class="panel stack">
+    <h2>Link a computer</h2>
+    <div class="ways">
+      <details class="way">
+        <summary><b>My neighbour wants to join me</b></summary>
         <div class="stack">
-          <p>Install this program on the other computer, open “Join a neighbour's network” there, and type this key:</p>
+          <p>Give your neighbour this key. They install this program, open “I want to join my neighbour”, and type it:</p>
           <p class="big ltr" id="netKey"></p>
           <small>Give it only to people who run a server.</small>
         </div>
       </details>
-      <details>
-        <summary>Join a neighbour's network</summary>
+      <details class="way">
+        <summary><b>I want to join my neighbour</b></summary>
         <div class="stack">
-          <div><label for="newKey">Key from the neighbour's computer</label>
-            <div class="row"><input type="text" id="newKey" class="ltr grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button id="setKey">Join network</button></div></div>
+          <label for="newKey">Key from the neighbour's computer</label>
+          <div class="row"><input type="text" id="newKey" class="ltr grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><button id="setKey" class="main">Join network</button></div>
         </div>
       </details>
-      <details id="peerBox">
-        <summary>A computer does not appear?</summary>
+      <details class="way" id="peerBox">
+        <summary><b>A computer does not appear?</b></summary>
         <div class="stack">
           <p>Both computers need the same key and a path between them: a router, repeater or cable. If it still does not appear, type its address:</p>
           <div class="row"><input type="text" id="peer" class="ltr grow" placeholder="192.168.1.20" aria-label="Address of the other computer" autocomplete="off"><button id="addPeer">Link</button></div>
@@ -162,34 +200,57 @@
           <ul id="manual" class="list"></ul>
         </div>
       </details>
-    </section>
+    </div>
+  </section>
+</section>
 
-    <section class="panel stack">
-      <h2>Settings</h2>
-      <div><label for="sname">Server name</label><input type="text" id="sname" maxlength="40"></div>
-      <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from nearby devices that have not joined</span></label>
-      <button id="saveName" class="main">Save name</button>
-      <div id="signalBox" class="stack">
-        <label class="choice"><input type="checkbox" id="signal"><span>Broadcast this server's name and address, so that nearby phones find it by themselves</span></label>
-        <small id="signalNow" role="status"></small>
-        <p>Check number: <b class="ltr" id="check"></b></p>
-        <small>Anyone can copy a name, but not this number. Someone who joins without scanning the code can compare it with the one on their phone.</small>
-      </div>
-      <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake</span></label>
-      <small id="alwaysNote"></small>
-      <h3>Updates</h3>
-      <p id="upState" role="status"></p>
-      <p id="upFailed" class="warn" hidden></p>
-      <p id="upNotes" class="notes" hidden></p>
-      <button id="upNow" class="main" hidden></button>
-      <p id="apk"></p>
-      <button id="upPick">Add an update file</button>
-      <input type="file" id="upFile" accept=".zip" hidden>
-      <small>Linked computers pass updates to each other and to phones, without internet. Only updates signed by the makers of Lockdown Chat are accepted, and nothing is installed until its owner agrees.</small>
-      <small id="info"></small>
-    </section>
-  </div>
+<section id="page-options" class="page two" hidden>
+  <section class="panel stack">
+    <h2>Name</h2>
+    <div class="row"><input type="text" id="sname" class="grow" maxlength="40" aria-label="Server name"><button id="saveName" class="main">Save name</button></div>
+    <label class="choice"><input type="checkbox" id="signal"><span>Let nearby phones find this server by themselves<small id="signalNow" role="status"></small></span></label>
+    <label class="choice"><input type="checkbox" id="hide"><span>Hide the name from people who have not joined</span></label>
+  </section>
+  <section class="panel stack">
+    <h2>Start-up</h2>
+    <label class="choice"><input type="checkbox" id="always"><span>Start with the computer and keep it awake<small id="alwaysNote"></small></span></label>
+      </section>
+  <section class="panel stack">
+    <h2>Updates</h2>
+    <p id="upState" role="status"></p>
+    <p id="upFailed" class="warn" hidden></p>
+    <p id="upNotes" class="notes" hidden></p>
+    <div class="row"><button id="upNow" class="main" hidden></button><button id="upPick">Add an update file</button></div>
+    <input type="file" id="upFile" accept=".zip" hidden>
+    <small>Linked computers pass updates to each other and to phones, without internet. Only signed updates are accepted, and nothing is installed until its owner agrees.</small>
+    <p id="apk"></p>
+  </section>
+  <section class="panel stack">
+    <h2>Make sure it is this server</h2>
+    <p>Check number: <b class="ltr" id="check"></b></p>
+    <small>Anyone can copy a name, but not this number. Someone who joins without scanning the code can compare it with the one on their phone.</small>
+    <small id="info"></small>
+  </section>
+</section>
+</div>
 </main>
+
+<dialog id="moreBox" class="stack">
+  <h2>Other ways to add a phone</h2>
+  <p>Type this address in the phone's browser, on the same network:</p>
+  <p class="big ltr url"></p>
+  <div id="steadyBox" hidden><p>This address also works on most phones, and stays the same when the numbers change: <b class="ltr" id="steady"></b></p><small>A browser keeps a separate account for each address. Whoever joined with one address should go on using it, or move the account first with “Move my account” in the chat.</small></div>
+  <details class="way">
+    <summary><b>Let the code connect phones to your Wi-Fi</b></summary>
+    <div class="stack">
+      <small>Type your router's Wi-Fi name and password, and phones join with one scan. Anyone who scans the code can read them.</small>
+      <div><label for="wname">Wi-Fi network name</label><input type="text" id="wname" maxlength="32" autocomplete="off"></div>
+      <div><label for="wpass">Wi-Fi password</label><input type="text" id="wpass" class="ltr" maxlength="63" autocomplete="off"></div>
+      <button id="saveWifi" class="main">Save Wi-Fi</button>
+    </div>
+  </details>
+  <div class="row"><button id="print">Print as a poster</button><button id="moreClose" class="main">Done</button></div>
+</dialog>
 <footer class="foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 <script src="/lang.js"></script>
 <script src="/i18n.js"></script>
