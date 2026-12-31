@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import * as L from "./crypto.js";
 const v = JSON.parse(readFileSync(new URL("../docs/test-vectors.json", import.meta.url)));
 const s = (k) => L.unhex(v[k]);
@@ -21,4 +22,18 @@ assert.equal(L.open(L.parse(mine), [s("aliceBoxSeed")]), null);
 mine[200] ^= 1;
 assert.equal(L.parse(mine), null);
 mine[200] ^= 1;
+const NEED = vm.runInNewContext(readFileSync(new URL("../web/need.js", import.meta.url)) + ";NEED", { t: (x) => x, DICT: null, TextEncoder, TextDecoder });
+let now = null;
+for (const x of v.requests.states) {
+  const e = L.parse(L.unhex(x.envelope)), q = NEED.read(e);
+  assert(q, x.name);
+  if (now ? e.from === now.from && q.r === now.r && NEED.beats({ ...q, id: e.id, created: e.created }, now) : true) now = { ...q, from: e.from, id: e.id, created: e.created, name: x.name };
+  assert.equal(now.name, x.current, x.name);
+}
+assert.equal(NEED.read({ type: 3, body: new TextEncoder().encode(v.requests.unknownCategory.plaintext) }).c, "general");
+for (const x of v.requests.accepted) {
+  const q = NEED.read({ type: 3, body: new TextEncoder().encode(x.plaintext) });
+  assert.deepEqual([q?.v, q?.c, q?.s, q?.place], [x.v, x.c, x.s, x.place], x.why);
+}
+for (const x of v.requests.plainText) assert.equal(NEED.read({ type: 3, body: new TextEncoder().encode(x.plaintext) }), null, x.why);
 process.stdout.write(L.hex(mine)); // for the Go side to open

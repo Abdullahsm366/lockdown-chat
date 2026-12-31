@@ -26,7 +26,7 @@ const (
 	oldCert   = "tls.pem"
 )
 
-var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices}
+var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices, bReqs, bReqHide}
 
 func isFile(path string) bool { fi, err := os.Stat(path); return err == nil && fi.Mode().IsRegular() }
 
@@ -86,6 +86,9 @@ func openStore(dir string, keep time.Duration) (_ *Store, err error) {
 					return err
 				}
 			}
+			if err := leap(tx); err != nil {
+				return err
+			}
 			return repairVec(tx, s.set.Seed)
 		}
 		if !fresh { // never start over as a new server on top of data that is there
@@ -96,6 +99,9 @@ func openStore(dir string, keep time.Duration) (_ *Store, err error) {
 		}
 		s.set = Settings{Seed: randomBytes(32), JoinCode: newCode(12), Join: "open", NetKey: newCode(16)}
 		s.set.Name = "Lockdown " + s.set.JoinCode[:4]
+		if err := leap(tx); err != nil {
+			return err
+		}
 		return put(meta, []byte("settings"), s.set)
 	})
 	if err != nil {

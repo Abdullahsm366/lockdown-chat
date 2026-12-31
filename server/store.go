@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -89,6 +90,7 @@ type msgRef struct {
 	O   string `json:"o"`
 	S   uint64 `json:"s"`
 	Key string `json:"k"`
+	Q   string `json:"q,omitempty"` // the help request it is a state of
 }
 
 type msgState struct {
@@ -161,6 +163,11 @@ type Store struct {
 	key     ed25519.PrivateKey
 	mu      sync.RWMutex
 	set     Settings
+
+	needV    atomic.Uint64 // changes with the help requests
+	needMu   sync.Mutex
+	needAt   uint64
+	needList []*request
 }
 
 // Effects tells the hub what a write changed, so it can wake the right connections.
@@ -171,6 +178,11 @@ type Effects struct {
 	Members bool
 	Filled  bool // something missing has arrived
 	people  *roster
+	Reqs    bool       // the list of help requests changed
+	Urgent  []*request // urgent requests in a state that is new here
+	reqs    *reqTable
+	via     string // the neighbour that brought this
+	near    string // or the group of the address here that it came from
 }
 
 func (f *Effects) inbox(id string) {
@@ -367,13 +379,22 @@ func (s *Store) act(tx *Tx, e Entry, fx *Effects) (int64, error) {
 		if env.Type == envRoom {
 			b := tx.Bucket(bRoom)
 			n, _ := b.NextSequence()
+			if q, ok := needOf(e.D, env); ok {
+				ref.Q = q.id()
+				q.O, q.Entry, q.EntryAt, q.Sig = e.O, e.S, e.At, e.Sig
+				kept, err := s.keepNeed(tx, q, n, fx)
+				if err != nil {
+					return 0, err
+				}
+				if kept {
+					exp = max(exp, q.Exp)
+				}
+			}
 			if err := put(b, key64(n), ref); err != nil {
 				return 0, err
 			}
-			if n > maxRoom {
-				if err := b.Delete(key64(n - maxRoom)); err != nil {
-					return 0, err
-				}
+			if err := trimRoom(tx, n); err != nil {
+				return 0, err
 			}
 			fx.Room = true
 		} else {
@@ -688,13 +709,16 @@ func (s *Store) Holes() map[string][]hole {
 
 // ApplyRemote stores entries of one origin received from a neighbour. upto is the neighbour's own word,
 // so it moves nothing but the numbering of our own log, which only has to grow, and never past the clock.
-func (s *Store) ApplyRemote(origin string, upto uint64, list []Entry) (fx Effects, err error) {
+func (s *Store) ApplyRemote(origin string, upto uint64, list []Entry, via ...string) (fx Effects, err error) {
+	if len(via) > 0 {
+		fx.via = via[0]
+	}
 	for i := range list {
 		if list[i].O != origin || !list[i].valid() {
 			return fx, errBadEntry
 		}
 	}
-	err = s.db.Update(func(tx *Tx) error {
+	err = s.update(&fx, func(tx *Tx) error {
 		for _, e := range list {
 			if err := s.apply(tx, e, &fx); err != nil {
 				return err
@@ -867,8 +891,11 @@ func (s *Store) Known(env *Envelope) (seen bool) {
 	return
 }
 
-func (s *Store) Submit(raw []byte, env *Envelope) (fx Effects, err error) {
-	err = s.db.Update(func(tx *Tx) error {
+func (s *Store) Submit(raw []byte, env *Envelope, near ...string) (fx Effects, err error) {
+	if len(near) > 0 {
+		fx.near = near[0]
+	}
+	err = s.update(&fx, func(tx *Tx) error {
 		k := envKeyOf(env)
 		if _, seen := get[msgState](tx.Bucket(bMsg), k); seen {
 			return nil
@@ -898,6 +925,11 @@ type Delivery struct {
 // Pending returns waiting envelopes after seq: a member's inbox, or the public room when id is empty.
 // The second result is the last seq looked at.
 func (s *Store) Pending(id string, after uint64, limit int) (out []Delivery, last uint64) {
+	return s.pending(id, after, limit, false)
+}
+
+// pending gives also what the owner hid from phones, if all is set.
+func (s *Store) pending(id string, after uint64, limit int, all bool) (out []Delivery, last uint64) {
 	last = after
 	s.db.View(func(tx *Tx) error {
 		b := tx.Bucket(bRoom)
@@ -910,7 +942,7 @@ func (s *Store) Pending(id string, after uint64, limit int) (out []Delivery, las
 		for k, v := c.Seek(key64(after + 1)); k != nil && len(out) < limit; k, v = c.Next() {
 			last = binary.BigEndian.Uint64(k)
 			var ref msgRef
-			if json.Unmarshal(v, &ref) != nil {
+			if json.Unmarshal(v, &ref) != nil || !all && ref.Q != "" && tx.Bucket(bReqHide).Get([]byte(ref.Q)) != nil {
 				continue
 			}
 			if l := tx.Bucket(bLog).Bucket([]byte(ref.O)); l != nil {
@@ -1043,8 +1075,12 @@ func (s *Store) Ack(id string, seq uint64) (fx Effects, err error) {
 }
 
 func (s *Store) SetBlocked(id string, on bool) error {
+	defer s.needV.Add(1)
 	return s.db.Update(func(tx *Tx) error {
 		if on {
+			if err := dropNeeds(tx, id); err != nil {
+				return err
+			}
 			return tx.Bucket(bBlocked).Put([]byte(id), []byte("1"))
 		}
 		return tx.Bucket(bBlocked).Delete([]byte(id))
@@ -1133,6 +1169,7 @@ func (s *Store) blobPath(id string) string { return filepath.Join(s.blobDir, id)
 func (s *Store) Sweep(t time.Time) error {
 	n := t.UnixMilli()
 	var files []string
+	defer s.needV.Add(1)
 	err := s.db.Update(func(tx *Tx) error {
 		expired := func(v []byte) bool {
 			var r struct {
@@ -1169,6 +1206,9 @@ func (s *Store) Sweep(t time.Time) error {
 			return err
 		}
 		if err := deleteWhere(tx.Bucket(bBlobIdx), expired, nil); err != nil {
+			return err
+		}
+		if err := sweepReqs(tx, n); err != nil {
 			return err
 		}
 		if err := sweepLines(tx, n); err != nil {

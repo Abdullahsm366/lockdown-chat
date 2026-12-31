@@ -66,6 +66,7 @@ type radioRun struct {
 	room  uint64
 	own   bucket // air time, in milliseconds
 	all   bucket
+	need  *needAir
 }
 
 type offered struct {
@@ -207,7 +208,7 @@ func (r *Radios) Run(ctx context.Context) {
 			if x := r.runs[k]; x == nil {
 				rctx, cancel := context.WithCancel(ctx)
 				x = &radioRun{RadioSet: s, set: r, cancel: cancel, done: make(chan struct{}), state: radioConnecting, told: map[string]offered{}, heard: map[string]bool{},
-					room: r.hub.st.RoomTail(0), own: newBucket(180_000, 80), all: newBucket(30_000, 20)}
+					room: r.hub.st.RoomTail(0), own: newBucket(180_000, 80), all: newBucket(30_000, 20), need: newNeedAir()}
 				r.runs[k] = x
 				go x.run(rctx)
 			} else {
@@ -446,6 +447,16 @@ func (x *radioRun) offerNews() {
 			}
 			t.Later(wait, func() { l.SendEnvelope(raw, done) })
 		}
+		for _, q := range x.need.pick(st.Requests(), &x.own, func(q *request) float64 { return float64(l.Cost(len(q.D) * 3 / 4)) },
+			func(q *request) bool { return x.told[envKeyRoom(q)].until > n }, func(q *request) bool { return st.Newcomer(q.From) }) {
+			raw, err := base64.StdEncoding.DecodeString(q.D)
+			if err != nil {
+				continue
+			}
+			x.told[envKeyRoom(q)] = offered{until: n + slowForget}
+			l.First(raw)
+			send(raw, func(ok bool) { x.need.heard(q, ok) })
+		}
 		for _, w := range st.Carry(slowBytes, func(key string, at int64) bool {
 			to, _, _ := strings.Cut(key, "|")
 			return x.told[key].until < n && !here[to] && (x.heard[to] || n-at > slowPatient)
@@ -461,8 +472,9 @@ func (x *radioRun) offerNews() {
 				}
 			})
 		}
-		items, last := st.Pending("", x.room, 100)
+		items, last := st.pending("", x.room, 100, true) // hidden here, but not from the neighbours
 		x.room = last
+		var texts, needs [][2][]byte
 		for _, it := range items {
 			raw, err := base64.StdEncoding.DecodeString(it.Env)
 			if err != nil || len(raw) > slowRoom {
@@ -474,11 +486,20 @@ func (x *radioRun) offerNews() {
 			}
 			var body struct{ K string }
 			key := hex.EncodeToString(env.To[:]) + "|" + hex.EncodeToString(env.From[:]) + "|" + hex.EncodeToString(env.ID[:])
-			if json.Unmarshal(env.Body, &body) != nil || body.K != "text" || x.told[key].until > n || !x.all.takeN(float64(l.Cost(len(raw)))) {
+			if json.Unmarshal(env.Body, &body) != nil || body.K != "text" || x.told[key].until > n {
 				continue
 			}
-			x.told[key] = offered{until: n + slowForget}
-			send(raw, nil)
+			if q, ok := needOf("", env); !ok {
+				texts = append(texts, [2][]byte{[]byte(key), raw})
+			} else if !q.urgent() {
+				needs = append(needs, [2][]byte{[]byte(key), raw})
+			}
+		}
+		for _, m := range append(needs, texts...) {
+			if x.all.takeN(float64(l.Cost(len(m[1])))) {
+				x.told[string(m[0])] = offered{until: n + slowForget}
+				send(m[1], nil)
+			}
 		}
 	})
 }

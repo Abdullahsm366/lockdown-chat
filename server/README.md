@@ -66,6 +66,16 @@ The browser page sends text and files, shares a Wi-Fi password with one person i
 
 **Not yet tried on real hardware:** Wi-Fi control, broadcasting and Bluetooth were tested with simulations only. LoRa was tested against a program built on the official Meshtastic library, and packet radio with two Dire Wolf modems joined by sound, without radios.
 
+## Help requests
+
+Anyone on the network can ask for help: rescue, medical, water, food, help or general. A request is public. It reaches everyone without permission, on every linked computer, and goes ahead of ordinary messages. Whoever can help presses "I can help", and only the person who asked sees that offer.
+
+- **It does not reach an ambulance, the fire service or any authority**, and nobody can promise that someone comes.
+- The page "Requests" of the control page lists them, the most urgent first. You can hide one, or block the person who wrote it, on your own server only. The rest of the neighbourhood still sees it.
+- A false request is possible. The limits are 3 open requests for one person, and a shared allowance for people new to the network.
+- "Copied to 4 computers" counts this server and the servers linked directly to it that have version 0.8.0 or later. It does not say that anyone has read it.
+- The chat page in the browser can ring only while it is open. Phones with an app from before help requests show them as messages in the public room.
+
 ## Join the servers of a neighbourhood
 
 1. On the first server's control page, open "Neighbours", then "My neighbour wants to join me", and copy the key.

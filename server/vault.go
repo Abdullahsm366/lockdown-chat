@@ -205,6 +205,8 @@ func (b *Bucket) Put(k, val []byte) error {
 
 func (b *Bucket) Delete(k []byte) error         { return b.b.Delete(b.v.hide(k)) }
 func (b *Bucket) NextSequence() (uint64, error) { return b.b.NextSequence() }
+func (b *Bucket) Sequence() uint64              { return b.b.Sequence() }
+func (b *Bucket) SetSequence(n uint64) error    { return b.b.SetSequence(n) }
 func (b *Bucket) Stats() bolt.BucketStats       { return b.b.Stats() }
 func (b *Bucket) Cursor() *Cursor               { return &Cursor{b.b.Cursor(), b} }
 

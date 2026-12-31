@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -78,6 +79,7 @@ type phoneTalk struct {
 	inbox   uint64
 	room    uint64
 	roomSet bool
+	needV   uint64
 	left    int // cards still allowed
 
 	in    bucket
@@ -89,7 +91,7 @@ type phoneTalk struct {
 func (b *Bridge) Talk(ctx context.Context, in <-chan []byte, send func([]byte) error, ready func(t *phoneTalk)) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	t := &phoneTalk{b: b, nonce: randomBytes(32), wake: make(chan struct{}, 1), offers: map[tag][]byte{}, cards: map[string]bool{},
+	t := &phoneTalk{b: b, nonce: randomBytes(32), wake: make(chan struct{}, 1), offers: map[tag][]byte{}, cards: map[string]bool{}, needV: math.MaxUint64,
 		left: linkCardsMax, in: newBucket(linkIn, linkIn/60), rate: newBucket(600, 2)}
 	t.busy.Store(now())
 	t.push(append([]byte{linkHello}, t.nonce...))
@@ -169,6 +171,18 @@ func (t *phoneTalk) next() (frame []byte, done func()) {
 		return nil, nil
 	}
 	st := t.b.hub.st
+	if list, version := st.Urgent(); version != t.needV {
+		t.needV = version
+		var items []Delivery
+		for _, q := range list {
+			if !q.Hidden && len(items) < reqFirst {
+				items = append(items, Delivery{Env: q.D})
+			}
+		}
+		if f := t.offerItems(items); f != nil {
+			return f, nil
+		}
+	}
 	if t.granted > now() {
 		if f := t.offer(st.Pending(t.id, t.inbox, 100)); f != nil {
 			return f, nil

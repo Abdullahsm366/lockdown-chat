@@ -1,11 +1,12 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.3), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.3), the local server program (version 0.8) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
 - The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking.
 - Private messages are encrypted between you and the recipient. The neighborhood room is not secret: everyone on the network can read it.
+- A request for help is public too, with your name and the place you write. It cannot be taken back.
 - Messages are kept on neighborhood servers for 7 days by default, and these servers copy them to each other.
 - A server owner can turn on a record of who calls whom and from which device, without the content. An app that knows about this record tells you before you join, and nothing is recorded about people whose app did not tell them.
 - Your name is visible to people around you and to neighborhood members, and your phone passes on other people's messages unless you turn that off.
@@ -63,6 +64,19 @@ Hidden mode needs server version 0.7 or later, and an app or chat page that offe
 ## The neighborhood room is not secret
 
 Room messages are signed by their sender but not encrypted. They can be read by every member, by everyone who runs a server on the network, by the phones that pass them on, and by people who join later while the messages are still kept. The same applies to files sent there. Do not post anything you would not want everyone to know.
+
+## Help and rescue requests
+
+The chat page of servers from version 0.8 lets you publish a request: rescue, medical, water, food, help or general. The Android app 0.4 and the iPhone app 0.3 cannot publish one yet. They show other people's requests as ordinary room messages.
+
+- A request is public and not encrypted. Its type, the number of people, the place, the details and your name can be read by everyone on the network, by everyone who runs a server on it, and by the phones that pass it on. If a server or a phone sends by radio, anyone in range can read it too, and range can extend well beyond the neighborhood.
+- It reaches everyone without asking them, including people who chose to receive no one new.
+- It cannot be taken back once published. Write only what a helper needs to reach you.
+- Your phone's position is never added by itself. The chat page cannot read it, and the apps named above do not offer it. An app that offers it adds it only when you press the button for it, for that one request.
+- When you end a request, the chat page and the apps that know requests delete its place and details. Earlier messages of that request stay on servers until their period ends, and stay in apps that show requests as ordinary messages.
+- An offer of help is private. It is encrypted to the person who asked, and holds your arrival time and a short text if you write them. Servers can see who wrote to whom and when, as with any private message.
+- You see how many servers near you report a copy of your request, not who read it.
+- A server owner sees the requests, and can hide one or block a person on their own server only. Neighboring servers still get the request.
 
 ## Private messages
 
@@ -124,12 +138,13 @@ You can send a Wi-Fi name and password in a private chat, from the app or from t
 ## What a neighborhood server keeps, and for how long
 
 - Messages and delivery receipts: 7 days from their arrival at each server, even if the recipient received them earlier. Private messages are kept encrypted; room messages are readable. Voice messages are treated the same way as text messages.
+- Help requests: the server keeps the latest state of each one separately. Rescue and medical requests stay for 8 days from their last update, water, food and help for 48 hours, and general ones for 72 hours. An ended request stays for 8 days without its place and details. The messages that carried the request are also kept like any room message, 7 days by default. If the server owner shortens that period, the latest state still stays for the times given here.
 - Photos, videos and files: 7 days from upload. A copy fetched by another server is kept for 7 days from its arrival there.
 - Unfinished uploads: if sending a file is interrupted, the encrypted part that arrived stays on the server so that sending can continue. After two hours it can no longer be continued, and the program deletes it in its next cleanup, which runs every hour while the server is on.
 - Name, public key and last-seen time: about 30 days after the person was last seen on the network.
 - Whether this server let the person in: with their name, for the same 30 days.
 - Blocked people: until the server owner removes the block.
-- Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules and updates. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
+- Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
 
 The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten.
 
@@ -183,7 +198,7 @@ A server owner can turn on Bluetooth on their computer. It is off until they do.
 
 A server owner can attach a LoRa device or a two-way radio to their computer. Nothing is sent this way until they do. While it is attached:
 
-- The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio.
+- The server sends by radio short private messages, including a shared Wi-Fi password, for people who are not connected to the network at the time, some short text messages from the neighborhood room, help requests with their place and details, and names with public keys when another device asks for them. Voice messages, videos and files are not sent by radio.
 - Anyone in range with a suitable receiver can read the room messages, names and public keys, and can see who sends to whom and when. Range can extend well beyond the neighborhood. The content of private messages stays encrypted.
 - What is sent by radio can be recorded and kept by strangers, and the 7-day period does not apply to their copies.
 - A two-way radio also sends the owner's call sign with every packet, which may identify the owner.
@@ -258,6 +273,7 @@ What this policy says about the app applies to the iPhone app too, except as fol
 - The page comes from the server over an unencrypted connection (http). Someone who controls the network may see room messages and names, and could change the page itself, and then take your keys, read your private messages and write as you.
 - The browser ties your account to the server's address, such as 192.168.1.10. On another network, a computer with the same address could read the account and messages stored in your browser.
 - The page keeps your keys and your last 1,500 messages, including voice messages you received, message requests and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device.
+- It also keeps help requests, offers of help and your choice of sound for them, in the same way.
 - "Move my account" shows a text that holds your private keys and the lists of people you accepted, refused or blocked, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it.
 - Clearing the site's data in the browser deletes your identity and messages there.
 

@@ -22,6 +22,7 @@
 <main class="desk">
 <nav class="menu noprint" aria-label="Pages">
   <a href="#home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+  <a href="#requests"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18a9 9 0 100-18M12 8.500a3.500 3.500 0 100 7a3.500 3.500 0 100-7M5.700 5.700l3.800 3.800M14.500 14.500l3.800 3.800M18.300 5.700l-3.800 3.800M9.500 14.500l-3.800 3.800"/></svg>Requests<i id="needDot" hidden></i></a>
   <a href="#people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18.500 14.500c2 .8 3 2.700 3 5.500"/></svg>Members</a>
   <a href="#network"><svg viewBox="0 0 24 24"><path d="M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16.300a4.200 4.200 0 0 1 6 0"/><circle cx="12" cy="19.500" r=".8"/></svg>Connections</a>
   <a href="#neighbours"><svg viewBox="0 0 24 24"><path d="M12 7v5M12 12 5 16M12 12l7 4"/><circle cx="12" cy="5" r="2.200"/><circle cx="4.500" cy="17.500" r="2.200"/><circle cx="19.500" cy="17.500" r="2.200"/></svg>Neighbours</a>
@@ -67,6 +68,17 @@
       <section class="panel"><h2>Members <a href="#people">Manage</a></h2><ul id="hPeople" class="list"></ul></section>
     </div>
   </div>
+</section>
+
+<section id="page-requests" class="page stack" hidden>
+  <div><h2>Neighbourhood requests</h2><p class="soft">Most urgent first. Only the person who asked can change its state.</p></div>
+  <section class="panel"><ul id="needs" class="list needs"></ul></section>
+  <p id="needNote" class="soft" role="status"></p>
+  <section class="panel stack">
+    <h2>Limits against flooding</h2>
+    <p>At most 3 open requests for one person. People new to the network share a limited allowance.</p>
+    <p>A signature proves who wrote a request, not that it is true.</p>
+  </section>
 </section>
 
 <section id="page-people" class="page two" hidden>
@@ -296,6 +308,7 @@
 <footer class="foot noprint">© 2026 <bdi>%AUTHOR%</bdi> · <span>Open source, GPL-3.0 license</span> · <a class="legal" href="/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a class="legal" href="/legal/terms.html" target="_blank" rel="noopener">Terms</a></footer>
 <script src="/lang.js"></script>
 <script src="/i18n.js"></script>
+<script src="/need.js"></script>
 <script src="/admin/admin.js"></script>
 </body>
 </html>

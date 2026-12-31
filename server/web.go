@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -159,7 +160,7 @@ func (a *App) public() *http.ServeMux {
 		w.Write(style)
 	})
 	mux.HandleFunc("GET /{$}", page("client.html"))
-	for _, f := range []string{"client.js", "crypto.js", "ogg.js", "i18n.js"} {
+	for _, f := range []string{"client.js", "crypto.js", "ogg.js", "i18n.js", "need.js", "help.js"} {
 		mux.HandleFunc("GET /"+f, page(f))
 	}
 	// The legal pages, with those of another language in a folder of their own when the build has them.
@@ -459,11 +460,35 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 	links, manual := a.mesh.View()
 	area, _, known := a.mesh.Area()
 	waiting, bytes := a.st.Stats()
-	reply(w, obj{"id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
+	needs, open := a.needList()
+	reply(w, obj{"requests": needs, "requestsOpen": open, "id": a.st.id, "name": s.Name, "hideName": s.HideName, "joinCode": s.JoinCode, "join": s.Join, "netKey": s.NetKey, "wifiName": s.WifiName, "wifiPass": s.WifiPass,
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
 		"signal": a.signalView(), "always": s.Always, "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
 		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "updates": a.mesh.up.View()})
+}
+
+// needList shows the owner the requests that have not ended, and how many there are.
+func (a *App) needList() ([]obj, int) {
+	out, open := []obj{}, 0
+	for _, q := range a.st.Requests() {
+		if q.ended() {
+			continue
+		}
+		if open++; len(out) == 100 {
+			continue
+		}
+		raw, _ := base64.StdEncoding.DecodeString(q.D)
+		env, err := parseEnvelope(raw)
+		if err != nil {
+			continue
+		}
+		_, place, details, _ := parseNeed(env)
+		m, _ := a.st.Member(q.From)
+		out = append(out, obj{"id": q.id(), "from": q.From, "name": m.Name, "c": q.C, "s": q.S, "e": q.E, "n": q.N, "place": place, "details": details,
+			"at": q.at(), "stale": q.stale(), "hidden": q.Hidden, "newcomer": a.st.Newcomer(q.From)})
+	}
+	return out, open
 }
 
 func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
@@ -539,11 +564,24 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 			s.Peers = slices.DeleteFunc(s.Peers, func(x string) bool { return x == in.Addr })
 		})
 	case "block":
-		if _, ok := a.st.Member(in.ID); !ok {
+		if _, ok := a.st.Member(in.ID); !ok && !a.st.Asked(in.ID) {
 			bad("unknown")
 			return
 		}
 		err = a.hub.Block(in.ID)
+	case "request.hide":
+		q, fx, bug := a.st.HideRequest(in.ID, in.On)
+		if bug != nil {
+			bad("unknown")
+			return
+		}
+		m, _ := a.st.Member(q.From)
+		kind := "request_shown"
+		if in.On {
+			kind = "request_hidden"
+		}
+		a.hub.record.Add(Line{Kind: kind, ID: q.From, Name: m.Name, Note: q.C})
+		a.hub.Notify(fx)
 	case "unblock":
 		name := ""
 		for _, m := range a.st.BlockedList() {
