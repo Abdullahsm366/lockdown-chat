@@ -32,7 +32,9 @@ open class ScreensTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val me = Identity.generate(); private val maryam = Identity.generate(); private val yousef = Identity.generate()
     private val now = System.currentTimeMillis()
-    private val db by lazy { Db(rule.activity, null).apply {
+    /** The same database without encryption, for which this computer has no library. [Vault] is tested on a device. */
+    private fun plainDb(name: String?) = Db { cb -> androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(rule.activity).name(name).callback(cb).build()) }
+    private val db by lazy { plainDb(null).apply {
         listOf(me to say("Salem"), maryam to say("Maryam"), yousef to "Yousef").forEach { (i, n) -> putCard(i.card(n, 1)) }
         fun m(k: String, chat: String, from: Identity, t: String, st: Status, via: String, ago: Long) = addMessage(ChatMessage(k, chat, from.id, from === me, t, now - ago * 60_000, st, via))
         m("1", maryam.id, maryam, say("Hello, do you have water?"), Status.DELIVERED, "ble", 30); m("2", maryam.id, me, say("Yes, come any time"), Status.DELIVERED, "ble", 28)
@@ -47,7 +49,9 @@ open class ScreensTest {
             Blip("w1", Kind.WIFI, "HUAWEI-5G-22", -70, Lang.wrap(rule.activity, language).getString(R.string.d_locked, "5")), Blip("w2", Kind.WIFI, "stc_wifi_9921", -84, Lang.wrap(rule.activity, language).getString(R.string.d_locked, "5")), Blip("b1", Kind.BLUETOOTH, null, -77, r(R.string.d_dev)), Blip("b2", Kind.BLUETOOTH, "Galaxy Buds", -52, r(R.string.d_dev))))
     private val flow = MutableStateFlow(NodeState(true)); private val lang = MutableStateFlow(language); private val open = MutableStateFlow<String?>(null); private val dark = MutableStateFlow(false)
     private val sent = ArrayList<String>()
-    private val actions = object : Actions { override fun send(chat: String, text: String) { sent += "$chat:$text" }; override fun language(l: String) { lang.value = l }
+    private val actions = object : Actions { override fun acceptPerson(id: String) { done += "accept person"; db.accept(id); again() }; override fun refuse(id: String) { done += "refuse"; db.refuse(id); again() }; override fun block(id: String, on: Boolean) { db.setBlocked(id, on); again() }
+        override fun undoRefusal(id: String) { db.undoRefusal(id); again() }; override fun requestsSeen() { db.lost = 0 }; override fun forgetCalls(id: String?) { db.forgetCalls(id); again() }; override fun openTo(v: OpenTo) { done += "$v" }; override fun hidden(on: Boolean) { done += "hidden $on" }; override fun answerServer(yes: Boolean) { done += "server $yes" }
+ override fun send(chat: String, text: String) { sent += "$chat:$text" }; override fun language(l: String) { lang.value = l }
         override fun connect(s: ServerInfo) = onConnect(s)
         override fun link(needs: List<String>, go: (Links) -> Unit) { done += "link ${needs.size}" }
         override fun touchPhones(on: Boolean) { done += "touch $on" }
@@ -56,6 +60,7 @@ open class ScreensTest {
         override fun fetchFile(key: String) { done += "fetch $key" }
         override fun accept(voiceOnly: Boolean) { done += "accept $voiceOnly" }; override fun hangUp() { done += "end" }
         override fun playVoice(key: String) { done += "play $key" }; override fun endVoice(send: Boolean) { done += "voice $send" } }
+    private fun again() { flow.value = flow.value.copy(revision = flow.value.revision + 1) }
     private var onConnect: (ServerInfo) -> Unit = {}
     private var onWifi: (String, WifiShare) -> Unit = { _, _ -> }
     private val done = ArrayList<String>()
@@ -210,8 +215,68 @@ open class ScreensTest {
         assertEquals(srv.fp, db.keptFp(srv.serverId!!)); assertNull(db.keptFp("ab")); assertTrue(db.vouched(yousef.id)); db.fromNearby(yousef.id); assertFalse(db.vouched(yousef.id)); db.putCard(yousef.card("Yousef", 1)); assertTrue(db.vouched(yousef.id)); assertFalse(db.vouched("ab"))
         // Invented people from nearby are forgotten beyond 500, but never someone with messages
         db.fromNearby(maryam.id); val some = db.cards().size
-        repeat(520) { i -> val x = "%064x".format(i); db.writableDatabase.execSQL("INSERT INTO cards(id,signKey,boxKey,name,ts,sig,near) VALUES(?,'','','x',1,'',?)", arrayOf<Any>(x, i + 1)) }
+        repeat(520) { i -> val x = "%064x".format(i); db.putCard(Card(Bytes.unhex(x).b64(), "", "x", 1, "")); db.fromNearby(x) }
         db.fromNearby("%064x".format(519)); assertTrue(db.cards().size in 500..some + 500); assertNotNull(db.card(maryam.id))
+    }
+
+    private fun asks(p: Identity, name: String, vararg texts: String) { db.putCard(p.card(name, 1)); texts.forEachIndexed { i, t -> db.addMessage(ChatMessage("${p.id}$i", p.id, p.id, false, t, now + i, Status.DELIVERED, "server")); db.ask(p.id, 100); db.owe(p.id, "$i") } }
+
+    @Test fun requests() {
+        val x = Identity.generate(); val y = Identity.generate(); val z = Identity.generate(); db.accept(maryam.id)
+        val file = FileNote("holiday.jpg", "image/jpeg", 480_000, "%032x".format(1), "A".repeat(43), 0, 4, 3, "aGk=").toText()
+        asks(x, say("Maryam"), say("Hello, do you have water?"), "http://example.org/x", file, Engine.VOICE + 7_000); asks(y, "Omar", say("Hi")); asks(z, "Huda", Engine.MISSED); db.countLost()
+        assertTrue(db.chats().none { it.id == x.id }); assertTrue(db.firstNotice(x.id)); assertFalse(db.firstNotice(x.id))
+        start(state()); tap(r(R.string.tab_chats)); shot("130-chats-requests"); tap(r(R.string.requests)); shot("131-requests")
+        rule.onNodeWithText("Omar").performClick(); settle(); rule.onNodeWithText(r(R.string.request_refuse)).performClick(); settle(); assertEquals(Reach.SHUT, db.reach(y.id)); assertTrue(db.messages(y.id).isEmpty() && db.takeOwed(y.id).isEmpty())
+        rule.onNodeWithText("Huda").performClick(); settle(); tap(r(R.string.block)); assertTrue(db.isBlocked(z.id) && db.requests().map { it.id } == listOf(x.id))
+        rule.onNodeWithText(say("Maryam")).performClick(); settle(); shot("132-request")
+        // Someone I accepted has the same name. Nothing in it can be opened, and the name of the file is not shown
+        rule.onNodeWithText(Lang.wrap(rule.activity, language).getString(R.string.request_twin, say("Maryam"))).assertExists(); rule.onNodeWithText("holiday.jpg", substring = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription(r(R.string.play)).assertDoesNotExist(); rule.onNodeWithText(r(R.string.download).substringBefore("%").trim(), substring = true).assertDoesNotExist()
+        tap(r(R.string.request_accept)); settle(); shot("133-accepted"); assertEquals(Reach.OPEN, db.reach(x.id)); assertEquals(4, db.messages(x.id).size); rule.onNode(hasSetTextAction()).assertExists()
+        assertEquals("said once", 0, db.lost)
+    }
+
+    @Test fun peopleSettings() {
+        listOf(maryam, yousef).forEach { db.setBlocked(it.id, true) }; db.setBlocked(yousef.id, false); db.refuse(yousef.id)
+        start(state()); tap(r(R.string.tab_settings)); shot("140-settings"); tap(r(R.string.open_nobody)); assertEquals(listOf("NOBODY"), done)
+        tap(r(R.string.shut_out)); shot("141-shut-out"); tap(r(R.string.undo)); assertEquals(Reach.ASK, db.reach(yousef.id)); tap(r(R.string.unblock)); assertFalse(db.isBlocked(maryam.id)); rule.onNodeWithText(r(R.string.shut_out_none)).assertExists()
+    }
+
+    @Test fun callLog() {
+        fun log(i: Int, p: Identity, out: Boolean, video: Boolean, secs: Int) = db.logCall("c$i", p.id, out, video, now - i * 3_600_000L, secs)
+        log(1, maryam, true, false, 754); log(2, yousef, false, false, 0); log(3, maryam, false, true, 65); log(4, yousef, true, true, 0); log(5, yousef, false, false, -1); log(2, yousef, false, false, 9)
+        assertEquals(listOf(754, 0, 65, 0, -1), db.calls().map { it.seconds })
+        start(state()); tap(r(R.string.tab_chats)); rule.onNodeWithContentDescription(r(R.string.call_log)).performClick(); shot("150-calls")
+        rule.onAllNodesWithContentDescription(r(R.string.delete))[1].performClick(); settle(); assertEquals(listOf("c1", "c3", "c4", "c5"), db.calls().map { it.id })
+        tap(r(R.string.call_log_clear)); assertEquals(4, db.calls().size); tap(r(R.string.delete_sure)); assertTrue(db.calls().isEmpty()); rule.onNodeWithText(r(R.string.call_log_none)).assertExists()
+    }
+
+    @Test fun hiddenModeAndRecords() {
+        start(state()); tap(r(R.string.tab_settings)); tap(r(R.string.hide_mode)); shot("160-hidden"); tap(r(R.string.hidden_on)); assertEquals(listOf("hidden true"), done)
+        flow.value = state().copy(hidden = true, record = Record(1, 30)); shot("161-signs"); tap(r(R.string.record_sign)); shot("162-record"); rule.onNodeWithContentDescription(r(R.string.back)).performClick(); settle()
+        open.value = ROOM_CHAT; settle(); rule.onNodeWithText(r(R.string.hidden_room)).assertExists()
+        flow.value = state().copy(serverAsk = ServerAsk(srv, srv.name, Record(1, 30))); shot("163-record-ask"); tap(r(R.string.record_leave)); assertEquals("server false", done.last())
+        flow.value = state().copy(serverAsk = ServerAsk(srv, srv.name, null)); shot("164-no-hide"); tap(r(R.string.no_hide_go)); assertEquals("server true", done.last())
+        flow.value = NodeState(broken = true); shot("165-broken"); rule.onNodeWithText(r(R.string.broken)).assertExists()
+    }
+
+    /** The database exactly as version 0.3.0 made it. */
+    @Test fun databaseOfTheVersionBefore() {
+        val f = rule.activity.getDatabasePath("before.db").apply { parentFile!!.mkdirs(); delete() }
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
+            listOf("cards(id TEXT PRIMARY KEY, signKey TEXT, boxKey TEXT, name TEXT, ts INTEGER, sig TEXT, near INTEGER DEFAULT 0)", "blocked(id TEXT PRIMARY KEY)", "seen(k TEXT PRIMARY KEY, tag TEXT, until INTEGER)",
+                "carried(k TEXT PRIMARY KEY, env BLOB, hops INTEGER, mine INTEGER, expires INTEGER, added INTEGER)", "messages(k TEXT PRIMARY KEY, chat TEXT, sender TEXT, mine INTEGER, text TEXT, time INTEGER, status TEXT, via TEXT, unread INTEGER)",
+                "cursors(server TEXT, kind TEXT, seq INTEGER, PRIMARY KEY(server, kind))", "servers(id TEXT PRIMARY KEY, name TEXT, host TEXT, port INTEGER, fp TEXT, code TEXT, ssid TEXT, used INTEGER)", "acks(k TEXT PRIMARY KEY, sig TEXT, until INTEGER)",
+                "kv(k TEXT PRIMARY KEY, v TEXT)", "media(k TEXT PRIMARY KEY, data BLOB, heard INTEGER)", "owed(sender TEXT, id TEXT, PRIMARY KEY(sender, id))").forEach { d.execSQL("CREATE TABLE $it") }
+            fun m(k: String, chat: String, from: String) = d.execSQL("INSERT INTO messages VALUES(?,?,?,0,'hello',5,'DELIVERED','server',1)", arrayOf(k, chat, from))
+            m("1", maryam.id, maryam.id); m("2", ROOM_CHAT, yousef.id); d.execSQL("INSERT INTO blocked VALUES('b')"); d.version = 2
+        }
+        val old = plainDb("before.db"); old.putCard(maryam.card("Maryam", 1))
+        assertEquals("hello", old.messages(maryam.id).single().text); assertEquals(Reach.OPEN, old.reach(maryam.id)); assertEquals(Reach.ASK, old.reach(yousef.id)); assertEquals(Reach.SHUT, old.reach("b"))
+        assertEquals(OpenTo.ASK, old.openTo); assertFalse(old.isFamiliar(maryam.id)); assertEquals(1, old.unread(ROOM_CHAT)); old.setBlocked(yousef.id, true); assertEquals(0, old.unread(ROOM_CHAT)); assertTrue(old.messages(ROOM_CHAT).isEmpty())
+        // Thirty days are the most that a request waits
+        old.ask(yousef.id, 5); old.cleanup(System.currentTimeMillis() + 29 * Engine.DAY); assertEquals(1, old.requests().size); old.cleanup(System.currentTimeMillis() + 31 * Engine.DAY); assertTrue(old.requests().isEmpty())
     }
 
     @Test fun qrIsReadFromAnImage() {

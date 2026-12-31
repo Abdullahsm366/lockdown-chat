@@ -138,6 +138,8 @@ class LevelPicker(start: Level) {
     private var goodSince = -1L
     private var wait = UP_MS
     private var climbedAt = Long.MIN_VALUE / 2
+    /** Voice stopped only because the link broke, not because it was weak, so it returns with the link. */
+    private var broken = false
 
     fun update(loss: Double, lateMs: Long, silentMs: Long, now: Long): Level {
         val fits = when {
@@ -146,6 +148,8 @@ class LevelPicker(start: Level) {
             loss < .20 && lateMs < 800 -> Level.VOICE
             else -> Level.CHAT
         }
+        if (silentMs > SILENT_MS) { if (level >= Level.VOICE) broken = true }
+        else if (broken) { broken = false; if (fits >= Level.VOICE && level < Level.VOICE) { level = Level.VOICE; goodSince = -1; return level } }
         if (fits < level) {
             // A climb that failed quickly makes the next one wait longer, so the call does not flap
             wait = if (now - climbedAt < 20_000) minOf(wait * 2, 160_000) else UP_MS

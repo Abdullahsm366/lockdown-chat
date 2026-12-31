@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.7.0 and Android app 0.3.0 · 31 December 2026
+By Abdullah sm · Server 0.8.0, with a preview of the phone app · 31 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -8,6 +8,7 @@ Lockdown Chat lets a neighbourhood keep talking when the internet is down. A com
 
 - You have a computer and want to run the server: section 2.
 - You only want to chat from your phone: section 6.
+- You need help, or can give it: the part on help and rescue requests in section 6.
 - You want to link several houses: sections 9 and 10.
 - Something does not work: section 12.
 
@@ -34,17 +35,18 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Updating from 0.6.0 to 0.7.0 was tried on Linux and on a copy of the data on that PC: members and waiting messages were kept, and the recovery code opened the data. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Version 0.7.0 was tried on that PC with test data from 0.6.0: the members and private messages were kept after encryption and after a restart, and the recovery code opened the data. Version 0.8.0 was tried on Linux and on that PC with test data from 0.7.0: the members and messages were kept, and a rescue request went through to its end. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
-| Updating the server without internet | Works. Tried on Linux between two servers, and once on a real Windows PC from 0.5.0 to 0.5.1. Not tried on a Mac |
+| Updating the server without internet | Works. Tried on Linux between two servers, and on a real Windows PC from 0.5.0 to 0.5.1 and from 0.7.0 to 0.8.0. Not tried on a Mac |
+| Help and rescue requests | New in 0.8.0, in the browser page. Tried on linked servers on one computer, not in a real neighbourhood. No phone app knows them yet |
 | Linking the servers of a neighbourhood | Works. Tried in a simulation of 50 servers and 500 people, not in a real neighbourhood |
 | Sending files from the browser | Works, up to 25 MB per file |
-| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server. Not tried on a real phone. The browser cannot record |
+| Voice messages and push to talk | The Android app records them, and the browser page plays them. Live talking was tried between two Android emulators through the server. No result from a real phone yet. The browser cannot record |
 | Finding and joining Wi-Fi networks from the control page | The search found a network on a real Windows PC. Joining was tried in simulation only |
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, from the computer and from the Android app, and needs an extra device. Tried with imitated devices, not real ones |
-| Android app | In development. This guide describes version 0.3.0. There is no public download yet. Tried on an Android 15 emulator with the real server. No confirmed test on a real phone, and Bluetooth has not been tried on real hardware |
+| Android app | In development. This guide describes a test build, 0.4.0, which will not be published. There is no public download yet. Wait for the version that replaces it. Tried on an Android 15 emulator with the real server. An earlier version worked directly between two real phones. There is no result for 0.4.0 on a real phone yet |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
 | iPhone app | A test version, 0.2.0, in English only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
@@ -123,11 +125,12 @@ On a machine without a screen, add `-no-browser`. The joining code then appears 
 
 The names and Wi-Fi networks in the pictures are examples from a test run.
 
-The top shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button. Below it is a menu with six pages:
+The top shows the server's name, how many people are connected now, how many messages are waiting, and the **Stop server** button. Below it is a menu with seven pages:
 
 | Page | What is on it |
 |---|---|
 | **Home** | The code for adding phones, a few numbers, and the state of connections and members |
+| **Requests** | Help and rescue requests in the neighbourhood |
 | **Members** | Who can join, and blocking a person |
 | **Connections** | Cable, Wi-Fi, broadcast, Bluetooth, LoRa and two-way radio |
 | **Neighbours** | Linking the computers of the neighbourhood |
@@ -153,6 +156,22 @@ The **Next step** line suggests the most useful thing still missing: connecting 
 | **Print as a poster** | A sheet with the code and the address, to put up at the door or a meeting place |
 
 **Agree on one address from the start.** The browser treats the numeric address and the fixed address as two separate pages, each with its own account and messages. Stay with the one you started with, or move your account first as shown in section 6. The square code opens the numeric address.
+
+### Requests
+
+<img src="images/panel-requests.png" alt="The Requests page with four requests from a test run" width="620">
+
+This page is new in version 0.8.0. It lists the open help and rescue requests of the whole neighbourhood, the most urgent first. A dot beside **Requests** in the menu means that a rescue or medical request is open. Section 6 explains how people ask and answer.
+
+| Button | What it does |
+|---|---|
+| **Hide** | Phones connected to your server no longer get this request. The rest of the neighbourhood still sees it. The button then says **Show**, which brings it back |
+| **Block person** | Blocks the writer on your server, as on the **Members** page |
+
+- Only the person who asked can change the state of a request or finish it.
+- Hiding and blocking are written to the security log.
+- One person can have 3 open requests. People new to the network share a limited allowance.
+- A false request is possible. A signature proves who wrote it, not that it is true. **New on the network** beside a name means that the person joined less than a day ago.
 
 ### Members
 
@@ -274,7 +293,7 @@ This page is new in version 0.7.0. What is on it stays on this computer and is n
 
 - Members are told before they connect, and see a lasting sign. Someone who does not agree cannot use this server.
 - What people say and write is never recorded, and the server cannot read it.
-- The list is never complete. Older apps, such as Android 0.3.0, connect without being told, so nothing is recorded about them. A person on another server shows as "someone else".
+- The list is never complete. The browser page and Android test build 0.4.0 ask first. Older apps, such as Android 0.3.0, connect without being told, so nothing is recorded about them. A person on another server shows as "someone else".
 - A MAC address or a model does not prove which phone it was. Most phones show each network an invented MAC address.
 
 **Stored data.** Everything the server stores is encrypted on the disk.
@@ -327,7 +346,7 @@ An update travels from server to server without internet, so it is enough that o
 - Nothing is installed until the owner presses the button, and a file without the project's signature is refused.
 - If the new version does not start within 90 seconds, the earlier one comes back by itself and a message tells you so. It also comes back if the new version keeps stopping before it has run for ten minutes.
 - The first published version with this button is 0.6.0, and the first update file comes with the version after it. If you have an older version, download the latest release yourself, stop the old one, and start the new one. Your messages stay, because both use the same data folder.
-- An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. People with Android app 0.3.0 get the update inside the app (section 7). With 0.2.0 or earlier, install the new file over it by hand.
+- An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. People with Android app 0.3.0 or later get the update inside the app (section 7). With 0.2.0 or earlier, install the new file over it by hand.
 
 ### Warnings at the top of the page
 
@@ -351,7 +370,7 @@ Use Wi-Fi as the base, cable wherever you can, and Bluetooth for people who are 
 | Bluetooth between phones | The app without any server | Text and voice clips. No files or calls | Works inside the app |
 | Relaying | Passing a message through phones on the way | Messages | On by default in the app |
 
-Android app 0.3.0 adds ways that work without a computer. All of them are off until you turn them on, and section 7 explains them:
+The Android app adds ways that work without a computer. All of them are off until you turn them on, and section 7 explains them:
 
 | Way | Good for | Carries | Needs |
 |---|---|---|---|
@@ -427,17 +446,59 @@ If the address has changed and you had not saved the text, ask the server's owne
 
 Messages in the public room never show "Received".
 
+### Help and rescue requests
+
+> **A request does not reach an ambulance, the fire service or any authority.** If you can call them, call first. It reaches your neighbours on this network only, and nobody can promise that someone comes.
+
+This is new in version 0.8.0. **Help requests** is the first line in the list of people.
+
+<img src="images/help-pick.png" alt="The kinds of request" width="230"> <img src="images/help-form.png" alt="Writing a rescue request" width="230"> <img src="images/help-mine.png" alt="The request after publishing" width="230">
+
+**To ask for help:**
+
+1. Open **Help requests** and tap **Ask for help**.
+2. Choose the kind: **Rescue**, **Medical**, **Water**, **Food**, **Help** or **General**.
+3. Say what happened, where, and how many people. All of it is optional, but without a place nobody knows where to go.
+4. Tap **Publish now**. If you are offline, the page keeps the request and sends it when the connection returns, as long as the page is open.
+
+**Everyone on the network can read the request, the place and your name, and it cannot be taken back.** It needs nobody's approval and goes ahead of ordinary messages. Leave private health details for a private chat.
+
+"Copied to 3 computers in the neighbourhood" counts this server and the servers linked directly to it that have version 0.8.0 or later. It does not say that anyone has read the request.
+
+<img src="images/help-alarm.png" alt="The alarm on a neighbour&#x27;s phone" width="230"> <img src="images/help-offer.png" alt="Offering help" width="230"> <img src="images/help-offers.png" alt="The offer, as the person who asked sees it" width="230">
+
+**To help someone:** open the request, tap **I can help**, choose when you can be there, and tap **Send offer**. Only the person who asked sees your offer. The two of you can then write to each other in private.
+
+**When an offer arrives:** tap **They are coming**. The neighbourhood then sees "Somebody said they are coming", and others can still offer help. If the person does not arrive, tap **Nobody came**. When it is over, tap **Finish request**. Your page and the pages of others then erase the place and details.
+
+<img src="images/help-list.png" alt="The list, the most urgent first" width="230"> <img src="images/help-sounds.png" alt="Choosing which requests make a sound" width="230">
+
+| Kind | How long it counts as current | Sound at first |
+|---|---|---|
+| Rescue, Medical | 24 hours. After that it moves to **No news** and stays for some days | On |
+| Water, Food, Help | 48 hours | Off |
+| General | 72 hours | Off |
+
+- Before the time runs out, your page asks whether you still need it. Answer **Yes, I still need it** to renew it.
+- **Alarm sounds**, at the bottom of the list, sets the sound for each kind. You can silence a kind, but its requests still reach you.
+- **The page can ring only while it is open and the screen is on.** Tap the page once after opening it, because browsers block sound before a touch.
+- **Hide this request for me** removes one request from your list only.
+- If you blocked someone, their rescue and medical requests still appear, without a sound, and the details open when you tap.
+- Hidden mode ends when you publish a request, because a request shows your name. You can offer help and stay hidden.
+- You can have 3 open requests. A fourth replaces your oldest one, but never a rescue or medical request with one that is less urgent.
+- The phone apps do not know these requests yet. They show them as ordinary messages in the public room.
+
 ### Checking who someone is
 
 <img src="images/phone-verify.png" alt="The safety number after tapping Verify" width="260">
 
 Anyone can enter any name. To be sure, tap **Verify** on both devices while you are together, and compare the safety numbers. If they match, you are writing to the right person.
 
-### Requests: when someone new writes to you
+### Message requests: when someone new writes to you
 
 <img src="images/phone-request.png" alt="A request and its three buttons" width="260"> <img src="images/phone-reach.png" alt="Who can reach me" width="260">
 
-The first message from someone you have not written to does not open a chat. It waits under **Requests** in the list of people, with the person's name and a short code beside it. Files, pictures, voice messages and Wi-Fi passwords are not opened there. You only see what kind they are.
+The first message from someone you have not written to does not open a chat. It waits under **Message requests** in the list of people, with the person's name and a short code beside it. Files, pictures, voice messages and Wi-Fi passwords are not opened there. You only see what kind they are.
 
 | Button | What happens |
 |---|---|
@@ -461,7 +522,7 @@ Hidden mode hides you from other members, **not from the owner of the server**. 
 
 The **Block** button at the top of a chat blocks that person on your device. It is not the same as a block by the owner of a server, which closes that server to a person.
 
-Requests and hidden mode are in the browser page. Android app 0.3.0 and iPhone app 0.2.0 do not have them, and the page has not been tried together with an app that does.
+Before version 0.8.0 this line was called **Requests**. The Android app has message requests and hidden mode too (section 7). iPhone app 0.2.0 does not.
 
 ### If the server keeps a record of calls
 
@@ -473,7 +534,7 @@ What you say and write is never recorded, and the server cannot read it.
 
 ### Limits of the browser page
 
-- No notifications. Open the page to see what is new.
+- No notifications. Open the page to see what is new. Only help requests ring, and only while the page is open.
 - No calls and no sound recording, because browsers block the microphone on a page without a trusted certificate. No Bluetooth. Calls and recording are in the Android app.
 - The page reaches the phone over an unencrypted connection inside the network. Someone who controls the network could change it, and then take your keys, read your private messages and write as you. **Use it only on a network you trust.**
 - The browser ties your account to the computer's address, such as 192.168.1.10. If another computer has the same address, even on another network, it could read what the browser stored for that address.
@@ -481,9 +542,13 @@ What you say and write is never recorded, and the server cannot read it.
 
 ## 7. The phone app
 
-> **Tried on an emulator, with no confirmed test on a real phone.** This section describes Android app 0.3.0, with a short part about the iPhone at the end. On an Android 15 emulator these worked: connecting to the server, sending a voice message and a picture, a voice call, and updating from 0.2.0 with the data kept. Bluetooth, relaying, the camera and sound quality have not been tried on real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **There is no public version of the app yet. Until there is, use the browser page.** This section describes a test build, 0.4.0, with a short part about the iPhone at the end. That build will not be published. A newer one replaces it, so do not install a copy of 0.4.0 or earlier that you find. On an Android 15 emulator these worked: connecting to the server, sending a voice message and a picture, a voice call, and updating from 0.3.0 with the messages, pictures and recordings kept. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
 It needs Android 8 or later. It adds to the browser page: notifications, Bluetooth, the radar, relaying neighbours' messages, calls, push to talk, and ways to connect that need no computer.
+
+The app does not know the help requests of section 6 yet. It shows them as messages in the neighborhood room.
+
+New in 0.4.0: message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone.
 
 ### Installing from outside the app stores
 
@@ -498,7 +563,7 @@ It needs Android 8 or later. It adds to the browser page: notifications, Bluetoo
 3. If the phone blocks it, tap Settings, allow installs from this source, and go back.
 4. Tap Install.
 
-If you have an earlier version, install the new one over it. Your messages and your server stay. This worked from 0.2.0 to 0.3.0 on the emulator.
+If you have an earlier version, install the new one over it. Your messages and your server stay. Updating this way worked on the emulator. The first start encrypts your old messages and files.
 
 **From phone to phone:** **Settings** has the button **Send the app to a phone nearby**. Choose Quick Share or Bluetooth. Both work without internet. This has not been tried between two real phones.
 
@@ -521,6 +586,8 @@ If you have an earlier version, install the new one over it. Your messages and y
 | Installing apps | Asked for at the first update from inside the app | You install the new version from the server's page |
 
 3. In the **Network** tab, tap **Join a neighborhood server** and scan the code.
+
+The first screen also tells you that every server keeps a security log for its owner (section 4).
 
 A permanent notification says that Lockdown Chat is running. It is what keeps the connection alive while the app is in the background.
 
@@ -548,6 +615,8 @@ It shows what your phone picks up now. Closer to the centre means a stronger sig
 
 <img src="images/app-chats.png" alt="The list of chats" width="230"> <img src="images/app-chat.png" alt="A private chat" width="230"> <img src="images/app-where.png" alt="Where is your message" width="230">
 
+The phone button at the top of the list opens the **Call log**. It holds your last 1000 calls, stays on your phone, and you can delete one call or all of them. Deleting a chat deletes its calls too.
+
 Tap the status under any message you sent to see how far it got:
 
 | Status | Meaning |
@@ -563,6 +632,35 @@ Tap the status under any message you sent to see how far it got:
 - The **Neighborhood room** in the app is the **Public room** of the browser page. It is public and not encrypted.
 
 <img src="images/app-room.png" alt="The neighbourhood room" width="230"> <img src="images/app-network.png" alt="The Network tab" width="230"> <img src="images/app-settings.png" alt="Settings" width="230">
+
+### Requests, blocking and hidden mode
+
+<img src="images/app-chats-request.png" alt="A request in the list of chats" width="230"> <img src="images/app-request.png" alt="What the request says" width="230"> <img src="images/app-hidden-mode.png" alt="Hidden mode" width="230">
+
+**Requests.** The first message from someone new waits under **Requests** at the top of **Chats**. Open it and choose **Accept**, **Refuse** or **Block**. No one is told what you choose.
+
+- Until you accept, links, pictures and files do not open, and calls from that person do not ring.
+- Up to 5 messages from each person are kept, for 30 days.
+- If the app says "You already know someone called …", this is a different person with the same name. Compare the safety number before you trust them.
+- When you write to someone new, "Received" appears only after they accept.
+
+**Who can write to me?** In **Settings**, choose **Everyone**, **New people after I accept** (the usual choice) or **No one new**. It covers messages and calls. People you accepted always reach you.
+
+**Blocked and refused**, in **Settings**, lists everyone you shut out, with a button to undo it.
+
+**Hidden mode**, in **Settings**, does the following:
+
+- Others do not find you on the radar or in the member list, and you look away to people who know you. People you write to or call see your name.
+- **The owner of the server still sees you**, and servers see who you write to.
+- Bluetooth and every direct way between phones stay off. You reach people through the server only.
+- Your phone does not pass on neighbours' messages, does not ring for calls (they appear as missed), and cannot write in the neighborhood room.
+- A server older than 0.7.0 does not know hidden mode. The app asks you before it connects to one, because everyone there would see you.
+
+### If the server keeps a record
+
+<img src="images/app-record.png" alt="The question before connecting" width="230"> <img src="images/app-signs.png" alt="The lasting sign above the tabs" width="230">
+
+If the owner records calls and devices (section 4), the app shows what is recorded before it connects. **Agree and connect** goes on, and **Do not connect** leaves. While you are connected, the sign **This server records calls** stays above the tabs. Tap it to read the text again.
 
 ### Push to talk
 
@@ -633,7 +731,7 @@ If you scan the server's code, you do not need to compare the number.
 
 ### Updating the app without internet
 
-<img src="images/app-update.png" alt="The update card. The number 0.4.0 is an example" width="230">
+<img src="images/app-update.png" alt="The update card. The number 0.5.0 is an example" width="230">
 
 When a newer version of the app reaches the server, a card saying "Version … is available" appears on the radar and in **Settings**.
 
@@ -650,6 +748,10 @@ When a newer version of the app reaches the server, a card saying "Version … i
 | Option | What it does |
 |---|---|
 | **Name** | Change it and tap **Save name** |
+| **Who can write to me?** | Everyone, new people after you accept, or no one new |
+| **Blocked and refused** | The people you shut out, with a button to undo it |
+| **Call log** | Your last 1000 calls, kept on this phone only |
+| **Hidden mode** | Explained above. While it is on, the next two options do not appear |
 | **Show my name to people nearby** | When off, the normal Bluetooth stops completely, both sending and receiving. It does not hide your name from the server, and does not turn off what you turned on in **Your phone’s technologies** |
 | **Relay messages for others** | Your phone carries neighbours' messages and cannot read the private ones. On by default. Uses more battery |
 | **Mute all voice** | Nothing plays by itself. Others are not told |
@@ -658,13 +760,15 @@ When a newer version of the app reaches the server, a card saying "Version … i
 | **Send the app to a phone nearby** | Gives the app's file to another phone without internet |
 | **Privacy policy** and **Terms of use** | You can read them in the app without internet |
 
+A line near the end of the page says whether what the app keeps is encrypted. If it says the update could not finish, free some space and restart the app.
+
 ### Your phone's technologies: connecting without a computer
 
 <img src="images/app-technologies.png" alt="Your phone&#x27;s technologies" width="230"> <img src="images/app-more-ways.png" alt="Other ways to connect" width="230"> <img src="images/app-hotspot.png" alt="Hotspot from your phone" width="230">
 
 Open it from the row under the radar or from **Settings**. The server's Wi-Fi and Bluetooth Low Energy are always on. Everything else is off until you turn it on, and it has to be on in both phones. After that you write in your chats as usual, and the app picks the route by itself.
 
-> **None of these has been tried on a real phone or a real radio.** Between two emulated phones these worked: the same network without a server, Wi-Fi Direct, the hotspot, and classic Bluetooth. LoRa and the radio modem worked with imitated devices. These have never run between two devices: Wi-Fi Aware, NFC, the long range mode of Bluetooth, LoRa over Bluetooth or USB, and sending by sound. Test what you need before you rely on it.
+> **No result from real phones is recorded for each of these ways, and none was tried with a real radio.** Between two emulated phones these worked: the same network without a server, Wi-Fi Direct, the hotspot, and classic Bluetooth. LoRa and the radio modem worked with imitated devices. These have never run between two devices: Wi-Fi Aware, NFC, the long range mode of Bluetooth, LoRa over Bluetooth or USB, and sending by sound. Test what you need before you rely on it.
 
 **These run by themselves once they are on:**
 
@@ -742,7 +846,9 @@ The call changes by itself with the quality of the path between you:
 
 You can choose a lower level yourself, for example to save battery. Under the levels you see the path of the call from house to house, with the time of each link in milliseconds (ms). A smaller number is better. At the bottom are mute, the speaker and, in a video call, switching the camera.
 
-> **Calls have not been tried between two real phones.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. Sound quality, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
+From Android 0.4.0, a call does not end when a phone changes to another Wi-Fi, or to another server of the neighbourhood. On the emulator the connection came back 7 to 17 seconds after the Wi-Fi did.
+
+> **Calls have no result between two real phones yet.** Starting and ending a call was tried on an Android emulator, and 30 seconds of video and voice went through the server outside the emulator. Sound quality, the return of sound after a break, and ringing while the app is closed, are not known yet. Agree on messages as your main way to talk, and treat calls as an extra.
 
 ## 9. Link the computers of a neighbourhood
 
@@ -835,11 +941,12 @@ Worked example: a 500 Wh battery with devices that use 50 W lasts about eight an
 ### During an outage
 
 1. Check the lights of the router and access point, then the control page.
-2. Write in the public room that the server is running, and when you expect the battery to end.
-3. If the router fails, use **Broadcast a network without a router**.
-4. If the battery is low, stop the server with its button before it runs out. Messages are saved on the disk.
-5. Prefer text to files.
-6. When the power returns, check that the computer is on and the server program is open. If you turned on automatic start, someone still has to sign in to the computer.
+2. Open **Requests** on the control page and look for people who need help.
+3. Write in the public room that the server is running, and when you expect the battery to end.
+4. If the router fails, use **Broadcast a network without a router**.
+5. If the battery is low, stop the server with its button before it runs out. Messages are saved on the disk.
+6. Prefer text to files.
+7. When the power returns, check that the computer is on and the server program is open. If you turned on automatic start, someone still has to sign in to the computer.
 
 Save the phone's battery by lowering the screen brightness. In the Android app you can turn off **Relay messages for others**, but that lowers the chance that neighbours' messages arrive.
 
@@ -865,6 +972,8 @@ Try these in order:
 | "Lost contact with the server" | Start the program again, and check that the computer did not sleep |
 | "This computer is not on any network" | Connect it to the router by cable or Wi-Fi |
 | "The join code is wrong" | The code changed. Scan the new one. Blocking someone also changes it |
+| The page does not ring for a help request | Keep it open with the screen on, tap it once, take the phone off silent, and check **Alarm sounds** |
+| "This server refused your request" | Try another server of the neighbourhood |
 | "Your device clock is wrong" | Set the phone's date and time |
 | App: "Your phone’s clock and the server’s clock do not match" | Check the date and time on the phone and on the server computer |
 | App: "Sent something this version cannot open" | Update your app. Version 0.1.0 shows this for a file, a voice message or a Wi-Fi network |
@@ -876,6 +985,9 @@ Try these in order:
 | "The microphone did not open" | Close the other app that is using it, and check the microphone permission |
 | I do not hear someone automatically | Turn on **Play voice automatically** behind the lock at the top of their chat, turn up the media volume, and take the phone off silent. Check **Mute all voice** in Settings |
 | App: "Careful: may be a copy" | Do not join. Compare the check number with the server's owner, or scan its code |
+| App: "Messages on this phone are not encrypted yet" | The phone is full. Free some space and restart the app |
+| App: "Your data cannot be opened" | The phone lost the key that protects the app's data. It cannot be recovered. You can only start again with a new identity |
+| I wrote to someone and "Received" does not appear | If you are new to them, they have not accepted your request yet. You are not told if they refuse |
 | App: "Android did not install it" | Your present version still works. Try again, or download the app from the server's page |
 | App: "The file was damaged or is not from the makers of this app, so it was deleted" | Download it again. If it happens again, tell the server's owner |
 | A way in **Your phone’s technologies** is "On" but the person does not appear | Turn on the same way in their phone too, come closer, and check that both of you gave the permission |
@@ -906,7 +1018,8 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 | Owners of neighbourhood servers | Who wrote to whom, when, and roughly how much. Not the text of private messages |
 | The owner of your server, in the security log | Who joined, who was blocked, and refused logins with their IP address. Kept for 30 days |
 | The owner of your server, if the record of calls is on | Who called whom, when and for how long, voice or video, and the IP address, MAC address, model, system and app version of each connection. Kept for 30 days, and you are asked first |
-| Everyone on the network | Your name, and the messages and files of the public room |
+| Everyone on the network | Your name, the messages and files of the public room, and your help requests with the place you wrote |
+| The person who asked for help | Your offer to help, with your name. Others do not see it |
 | Whoever relays your message | The sender, the receiver and the time. Not the text |
 | Anyone in range of LoRa, a two-way radio or sending by sound | Names, public room messages, and who sends to whom. Not the text of private messages |
 | Anyone who gets a file of messages carried by hand, or films its codes | The same. Not the text of private messages |
@@ -914,8 +1027,10 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 
 - A server announces its name and address to people who have not joined too. It never announces a member's name or a message.
 - A message cannot be taken back once it is sent.
+- Finishing a help request erases its place and details from the pages that show it. The servers can keep the first copy until messages expire.
 - Think before you write in the public room where you are, or that your house is empty.
 - Everything the server stores is encrypted on its computer's disk, from version 0.7.0. This protects against a stolen disk on Windows. On a Mac and Linux the key is in the same folder, so turn on the system's own disk encryption too.
+- The Android app encrypts what it keeps on the phone from version 0.4.0. The browser page does not.
 - Lock your phone. Anyone who opens it can read your messages.
 - **The data folder holds the server's keys. Do not send it to anyone.** Section 4 shows how to move the server to another computer.
 
@@ -934,6 +1049,8 @@ The project's privacy policy and terms of use have the details. Each person is r
 | People connected to one server at once | 1000 (the program's limit; a router usually handles far fewer) |
 | Members of a neighbourhood | 5000 |
 | Public room messages | 10 a minute per person |
+| Open help requests | 3 per person, 500 on a server |
+| Text of a help request | 80 bytes for the place and 240 for the details. An English letter is one byte |
 | Messages waiting for someone who is offline | 5000, at most 500 of them from one sender |
 | Files from newcomers | 500 MB a day, shared by everyone who joined less than a day ago from the same address |
 

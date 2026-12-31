@@ -18,7 +18,7 @@ The publisher does not give legal advice, and does not state that the program, o
 
 ## Your responsibility for what you send
 
-You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others.
+You are responsible for your messages and files and for the name you choose. Do not use the program to harm, threaten, defraud or impersonate people, to spread illegal content, or to disrupt the network for others. Do not publish a false request for help: it can keep help away from someone in danger.
 
 The publisher does not review messages. Anyone can block another person on their own phone, and a server owner can block any person on their server.
 
@@ -50,6 +50,8 @@ If you distribute a modified copy, you are responsible for it. Do not present it
 
 - A message may not arrive, may be delayed, or may expire before it arrives. This depends on distance, on the devices and on who is around you.
 - The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers.
+- A help or rescue request in the program reaches only people on the network. It does not reach an ambulance, the civil defense or any authority, and nobody guarantees that anyone will come.
+- A request may be false, late or already over, and an offer of help may not be kept. The publisher does not check either. Look after your own safety before you go to help someone.
 - The program is in its early versions, and no independent expert has reviewed its encryption yet.
 
 ## Warranty and liability

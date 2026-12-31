@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.3) and iPhone (version 0.2), the local server program (version 0.5) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.4) and iPhone (version 0.3), the local server program (version 0.7) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -22,6 +22,10 @@
      {
       "type": "li",
       "text": "Messages are kept on neighborhood servers for 7 days by default, and these servers copy them to each other."
+     },
+     {
+      "type": "li",
+      "text": "A server owner can turn on a record of who calls whom and from which device, without the content. An app that knows about this record tells you before you join, and nothing is recorded about people whose app did not tell them."
      },
      {
       "type": "li",
@@ -59,7 +63,11 @@
      },
      {
       "type": "li",
-      "text": "Your messages, the names and public keys of people the app has learned about, and the people you blocked."
+      "text": "Your messages, the names and public keys of people the app has learned about, and the people you accepted, refused or blocked."
+     },
+     {
+      "type": "li",
+      "text": "A list of your last 1,000 calls: the person, the time, the length, the result, and whether it was voice or video. It is on your phone only. You can delete one line or all of them. Deleting a chat also deletes that person's calls from it."
      },
      {
       "type": "li",
@@ -91,7 +99,23 @@
      },
      {
       "type": "p",
-      "text": "Private keys are stored encrypted. The app does not add its own encryption to messages, names, files or that Wi-Fi password on the phone; they are protected by your phone's lock and its system. The app does not back up its data to the cloud, and does not delete your messages from your phone automatically."
+      "text": "From version 0.4 on Android and version 0.3 on iPhone, the app encrypts what it keeps: its database with a random key that the phone's system protects, and each file with its own key."
+     },
+     {
+      "type": "li",
+      "text": "This does not help if someone gets into your unlocked phone and opens the app."
+     },
+     {
+      "type": "li",
+      "text": "When you open a file in another app or hand it to one, or prepare a file to send, a readable copy exists for a while. On Android, a copy handed to another app is deleted within about two hours while the app is running, or when the app next starts. What you save to your gallery or folders is no longer protected by the app."
+     },
+     {
+      "type": "li",
+      "text": "On Android, if the data of an earlier version cannot be encrypted when you update, it stays as it was and the settings tell you. After a successful update the old unencrypted data is deleted, but traces may remain in the phone's storage until they are overwritten."
+     },
+     {
+      "type": "p",
+      "text": "The app does not back up its data to the cloud, and does not delete your messages from your phone automatically, except message requests."
      }
     ]
    },
@@ -125,6 +149,39 @@
     ]
    },
    {
+    "heading": "Hidden mode",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Hidden mode needs server version 0.7 or later, and an app or chat page that offers it, such as the Android app from version 0.4 and the iPhone app from version 0.3. It is off until you turn it on. It makes you hard to discover. It does not make you anonymous. An older server would show you to everyone, so the app asks you before it connects to one."
+     },
+     {
+      "type": "li",
+      "text": "While it is on, you do not appear in the member list, as connected, or on the radar, and your server does not copy your name and public key to neighboring servers. To people who know you, you look away."
+     },
+     {
+      "type": "li",
+      "text": "People you write to or call see your name and identity."
+     },
+     {
+      "type": "li",
+      "text": "The server owner still sees you in their list and records, and servers can see whom you write to."
+     },
+     {
+      "type": "li",
+      "text": "People who already have your name and public key keep them. Neighboring servers that have them forget them after about 30 days."
+     },
+     {
+      "type": "li",
+      "text": "While hidden, the app does not use Bluetooth or any extra way to connect, does not pass on other people's messages, and does not let you write in the neighborhood room. Your name and public key travel inside your encrypted messages."
+     },
+     {
+      "type": "li",
+      "text": "Calls to you do not ring, and may appear as missed. You can still call others."
+     }
+    ]
+   },
+   {
     "heading": "The neighborhood room is not secret",
     "blocks": [
      {
@@ -151,6 +208,27 @@
     ]
    },
    {
+    "heading": "Message requests",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "Message requests are in the Android app from version 0.4, in the iPhone app from version 0.3 and in the chat page of servers from version 0.7."
+     },
+     {
+      "type": "li",
+      "text": "If someone you have not written to, called or accepted writes to you, their message waits as a request. You accept, refuse or block, or choose to receive no one new. A request is deleted after 30 days."
+     },
+     {
+      "type": "li",
+      "text": "Until you accept, calls from that person do not ring and their files are not downloaded."
+     },
+     {
+      "type": "li",
+      "text": "The lists of people you accepted, refused or blocked stay on that phone or in that browser. They are not sent to the server, and the other person is not told. They see only that the message was not marked as received, and may guess the reason."
+     }
+    ]
+   },
+   {
     "heading": "Calls and voice messages",
     "blocks": [
      {
@@ -159,7 +237,7 @@
      },
      {
       "type": "li",
-      "text": "The app does not record calls and the server does not store them. The other person may record with other means."
+      "text": "The app does not record the sound or picture of calls and the server does not store them. A server owner can turn on a record of who called whom and when, described below. The other person may record with other means."
      },
      {
       "type": "li",
@@ -230,7 +308,7 @@
      },
      {
       "type": "li",
-      "text": "In private chats, pictures of up to 1 MB download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
+      "text": "In private chats, pictures of up to 1 MB from people you accepted, wrote to or called download to your phone automatically. Anything else, and everything in the neighborhood room, downloads only when you tap it, apart from a small preview inside the message."
      },
      {
       "type": "li",
@@ -295,12 +373,61 @@
       "text": "Blocked people: until the server owner removes the block."
      },
      {
+      "type": "li",
+      "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules and updates. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
+     },
+     {
       "type": "p",
       "text": "The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten."
      },
      {
       "type": "p",
-      "text": "The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address temporarily, to connect and to prevent flooding, and does not store it in its database."
+      "text": "The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address only in the security log, when a login or a computer is refused, and in the record described below."
+     },
+     {
+      "type": "p",
+      "text": "What the server stores in its database is encrypted on the computer's disk. This does not hide it from the server owner. On Windows, the owner's Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever takes the whole computer or copies the whole folder can open the data. The control page shows the owner a recovery code. Anyone who has this code and the folder can open the data. Private messages have their own encryption as well, and the server does not have its key."
+     },
+     {
+      "type": "p",
+      "text": "Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, and a technical log file that starts anew each time the program starts. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD."
+     }
+    ]
+   },
+   {
+    "heading": "The record of calls and devices",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "A server owner can turn on a record of calls and devices. It is off until they do. While it is on, the server keeps for 30 days:"
+     },
+     {
+      "type": "li",
+      "text": "For each call: who called whom, when, for how long, and whether it was voice or video. The server works this out from the traffic, so it can be wrong."
+     },
+     {
+      "type": "li",
+      "text": "For each connection: the time, the network address (IP), the device's hardware address (MAC) if the network shows it, and the device's model, system and app version. Phones usually show each Wi-Fi network a random hardware address."
+     },
+     {
+      "type": "p",
+      "text": "It does not include private messages or anything that was said, shown or written. The server cannot read or hear that."
+     },
+     {
+      "type": "li",
+      "text": "Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version."
+     },
+     {
+      "type": "li",
+      "text": "Nothing is recorded about people whose app did not tell them, such as earlier versions of the app. In a call with someone who agreed, \"someone else\" stands in their place."
+     },
+     {
+      "type": "li",
+      "text": "Only the server owner sees the record, on the control page of their computer. It is not copied to neighboring servers. The owner can erase it at any time."
+     },
+     {
+      "type": "li",
+      "text": "This describes the official version. A server changed by someone else could keep a record without telling you."
      }
     ]
    },
@@ -573,7 +700,11 @@
      },
      {
       "type": "li",
-      "text": "Your messages and the files in the app are left out of iCloud and computer backups. The system keeps them encrypted after a restart until you first unlock the phone. After that, your phone's lock protects them."
+      "text": "While the phone is on and was unlocked once since it started, the system lets the app open its encrypted database even when the phone is locked."
+     },
+     {
+      "type": "li",
+      "text": "Your messages and the files in the app are left out of iCloud and computer backups. The system adds its own protection after a restart until you first unlock the phone."
      },
      {
       "type": "li",
@@ -610,11 +741,11 @@
      },
      {
       "type": "li",
-      "text": "The page keeps your keys and your last 1,500 messages, including voice messages you received and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device."
+      "text": "The page keeps your keys and your last 1,500 messages, including voice messages you received, message requests and Wi-Fi passwords shared in private chats, in the browser's storage without additional encryption. Do not use it on someone else's device."
      },
      {
       "type": "li",
-      "text": "\"Move my account\" shows a text that holds your private keys, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it."
+      "text": "\"Move my account\" shows a text that holds your private keys and the lists of people you accepted, refused or blocked, so that you can paste it into the page of another server. The page does not send this text to any server. Anyone who gets it can read your private messages that reach them and write in your name, so do not send it to anyone. It stays in your device's clipboard if you copy it."
      },
      {
       "type": "li",
@@ -647,7 +778,7 @@
      },
      {
       "type": "li",
-      "text": "The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, without encryption, until the owner removes them."
+      "text": "The Wi-Fi name and password that the owner types in the server settings are different: they are stored in the server's database, encrypted as described above, until the owner removes them."
      },
      {
       "type": "li",
@@ -676,7 +807,7 @@
      },
      {
       "type": "li",
-      "text": "Blocking works on your phone only. A block by a server owner works on that server only, not on the rest of the neighborhood."
+      "text": "Blocking someone works only on the phone or browser where you did it. A block by a server owner works on that server only, not on the rest of the neighborhood."
      },
      {
       "type": "li",
@@ -689,7 +820,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The server owner, not the publisher, controls the data kept on their device, how long it is kept and who can join. They are responsible for protecting it and for complying with their country's rules about it."
+      "text": "The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, and who can join. They are responsible for protecting it and for complying with their country's rules about it."
      }
     ]
    },

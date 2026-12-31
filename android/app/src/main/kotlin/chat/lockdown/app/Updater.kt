@@ -180,7 +180,9 @@ class InstallAnswer : BroadcastReceiver() { override fun onReceive(c: Context, i
 /** Starts the connection again after an update, so the person does not go silent until the app is opened. */
 class AfterUpdate : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action != Intent.ACTION_MY_PACKAGE_REPLACED || Node.of(c).db["name"] == null) return
-        try { NodeService.start(c) } catch (_: IllegalStateException) { } // Android refused; it starts with the app
+        if (i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val wait = goAsync()
+        // The first use after an update may encrypt the old database, which takes a while
+        kotlin.concurrent.thread { try { if (Node.of(c).db["name"] != null) NodeService.start(c) } catch (_: IllegalStateException) { /* Android refused; it starts with the app */ } finally { wait.finish() } }
     }
 }

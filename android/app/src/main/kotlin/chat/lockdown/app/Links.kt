@@ -69,6 +69,9 @@ class Links(
         if (Build.VERSION.SDK_INT >= 29) WifiAwareCarrier(ctx, loop, hub, changed) else null,
     )
     private var on = false
+    /** Hidden mode: whatever would show this phone to others nearby stays off, also what is started by hand. */
+    var barred = false; private set
+    fun bar(yes: Boolean) { if (yes == barred) return; barred = yes; if (yes) stop() else changed() }
     private var joining = false
 
     // ---- those that run by themselves ----
@@ -76,13 +79,14 @@ class Links(
     private fun wanted(via: String) = db["link.$via"] == "1"
     fun set(via: String, want: Boolean) {
         db["link.$via"] = if (want) "1" else "0"
-        background.firstOrNull { it.via == via }?.let { it.stop(); if (want && on) it.start() }
+        background.firstOrNull { it.via == via }?.let { it.stop(); if (want && on && !barred) it.start() }
         changed()
     }
 
     private val switched = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { loop.later(500) { if (on) again() } } }
     /** What could not start while Wi-Fi or Bluetooth was off, or before a permission was given. */
     private fun again() {
+        if (barred) return
         background.filter { wanted(it.via) }.forEach { c ->
             val radio = if (c.via.startsWith("bt")) ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true else c.via == Via.LAN || ctx.getSystemService(WifiManager::class.java)?.isWifiEnabled == true
             if (!radio) c.stop() else if (c.state != CarrierState.ON && c.state != CarrierState.STARTING) c.start()
@@ -92,6 +96,7 @@ class Links(
 
     /** With Node.start, which is also called after a permission was given. */
     fun start() {
+        if (barred) return
         if (!on) {
             on = true
             val f = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply { addAction(WifiManager.WIFI_STATE_CHANGED_ACTION); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
@@ -100,6 +105,7 @@ class Links(
         again()
     }
     fun stop() {
+        restore = null
         if (on) { on = false; ctx.unregisterReceiver(switched) }
         find(false); background.forEach { it.stop() }; closeHotspot(); nfc.stop(); slow.keys.toList().forEach(::off)
     }
@@ -107,14 +113,14 @@ class Links(
     fun renew() { if (!on) return; background.forEach { it.stop() }; loop.later(500) { if (on) again() } }
 
     /** Classic Bluetooth reaches paired phones by itself. Others must be visible, and the person picks one from the list. */
-    fun search() = classic.search()
-    fun callPhone(address: String) = classic.call(address)
+    fun search() { if (!barred) classic.search() }
+    fun callPhone(address: String) { if (!barred) classic.call(address) }
 
     // ---- hotspot and touching phones ----
 
-    fun openHotspot() { joining = false; hotspot.open(); changed() }
+    fun openHotspot() { if (barred) return; joining = false; hotspot.open(); changed() }
     /** @return false if Android leaves this to the person, in the phone's settings. */
-    fun joinHotspot(w: WifiShare): Boolean = hotspot.join(HotspotCarrier.Wifi(w.ssid, w.pass)).also { joining = it; changed() }
+    fun joinHotspot(w: WifiShare): Boolean = barred || hotspot.join(HotspotCarrier.Wifi(w.ssid, w.pass)).also { joining = it && !barred; changed() }
     fun closeHotspot() { joining = false; hotspot.stop(); changed() }
 
     private var touching = false
@@ -122,7 +128,7 @@ class Links(
     private fun met() { val n = fast.peers().values.any { Via.NFC in it }; if (n) touching = true else if (touching) { touching = false; touched = true }; stir() }
     private var stirring = false
     private fun stir() { if (!stirring) { stirring = true; loop.later(150) { stirring = false; arrived() } } }
-    fun touch(a: Activity?) { touching = false; if (a != null) { touched = false; nfc.start(a) } else nfc.stop(); changed() }
+    fun touch(a: Activity?) { touching = false; if (a != null && !barred) { touched = false; nfc.start(a) } else nfc.stop(); changed() }
 
     // ---- radios that carry only text ----
 
@@ -162,7 +168,7 @@ class Links(
     fun soundOff() { restore = null; soundFailed = false; off(Via.SOUND) }
     fun radioByCable(call: String) { db["link.call"] = call; radioFailed = !play(Afsk(Ax25(call)), Via.RADIO, call); changed() }
     private fun play(m: Modem, via: String, name: String): Boolean {
-        if (mic) return false
+        if (mic || barred) return false
         off(Via.SOUND); if (via == Via.RADIO || slow[Via.RADIO]?.how == CABLE) off(Via.RADIO)
         val r = SoundRadio(loop, m, via) { if (via == Via.SOUND) soundFailed = true else radioFailed = true; off(via) }
         if (!r.start()) return false
@@ -186,6 +192,7 @@ class Links(
     fun dropLora() { db["link.lora"] = ""; off(Via.LORA) }
     @SuppressLint("MissingPermission")
     private fun openLora(id: String) {
+        if (barred) return
         find(false)
         val (how, rest) = id.split(':', limit = 2)
         val ready = { val r = lora; if (r?.state == Meshtastic.State.READY) slow[Via.LORA]?.let(::begin); changed() }
@@ -209,6 +216,7 @@ class Links(
     fun useModem(id: String, call: String) { db["link.call"] = call; db["link.radio"] = id; openModem(id) }
     fun dropRadio() { restore = null; radioFailed = false; db["link.radio"] = ""; off(Via.RADIO) }
     private fun openModem(id: String) {
+        if (barred) return
         val call = db["link.call"].orEmpty()
         if (!Ax25.validCall(call)) return
         val (how, rest) = id.split(':', limit = 2)
@@ -236,7 +244,7 @@ class Links(
     @SuppressLint("MissingPermission")
     fun find(want: Boolean) {
         val s = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled && mayBluetooth() }?.bluetoothLeScanner
-        if (!want || finder != null) { if (!want) { finder?.let { try { s?.stopScan(it) } catch (_: IllegalStateException) {} }; finder = null; if (found.isNotEmpty()) { found.clear(); changed() } }; return }
+        if (!want || barred || finder != null) { if (!want) { finder?.let { try { s?.stopScan(it) } catch (_: IllegalStateException) {} }; finder = null; if (found.isNotEmpty()) { found.clear(); changed() } }; return }
         s ?: return
         finder = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) { loop.post { if (finder === this) { val n = r.scanRecord?.deviceName ?: r.device.address; val id = "bt:${r.device.address}:$n"; found[id] = Found(id, n, r.rssi); changed() } } }

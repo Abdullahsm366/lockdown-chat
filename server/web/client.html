@@ -77,6 +77,7 @@
     </div>
     <p id="safety" class="warn" hidden></p>
     <div id="msgs" class="msgs" aria-live="polite"></div>
+    <div id="help" class="aid" hidden></div>
     <p id="err" class="warn" role="alert" hidden></p>
     <form id="wifiForm" class="top stack" hidden>
       <p><b>Share a Wi-Fi password</b></p>
@@ -95,6 +96,20 @@
     </form>
   </section>
 </div>
+<div id="alarm" role="alert" hidden></div>
+<dialog id="offerBox" class="stack">
+  <h2>When can you be there?</h2>
+  <div id="etas" class="chips"></div>
+  <input type="text" id="offerText" maxlength="100" placeholder="Add a few words (optional)" aria-label="Add a few words (optional)">
+  <small>Only the person who asked sees your offer, with your name. They can then write to you.</small>
+  <div class="row"><button id="offerSend" class="main">Send offer</button><button id="offerNo">Cancel</button></div>
+</dialog>
+<dialog id="keepBox" class="stack">
+  <h2>Whom do you want to keep in your chats?</h2>
+  <div id="keepList"></div>
+  <p>Anyone you do not choose can write to you again only by asking first.</p>
+  <div class="row"><button id="keepOk" class="main">Done</button></div>
+</dialog>
 <dialog id="logBox" class="stack">
   <h2>This server keeps a record</h2>
   <p id="logText"></p>
@@ -105,6 +120,8 @@
 <script src="/i18n.js"></script>
 <script src="/crypto.js"></script>
 <script src="/ogg.js"></script>
+<script src="/need.js"></script>
 <script src="/client.js"></script>
+<script src="/help.js"></script>
 </body>
 </html>

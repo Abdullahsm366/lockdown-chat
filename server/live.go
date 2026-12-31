@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ed25519"
 	"encoding/hex"
+	"fmt"
 	"maps"
 	"net"
 	"slices"
@@ -472,6 +473,14 @@ func (h *Hub) areaLoop(done <-chan struct{}) {
 
 func (h *Hub) sendArea() {
 	servers, people, known := h.mesh.Area()
+	lines := make([]string, 0, len(servers))
+	hops := ""
+	for _, s := range servers {
+		lines = append(lines, fmt.Sprint(s["id"], s["name"], s["fp"]))
+		hops += fmt.Sprint(s["id"], s["hops"])
+	}
+	slices.Sort(lines)
+	sig := fmt.Sprint(known, lines)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, c := range h.conns {
@@ -487,6 +496,11 @@ func (h *Hub) sendArea() {
 			}
 		}
 		c.area = people // shared and read-only from here on
+		// How far away a server is swings with every signal, so that alone is worth a message only now and then.
+		if len(on)+len(off) == 0 && c.areaSig == sig && (c.areaHops == hops || time.Since(c.areaAt) < 5*time.Minute) {
+			continue
+		}
+		c.areaSig, c.areaHops, c.areaAt = sig, hops, time.Now()
 		c.push(obj{"t": "area", "servers": servers, "known": known, "on": on, "off": off})
 	}
 }

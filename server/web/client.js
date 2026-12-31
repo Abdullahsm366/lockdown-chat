@@ -88,6 +88,7 @@ function receive(m) {
       rotate();
       const card = myCard();
       const auth = { t: "auth", v: 1, card, sig: LDC.sign(LDC.unhex(me.sign), `LDC1-auth\n${m.serverId}\n${m.nonce}`), roomAfter: rooms[m.serverId] || 0, membersAfter };
+      if (m.req) auth.req = 1; // earlier servers refuse a number here
       const code = ($("code").value || params.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (m.join === "code" && code) auth.joinProof = LDC.joinProof(m.nonce, code, card.signKey);
       if (hidden) auth.hide = true;
@@ -100,6 +101,7 @@ function receive(m) {
       save("joined", true);
       $("join").hidden = true; $("chat").hidden = false;
       $("saveNote").hidden = load("saved", false);
+      helpAgain();
       online.clear(); area.clear();
       showState(); draw();
       flush();
@@ -119,7 +121,8 @@ function receive(m) {
         if (!firstSeen[id.slice(0, 12)]) { firstSeen[id.slice(0, 12)] = Date.now(); fresh = true; }
       }
       if (fresh) try { save("first", firstSeen); } catch { /* everyone counts as new then */ }
-      if (m.seq) { membersAfter = m.seq; drawPeople(); drawHead(); drawTalk(); flush(); } // old messages also get their names now
+      if (!m.seq) drawHelp(); // the cards that belong to urgent requests come first
+      else { membersAfter = m.seq; drawPeople(); drawHead(); drawTalk(); flush(); } // old messages also get their names now
       break;
     }
     case "presence":
@@ -133,7 +136,10 @@ function receive(m) {
       break;
     case "env": { const s = ws, ok = () => s.readyState === 1 && s.send(JSON.stringify({ t: "ack", seq: m.seq })); if (incoming(m.env, ok)) ok(); break; }
     case "room": { const id = hello.serverId, ok = () => { rooms[id] = Math.max(rooms[id] || 0, m.seq); save("rooms", rooms); }; if (incoming(m.env, ok)) ok(); break; }
+    case "urgent": incoming(m.env, () => {}); break; // it comes again as "room"
+    case "reach": helpReach(m); break;
     case "stored": {
+      if (helpStored(m.id)) break;
       const x = msgs.find((q) => q.id === m.id && q.mine);
       if (x && x.st === "wait") { x.st = "stored"; delete x.env; keep(); drawTalk(); }
       break;
@@ -144,6 +150,7 @@ function receive(m) {
 }
 
 function failed(m) {
+  if (m.id && helpFailed(m)) return;
   if (!ready || FATAL.includes(m.code)) {
     stopped = m.code;
     if ($("chat").hidden || m.code === "bad_code" || m.code === "bad_card") {
@@ -167,6 +174,7 @@ function flush() {
   if (!ready || Date.now() - lastFlush < 1000) return;
   lastFlush = Date.now();
   for (const x of msgs) if (x.mine && x.st === "wait" && x.env) tell({ t: "send", env: x.env });
+  helpFlush();
 }
 
 // ---- voice messages ----
@@ -230,6 +238,10 @@ function incoming(b64, confirm) {
   if (!e || (e.type !== LDC.ROOM && e.to !== self)) return true;
   if (e.type !== LDC.ROOM) { // a server is told the same, and as fast, whatever happens here
     if (barred[e.from]) return true;
+    if (!accepted[e.from] && e.type === LDC.PRIVATE && e.from !== self && (who !== "nobody" || askedLately())) {
+      const p = LDC.open(e, seeds());
+      if (p?.k === "offer") return takeOffer(e, p);
+    }
     if (!accepted[e.from] && e.type === LDC.PRIVATE && e.from !== self && who !== "everyone") { if (who === "ask") request(e, b64); return true; }
   }
   if (e.type === LDC.RECEIPT) {
@@ -241,11 +253,14 @@ function incoming(b64, confirm) {
     }
     return true;
   }
+  const need = NEED.read(e);
+  if (need) return takeNeed(e, need);
   if (msgs.some((x) => x.id === e.id && x.from === e.from)) return true;
   if (e.from === self) return true; // sent from this identity before the page lost its history
   const p = LDC.open(e, seeds()), room = e.type === LDC.ROOM;
   const x = { id: e.id, from: e.from, to: room ? "room" : self, at: Math.min(e.created, clock()) };
   if (!room) takeCard(p?.card, e.from);
+  if (p?.k === "offer" && !room) return takeOffer(e, p);
   if (!p) x.broken = true;
   else if (p.k === "text" && typeof p.text === "string") x.text = p.text;
   else if (p.k === "file" && typeof p.blob === "string") x.file = { name: String(p.name).slice(0, 200), mime: String(p.mime), size: Number(p.size) || 0, blob: p.blob, key: String(p.key), ...(p.ms > 0 && { ms: Number(p.ms) }), ...(typeof p.thumb === "string" && p.thumb.length <= 8192 && { thumb: p.thumb }) };
@@ -423,7 +438,7 @@ function sendPayload(payload, extra) {
   if (!env) { warn(explain("unknown_recipient")); return false; }
   if (env.length > 131072) { warn(t("The message is too long. Split it.")); return false; }
   msgs.push({ id, from: myId(), to: current, at: clock(), mine: true, st: "wait", env, ...extra });
-  if (!room) accept(current); // whoever I write to may answer
+  if (!room) { helpMet(current); accept(current); } // whoever I write to may answer
   if (!keep()) warn(t("Browser storage is full, so this message will be gone after you close the page."));
   if (ready) tell({ t: "send", env });
   drawTalk();
@@ -499,7 +514,7 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
-const nameOf = (id) => id === "room" ? t("Public room") : id === "requests" ? t("Requests") : cards.get(id)?.name || t("Person {0}", id.slice(0, 6));
+const nameOf = (id) => id === "room" ? t("Public room") : id === "requests" ? t("Message requests") : id === "help" ? t("Help requests") : cards.get(id)?.name || t("Person {0}", id.slice(0, 6));
 const time = (at) => new Date(at).toLocaleString(LANG, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 function warn(text) { $("err").textContent = text; $("err").hidden = !text; }
 
@@ -519,13 +534,13 @@ function drawPeople() {
   const dup = {};
   for (const i of ids) dup[nameOf(i)] = (dup[nameOf(i)] || 0) + 1;
   const asking = Object.keys(requests).length;
-  box.replaceChildren(...["room", ...(asking || dropped || current === "requests" ? ["requests"] : []), ...ids.slice(0, 300)].map((id) => {
+  box.replaceChildren(...["help", "room", ...(asking || dropped || current === "requests" ? ["requests"] : []), ...ids.slice(0, 300)].map((id) => {
     const b = el("button", "person" + (id === current ? " sel" : ""));
     if (id.length === 64) b.append(el("span", "dot" + (here(id) ? " on" : "")));
     b.append(el("span", "grow", nameOf(id) + (dup[nameOf(id)] > 1 ? " (" + id.slice(0, 6) + ")" : "")));
-    const n = id === "requests" ? asking : unread[id];
-    if (n) b.append(el("span", "count", n));
-    b.onclick = () => { if (current !== id) closeWifi(); current = id; delete unread[id]; $("chat").classList.add("open"); $("safety").hidden = true; warn(""); draw(); };
+    const n = id === "requests" ? asking : id === "help" ? helpCount() : unread[id];
+    if (n) b.append(el("span", "count" + (id === "help" ? " urgent" : ""), n));
+    b.onclick = () => { if (current !== id) closeWifi(); if (id === "help") view.at = "list"; current = id; delete unread[id]; $("chat").classList.add("open"); $("safety").hidden = true; warn(""); draw(); };
     return b;
   }));
   const out = Object.keys(barred);
@@ -542,21 +557,25 @@ function drawPeople() {
 }
 
 function drawHead() {
-  const room = current === "room", asks = current === "requests";
+  const room = current === "room", help = current === "help", asks = help || current === "requests";
   $("title").textContent = nameOf(current);
-  $("sub").textContent = asks ? t("New people who wrote to you. They are not told what you choose.") : room ? t("Everyone on the network can read this.") : online.has(current) ? t("Here now · encrypted") : area.has(current) ? t("On a neighbour's server · encrypted") : t("Away · gets your message on return");
+  $("sub").textContent = help ? t("They reach everyone on the network, without permission.") : asks ? t("New people who wrote to you. They are not told what you choose.") : room ? t("Everyone on the network can read this.") : online.has(current) ? t("Here now · encrypted") : area.has(current) ? t("On a neighbour's server · encrypted") : t("Away · gets your message on return");
   $("verify").hidden = $("block").hidden = $("wifi").hidden = room || asks;
   $("hiddenNote").hidden = !(room && hidden);
   $("write").hidden = asks || room && hidden;
+  $("msgs").hidden = help; $("help").hidden = !help;
+  $("back").classList.toggle("show", help && view.at !== "list");
 }
 
 const STATE = { wait: t("Waiting for the server"), stored: t("Stored on the server"), got: t("Received"), fail: t("Not sent") };
 function drawTalk() {
+  if (current === "help") return drawHelp();
   if (current === "requests") return drawRequests($("msgs"));
   const box = $("msgs"), end = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const list = msgs.filter((x) => (current === "room" ? x.to === "room" : x.mine ? x.to === current : x.to !== "room" && x.from === current) && barred[x.from] !== "blocked");
   list.sort((a, b) => a.at - b.at);
   box.replaceChildren(...list.slice(-300).map((x) => {
+    if (x.need) return helpLine(x);
     const d = el("div", "msg" + (x.mine ? " mine" : ""));
     if (current === "room" && !x.mine) d.append(el("small", "", nameOf(x.from)));
     if (x.text !== undefined) d.append(el("span", "", x.text));
@@ -644,13 +663,13 @@ $("moveGo").onclick = () => {
   } catch { /* told below */ }
   if (!a) { $("joinErr").textContent = t("This is not a complete account text. Copy all of it."); return; }
   if (me && me.sign !== a.sign && !confirm(t("Replace the account on this page? Its messages here will be erased."))) return;
-  if (me && me.sign !== a.sign) { msgs = []; keep(); accepted = {}; barred = {}; requests = {}; saveRequests(); }
+  if (me && me.sign !== a.sign) { msgs = []; keep(); help = {}; saveHelp(); accepted = {}; barred = {}; requests = {}; saveRequests(); }
   ok.forEach((id) => { accepted[id] = 1; }); no.forEach(([id, how]) => { barred[id] = how; });
   save("accepted", accepted); save("barred", barred);
   me = a; save("me", me); $("name").value = me.name; $("moveIn").value = "";
   $("go").click();
 };
-$("back").onclick = () => $("chat").classList.remove("open");
+$("back").onclick = () => { if (current === "help" && view.at !== "list") helpBack(); else $("chat").classList.remove("open"); };
 $("find").oninput = drawPeople;
 $("who").value = who;
 $("who").onchange = () => { who = $("who").value; save("who", who); };
@@ -660,6 +679,7 @@ function setHidden(on) {
   hidden = $("hidden").checked = on;
   save("hidden", hidden);
   if (ready) tell({ t: "hide", on });
+  if (on) helpHidden();
   draw();
 }
 $("hidden").onchange = () => setHidden($("hidden").checked);
@@ -679,5 +699,5 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { de
 if (me) $("name").value = me.name;
 dropOldClips();
 oldRequests();
-if (me && load("joined", false)) $("go").click();
+function start() { if (me && load("joined", false)) $("go").click(); } // called once the other files are here
 fetch("/app.apk", { method: "HEAD" }).then((r) => { $("apk").hidden = !r.ok; }).catch(() => {});

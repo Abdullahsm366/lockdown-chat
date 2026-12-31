@@ -172,6 +172,7 @@ func (m *Mesh) Run(ctx context.Context) {
 	go m.beatLoop(ctx.Done())
 	go m.up.Run(ctx)
 	go m.hub.areaLoop(ctx.Done())
+	go m.hub.reachLoop(ctx.Done())
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
 	for {
@@ -462,6 +463,9 @@ func (m *Mesh) serve(ctx context.Context, ws *websocket.Conn, who peerMsg, diale
 	}()
 	go p.write()
 	go keepAlive(ctx, ws, 15*time.Second, &p.rtt, cancel)
+	if list, _ := m.st.Urgent(); len(list) > 0 {
+		p.push(peerMsg{T: "urgent", List: entriesOf(list)})
+	}
 	m.greet(p)
 	m.up.greet(p)
 	m.announce()
@@ -543,7 +547,7 @@ func (m *Mesh) announce() {
 		for o, s := range vec {
 			if s > p.told[o] {
 				p.told[o] = s
-				if s > p.have[o] { // no need to tell a neighbour what it already holds
+				if s > p.have[o] || o == p.id { // no need to tell a neighbour what it already holds, except that its own got here
 					delta[o] = s
 				}
 			}
@@ -640,6 +644,9 @@ func (m *Mesh) handle(p *peer, msg peerMsg) bool {
 		m.mu.Lock()
 		for o, s := range msg.Vec {
 			if len(o) == 64 && (len(p.have) < 5000 || p.have[o] > 0) {
+				if o == m.st.id && s > p.have[o] {
+					signal1(m.hub.reach)
+				}
 				p.have[o] = max(p.have[o], s)
 			}
 		}
@@ -667,7 +674,7 @@ func (m *Mesh) handle(p *peer, msg peerMsg) bool {
 		if w.last > 0 {
 			msg.Upto = 0
 		}
-		fx, err := m.st.ApplyRemote(msg.O, msg.Upto, msg.List)
+		fx, err := m.st.ApplyRemote(msg.O, msg.Upto, msg.List, p.id)
 		if err != nil {
 			log.Printf("server %s sent a bad log: %v", p.id[:8], err)
 			return false
@@ -696,6 +703,16 @@ func (m *Mesh) handle(p *peer, msg peerMsg) bool {
 		m.mu.Unlock()
 		m.hub.Notify(fx)
 		m.pull()
+	case "urgent": // ahead of the logs that hold them
+		if len(msg.List) > reqFirst {
+			return false
+		}
+		fx, err := m.st.Early(p.id, msg.List)
+		if err != nil {
+			log.Printf("server %s sent a bad request: %v", p.id[:8], err)
+			return false
+		}
+		m.hub.Notify(fx)
 	case "filled": // it may now have what we miss
 		m.mu.Lock()
 		delete(p.tried, msg.O)

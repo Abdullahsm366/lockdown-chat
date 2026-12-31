@@ -88,6 +88,18 @@ object Notices {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(open(c, m.chatId)).build()
         c.getSystemService(NotificationManager::class.java).notify(m.chatId, 2, n)
     }
+    /** Silent, and without the name or the words of someone I never accepted. */
+    fun request(c: Context) = quiet(c, 4, R.string.n_request, open(c, REQUESTS))
+    /** The connected server, or one I am joining, needs an answer. */
+    fun serverAsk(c: Context) { if (!Node.of(c).foreground) quiet(c, 5, R.string.n_server_ask, open(c, null)) }
+    private fun quiet(c: Context, id: Int, text: Int, go: PendingIntent) {
+        val t = Lang.wrap(c); val nm = c.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(QUIET, t.getString(R.string.ch_quiet), NotificationManager.IMPORTANCE_LOW))
+        nm.notify(id, NotificationCompat.Builder(c, QUIET).setSmallIcon(R.drawable.ic_stat_lockdown).setContentTitle(t.getString(R.string.app_name)).setContentText(t.getString(text)).setSilent(true).setAutoCancel(true).setContentIntent(go).build())
+    }
+    private const val QUIET = "quiet"
+    /** Stands for a chat's id where the list of requests should open. */
+    const val REQUESTS = "requests"
     fun cancel(c: Context, chat: String) = c.getSystemService(NotificationManager::class.java).cancel(chat, 2)
 }
 

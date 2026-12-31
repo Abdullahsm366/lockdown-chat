@@ -66,13 +66,15 @@ object Crypto {
     /** @return false if the file was changed. [to] then holds nothing that may be used. */
     fun openFile(key: ByteArray, from: java.io.File, to: java.io.File) = from.length() >= TAG && aead(false, key, from, to)
 
-    private fun aead(encrypt: Boolean, key: ByteArray, from: java.io.File, to: java.io.File): Boolean {
+    /** Is the whole file as it was sealed? Writes nothing. */
+    fun checkFile(key: ByteArray, sealed: java.io.File) = sealed.length() >= TAG && sealed.inputStream().use { aead(false, key, it, object : java.io.OutputStream() { override fun write(b: Int) {}; override fun write(b: ByteArray, from: Int, n: Int) {} }) }
+
+    private fun aead(encrypt: Boolean, key: ByteArray, from: java.io.File, to: java.io.File) = from.inputStream().use { i -> to.outputStream().use { o -> aead(encrypt, key, i, o) } }
+    private fun aead(encrypt: Boolean, key: ByteArray, i: java.io.InputStream, o: java.io.OutputStream): Boolean {
         val c = ChaCha20Poly1305().apply { init(encrypt, AEADParameters(KeyParameter(key), 128, ByteArray(12))) }
         val b = ByteArray(64 * 1024); val out = ByteArray(b.size + 128)
-        return from.inputStream().use { i -> to.outputStream().use { o ->
-            while (true) { val n = i.read(b); if (n < 0) break; o.write(out, 0, c.processBytes(b, 0, n, out, 0)) }
-            try { o.write(out, 0, c.doFinal(out, 0)); true } catch (_: InvalidCipherTextException) { false }
-        } }
+        while (true) { val n = i.read(b); if (n < 0) break; o.write(out, 0, c.processBytes(b, 0, n, out, 0)) }
+        return try { o.write(out, 0, c.doFinal(out, 0)); true } catch (_: InvalidCipherTextException) { false }
     }
 
     private fun aead(encrypt: Boolean, key: ByteArray, input: ByteArray): ByteArray? = try {

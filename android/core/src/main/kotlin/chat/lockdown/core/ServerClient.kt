@@ -36,6 +36,18 @@ data class ServerInfo(
     }
 }
 
+/** The owner of a server records who calls whom and from which device, for [days] days. */
+data class Record(val v: Int, val days: Int) {
+    /** What I agreed to covers this. */
+    fun covers(o: Record) = v == o.v && days >= o.days
+    fun toJson(): JSONObject = JSONObject().put("v", v).put("days", days)
+    companion object {
+        /** The only kind this version can explain. */
+        const val KNOWN = 1
+        fun from(o: JSONObject?) = o?.let { Record(it.optInt("v"), it.optInt("days").coerceIn(1, 3650)) }
+    }
+}
+
 /** [fp] is its certificate fingerprint, if that server signed it. */
 class AreaServer(val id: String, val name: String, val hops: Int, val fp: String? = null)
 
@@ -52,6 +64,8 @@ class ServerClient(
     private val engine: Engine, private val store: Store, private val cursors: ServerCursors, private val info: ServerInfo,
     private val myCard: () -> Card, private val now: () -> Long, private val post: (() -> Unit) -> Unit,
     private val later: (Long, () -> Unit) -> Unit, private val listener: Listener, socketFactory: SocketFactory? = null,
+    hidden: Boolean = false, /** Told only to a server whose record I agreed to. */ private val device: JSONObject = JSONObject(),
+    /** A call is waiting for this connection. */ private val hurry: Boolean = false,
 ) : Link {
     interface Listener {
         fun onReady(serverId: String, name: String, fp: String, keepDays: Int)
@@ -64,6 +78,12 @@ class ServerClient(
         fun onPath(to: String, links: List<PathLink>) {}
         fun onLive(from: String, data: ByteArray) {}
         fun onNotOnline(to: String?) {}
+        /** Did the person agree to this server's record already? If not, the session ends and [onClosed] says "record". */
+        fun agreed(serverId: String, name: String, r: Record): Boolean = false
+        /** The owner turned the record on, changed it or turned it off while I am connected. Answer with [agree] or [close]. */
+        fun onRecord(r: Record?) {}
+        /** This server is too old for hidden mode and would list me. May it? */
+        fun mayShow(serverId: String, name: String): Boolean = false
         /** [retry] = false means automatic retry is useless or not allowed. */
         fun onClosed(code: String?, retry: Boolean)
     }
@@ -87,6 +107,19 @@ class ServerClient(
     private var tokens = BURST
     private var pumping = false
     private var ws: WebSocket? = null
+    private var hiding = hidden
+    /** What the server was told. */
+    private var toldHiding = false
+    /** When the server last sent anything, by [System.nanoTime]. Set on the socket's thread, so a busy phone does not take itself for a dead link. */
+    @Volatile private var heardAt = 0L
+    private var probedAt = 0L
+    /** Asks the server something, and says whether it left an earlier question unanswered for [limitMs]. */
+    fun dead(to: String, limitMs: Long): Boolean {
+        if (!ready || closed) return false
+        val t = System.nanoTime()
+        if (probedAt == 0L || heardAt >= probedAt) { probedAt = t; askPath(to); return false }
+        return t - probedAt > limitMs * 1_000_000
+    }
 
     private val trust = object : X509TrustManager {
         override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = throw CertificateException()
@@ -104,7 +137,7 @@ class ServerClient(
         sslSocketFactory(ssl.socketFactory, trust)
         hostnameVerifier { _, _ -> true } // Identity is the certificate fingerprint, not its name
         proxy(java.net.Proxy.NO_PROXY)
-        connectTimeout(8, TimeUnit.SECONDS)
+        connectTimeout(if (hurry) 3 else 8, TimeUnit.SECONDS)
         readTimeout(0, TimeUnit.SECONDS)
         pingInterval(20, TimeUnit.SECONDS)
     }.build()
@@ -113,7 +146,7 @@ class ServerClient(
         val url = try { HttpUrl.Builder().scheme("https").host(info.host).port(info.tlsPort).addPathSegments("v1/ws").build() }
             catch (_: IllegalArgumentException) { return post { finish("unreachable") } }
         ws = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) = post { if (!closed) handle(text) }
+            override fun onMessage(webSocket: WebSocket, text: String) { heardAt = System.nanoTime(); post { if (!closed) handle(text) } }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); post { finish(null) } }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = post { finish(null) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = post { finish("unreachable") }
@@ -173,6 +206,7 @@ class ServerClient(
                     if (o.optInt("p") == 2) { videoIn += it.size; tx(JSONObject().put("t", "got").put("n", videoIn)) }
                     listener.onLive(o.getString("from"), it)
                 }
+                "log" -> if (ready) Record.from(o.optJSONObject("log")).let { if (it != null && it.v != Record.KNOWN) { fatal = "bad_version"; finish(null) } else { record = it; listener.onRecord(it) } }
                 "got" -> videoConfirmed = o.getLong("n")
                 "env" -> if (ready) {
                     val got = o.getString("env").unb64()?.let { engine.receive(it, Engine.MAX_HOPS, VIA, this) }
@@ -224,6 +258,13 @@ class ServerClient(
         tx(JSONObject().put("t", "blob.new").put("req", req).put("size", size))
         later(15_000) { tickets.remove(req)?.invoke(null, null) }
     }
+    /** The record as the server announced it, or null without one. */
+    var record: Record? = null; private set
+    var canHide = false; private set
+    fun agree(r: Record) { if (ready && !closed) tx(JSONObject().put("t", "log.ok").put("log", r.toJson()).put("device", device)) }
+    /** Before the session is ready this is only remembered, and told as soon as it is. */
+    fun hide(on: Boolean) { hiding = on; tellHiding(); if (!on) pump() }
+    private fun tellHiding() { if (ready && !closed && canHide && toldHiding != hiding) { toldHiding = hiding; tx(JSONObject().put("t", "hide").put("on", hiding)) } }
     fun askPath(to: String) { if (ready && !closed) tx(JSONObject().put("t", "path").put("to", to)) }
 
     private fun hello(o: JSONObject) {
@@ -236,16 +277,25 @@ class ServerClient(
         // Older servers take a signature that someone in the middle could use, so only when the certificate is known to be theirs
         if (o.optInt("auth") < 2 && !(info.trusted && info.fp != null)) { fatal = "old_server"; return finish(null) }
         o.optLong("now").takeIf { it > 0 }?.let(listener::onServerTime)
+        val name = o.optString("name").take(60)
+        val r = Record.from(o.optJSONObject("log"))
+        if (r != null && r.v != Record.KNOWN) { fatal = "bad_version"; return finish(null) }
+        if (r != null && !listener.agreed(id, name, r)) { fatal = "record"; return finish(null) }
+        val hides = o.optInt("hide") >= 1; canHide = hides
+        if (hiding && !hides && !listener.mayShow(id, name)) { fatal = "no_hide"; return finish(null) }
         serverId = id
-        serverName = o.optString("name").take(60)
+        serverName = name
+        record = r
         tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("fp", seen).put("sig", if (o.optInt("auth") >= 2) engine.me.authSignature(id, nonce, seen) else engine.me.authSignature(id, nonce))
             .put("joinProof", info.code?.let { engine.me.joinProof(it, nonce) } ?: "")
-            .put("roomAfter", cursors.cursor(id, ROOM)).put("membersAfter", cursors.cursor(id, MEMBERS)))
+            .put("roomAfter", cursors.cursor(id, ROOM)).put("membersAfter", cursors.cursor(id, MEMBERS))
+            .apply { if (r != null) put("log", r.toJson()).put("device", device); if (hiding && hides) { put("hide", true); toldHiding = true } })
     }
 
     private fun ready(keepDays: Int) {
         if (serverId.isEmpty() || ready) return finish("bad_server")
         ready = true
+        tellHiding()
         engine.attach(this)
         listener.onReady(serverId, serverName, seenFp ?: info.fp ?: "", keepDays)
         engine.live().filter { cursors.cursor(serverId, UP + it.env.dedupeKey) == 0L }.forEach { unsent[it.env.dedupeKey] = it }
@@ -278,6 +328,8 @@ class ServerClient(
         if (!ready || closed) return
         for ((k, c) in unsent.entries.toList()) {
             if (tokens <= 0) return
+            // What I wrote to the public room carries my name, so it waits until I am visible again
+            if (hiding && c.mine && c.env.type == Envelope.ROOM) continue
             if (k in refused || !inFlight.add(k)) continue
             tokens--
             tx(JSONObject().put("t", "send").put("env", c.env.bytes.b64()))
@@ -318,6 +370,6 @@ class ServerClient(
         private const val RETRY_MS = 5000L
         private const val HANDSHAKE_MS = 20_000L
         val FATAL = setOf("bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced")
-        val NO_RETRY = setOf("old_server", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
+        val NO_RETRY = setOf("record", "no_hide", "old_server", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
     }
 }

@@ -14,8 +14,8 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // A build takes updates of its own edition only, so a local one is never replaced by the published one
         buildConfigField("String", "EDITION", if (languages.size > 1) "\"local\"" else "\"public\"")
@@ -36,7 +36,7 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources { excludes += listOf("META-INF/versions/**", "META-INF/*.md", "org/bouncycastle/pqc/**") } }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxParallelForks = 2 } } }
 }
 // Notes for compilers only, nothing that runs
 configurations.configureEach { listOf("org.checkerframework", "com.google.j2objc", "com.google.code.findbugs").forEach { exclude(it) } }
@@ -52,6 +52,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("net.zetetic:sqlcipher-android:4.22.0")
+    implementation("androidx.sqlite:sqlite:2.7.0")
     implementation("com.google.zxing:core:3.6.0")
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
@@ -60,6 +62,7 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.11.2")
     implementation("androidx.media3:media3-common:1.11.2")
     implementation("androidx.media3:media3-muxer:1.11.2")
+    testImplementation("androidx.sqlite:sqlite-framework:2.7.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")

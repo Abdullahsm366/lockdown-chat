@@ -1,6 +1,6 @@
 # Lockdown Chat protocol (LDC1)
 
-Status: draft 10. Server 0.7.0 implements it, apart from calls and push-to-talk, which live in the apps. Draft 10 adds message requests (section 4). They are a rule for apps and add nothing to the network. It also adds the record of calls and devices that a server's owner can turn on, and how its members are told (section 3), and hidden mode (section 4). Draft 9 said when a server uses slow radios (section 5), added a login signature that names the certificate (section 3), changed how servers use `upto` (section 5), and described how a server makes itself known (`BEACON.md`). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
+Status: draft 11. Server 0.8.0 implements it, apart from calls and push-to-talk, which live in the apps. Draft 11 adds help requests (section 9): a public message with one more field, and an offer of help. Servers and apps of draft 10 show a request as a room message. Draft 10 adds message requests (section 4). They are a rule for apps and add nothing to the network. It also adds the record of calls and devices that a server's owner can turn on, and how its members are told (section 3), and hidden mode (section 4). Draft 9 said when a server uses slow radios (section 5), added a login signature that names the certificate (section 3), changed how servers use `upto` (section 5), and described how a server makes itself known (`BEACON.md`). Draft 8 added voice messages, optional fields for video and pictures, resumed uploads, shared Wi-Fi passwords, a size limit per sender, and push-to-talk between two people (section 4). Draft 7 added the signed certificate fingerprint of each server to `area` (section 4) and changes when `bad_time` is sent. Draft 6 added the computer as a Bluetooth link (section 3). Nothing older changed. Test values are in `test-vectors.json`.
 
 There are three independent layers:
 
@@ -113,8 +113,8 @@ The recipient's app sends a receipt after it has stored a type 1 message from so
 
 Every message is a JSON text frame with a `t` field, at most 256 KiB. Ignore unknown `t` values.
 
-1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms,"auth":2}`. `auth` 2 says that the server knows the login signature that names the certificate. It is missing before server 0.4.3.
-2. Phone: `{"t":"auth","v":1,"card":{card},"sig":b64,"joinProof":hex,"roomAfter":0,"membersAfter":0}`
+1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms,"auth":2,"hide":1,"req":1}`. `auth` 2 says that the server knows the login signature that names the certificate. It is missing before server 0.4.3.
+2. Phone: `{"t":"auth","v":1,"card":{card},"sig":b64,"joinProof":hex,"roomAfter":0,"membersAfter":0,"req":1}` `req` only if `hello` had it (section 9).
    - Over TLS: add `"fp":hex64`, the fingerprint of the certificate **that the phone sees on this connection**, and `sig` = Ed25519 over `"LDC1-auth-tls\n" + serverId + "\n" + nonce + "\n" + fp`. The server compares with its own. The app uses the older form only when `auth` 2 is missing **and** the certificate matches a fingerprint that it trusts from the QR code or an earlier connection. Without a trusted fingerprint and without `auth` 2 it does not log in, and tells the person that the server needs an update.
    - In the browser page, which has no TLS, and in apps from before draft 9: no `fp`, and `sig` = Ed25519 over `"LDC1-auth\n" + serverId + "\n" + nonce`
    - `joinProof` = HMAC-SHA256, keyed with the join code (upper case, no dashes), over `"LDC1-join\n" + nonce + "\n" + signKey(b64)`. Needed only when `join` is `code` and **this server** has not let the member in before. Being known in the neighbourhood is not enough, so a phone that moves to such a server asks its owner for that server's code.
@@ -131,6 +131,7 @@ From the server:
 - `{"t":"presence","online":[ids]}` at the start, then `{"t":"presence","id","on":true|false}`. This covers people connected to **this server** only. For the rest of the neighbourhood see `area`.
 - `{"t":"env","seq":n,"env":b64}`: a private envelope or receipt for you. Store it, then send `ack`. Until then it is sent again.
 - `{"t":"room","seq":n,"env":b64}`: from the public room. No `ack`. Save `seq`.
+- `{"t":"urgent","env":b64}`: an urgent help request ahead of its turn, and `{"t":"reach","id","servers":n}`: how far my own request got. Both in section 9, both only after `"req":1` in `auth`.
 - `{"t":"stored","id","to"}`: this server has stored the envelope. It does not mean "received".
 - `{"t":"blob.ticket","req","id"}`, or the same with `"error"`.
 - `{"t":"error","code","id","to"}`.
@@ -216,7 +217,7 @@ When the owner turns Bluetooth on, the server speaks the phones' own link protoc
 
 ### Who is running and who is connected
 
-- `{"t":"area","servers":[{"id","name","hops","fp","fpSig"}],"known":n,"on":[ids],"off":[ids]}` from the server, on connection and then on every change, at most every 2 seconds.
+- `{"t":"area","servers":[{"id","name","hops","fp","fpSig"}],"known":n,"on":[ids],"off":[ids]}` from the server, on connection and then on every change, at most every 2 seconds. If nothing but `hops` changed, at most every 5 minutes.
   - `servers`: the servers running now, **not counting yours**. The total running is its length + 1. `known` counts every server ever seen.
   - `fp` is the certificate fingerprint of that server and `fpSig` its own signature (b64, by the key `id`) over `"LDC1-fp\n" + fp`. Verify it, then save it: a phone that moves to that server can check it without a new QR code. Both can be missing.
   - `on` and `off`: who connected to or left the other servers since the last `area`. Start with an empty list on every connection.
@@ -452,3 +453,138 @@ From 0.7.0 the database (`server2.db`) is encrypted. Before that it was not.
 - An inbox holds 5000 waiting messages. Whoever has had hundreds of identities for a day can fill it, so that others get `queue_full` until the recipient connects. Those whom the recipient has written to go first.
 - Someone behind the same address can open so many connections that a neighbour on a slow link does not manage to log in while it lasts.
 - No independent cryptographer has reviewed this protocol.
+
+## 9. Help requests
+
+New in draft 11. No phone app has tried it yet. Test values are in `test-vectors.json`: `requests` holds envelopes in the order in which they arrive, with the state that counts after each one (`current`), bodies that must be shown as plain text (`plainText`), and unusual bodies that every reader must take alike (`accepted`). `offer` and `offerOff` are private envelopes from Alice to Bob.
+
+A person publishes a public request. Everyone on the network sees it, sorted by how urgent it is. Someone offers help in private, the two talk, and the person who asked closes the request.
+
+Categories (`c`), in order of urgency:
+
+| Order | `c` | Meaning | A state counts as current for |
+|---|---|---|---|
+| 1 | `rescue` | Rescue | 24 h |
+| 2 | `medical` | Medical | 24 h |
+| 3 | `water` | Water | 48 h |
+| 4 | `food` | Food | 48 h |
+| 5 | `help` | Help | 48 h |
+| 6 | `general` | General | 72 h |
+
+The envelope itself always has a lifetime of **7 days**, for every state. The table says how long a state counts as current, reckoned from its creation time, or from the time when it arrived on this device or server if that is earlier. A date ahead of the clock is not refused for that, and it gains neither time nor a better place. Order in a list follows the same time. Which state replaces which is decided by the creation time as written, with one exception on servers and phones: between two states of which both or neither have ended, one dated more than a day ahead never replaces one that is not, and always gives way to it, whatever their `v`. Such a copy exists when a server whose clock is ahead got one with its own time ("Time" below).
+
+`rescue` and `medical` are called **urgent** below. An unknown category is shown as `general` with its text.
+
+**A request reaches everyone, without permission**. It does not pass through message requests, and "Who can write to me?" has no effect on it, `nobody` included. The app offers no switch that stops requests from arriving or from being listed. Only the sound can be changed ("Requests on phones").
+
+### The request
+
+A request is an ordinary public-room envelope (type 3), so it is signed, copied to every server and carried by every path that exists today. Its body is a `text` message with one more field:
+
+```
+{"k":"text",
+ "text":"Rescue, 3 people\nHouse 14, third street\nThe stairs fell, we are on the second floor",
+ "req":{"r":"9f2c51aa07be4d13","v":1,"c":"rescue","s":"open","n":3,"g":"24.71362,46.67530,20"}}
+```
+
+- `text` has up to three lines: a heading written by the sender's app in its own language, the place, the details. The place may be empty; then its line is empty. New apps draw the heading themselves from `req` and show only lines 2 and 3.
+- **Why `text`:** apps and servers from before this addition show it as a normal room message and send it by slow radio. A call for rescue must not depend on everybody having updated.
+- `r`: 16 hex characters, random. A request is known by (sender's signing key, `r`), never by `r` alone.
+- `v`: starts at 1 and grows by one with every state.
+- `s`: `open`, `helped` (somebody told the owner that they are coming), `done`, `cancelled`.
+- `e`: with `helped` only, the minutes until that person said they would arrive, 1 to 240. Missing means 30.
+- `n`: number of people, 1 to 999, optional.
+- `g`: latitude, longitude, accuracy in metres. Optional, and only after the person pressed the location button for this request. WGS 84, five decimals.
+- **Names and values are taken exactly as written here,** upper and lower case included, so that servers and apps never read one request in two ways. `REQ`, `Req` or `Text` are unknown fields, also beside the right one. When a name appears twice in one object, the last one counts. `c` and `s` are compared with the lists above and never used to look something up by name (`constructor`, `__proto__`).
+- `v`, `n` and `e` are whole numbers and written without a point or exponent. A reader takes every JSON number by its value, so `1.0` and `1e0` are 1, because a browser cannot tell them apart. `1.5`, `true` and `"1"` break the rule.
+- `g` holds plain decimal numbers with an optional minus sign (`^-?[0-9]+(\.[0-9]+)?$`): no exponent, no hexadecimal, no plus sign.
+- Limits: place 80 bytes, details 240 bytes, whole body **500 bytes** of UTF-8. With the envelope that is 665 bytes, or 3 LoRa packets. No links are pressable. No file, picture or voice.
+
+Receivers drop a `req` that breaks a limit and show the message as plain text. They remove control and direction characters from `text`, take no more than three lines, and check that `g` holds three numbers in range. Place and details are always drawn as the words of the person who wrote them, so that nobody can imitate a line of the app such as "Help has arrived".
+
+#### States
+
+Each state is a **complete copy** that replaces the earlier ones, so it does not matter in which order they arrive or which one was lost.
+
+- A signed final state (`done`, `cancelled`) wins over every state that is not final, **whatever their `v`**, and nothing after it counts. The same account can be on two devices, and a `done` with a smaller `v` must still close the request.
+- Otherwise the larger `v` wins, then the later creation time, then the smaller envelope id. `v` is at most 1000.
+- Only the owner's key can change a request, because the key is part of its name. A state signed by someone else is a different request.
+- If the need returns after a final state, publish a new request.
+- A final state carries no place and no details. Its `text` is one line, for example "Rescue: finished".
+- Keep the key of a finished request for 8 days, until the last envelope of it has expired, so that an old copy does not bring it back. At most 20 finished ones for each person; when space runs out, those of newcomers go first.
+- When a request ends, apps delete its place, position and details and keep category, name and times. Servers keep the earlier envelopes until `keepDays` as with any room message. Tell the person before publishing that it cannot be taken back.
+
+#### Time
+
+- **Check the clock before publishing.** A phone whose clock is more than 8 days behind has its call refused today by servers and by phones. An empty battery without internet is enough for that. **The phone's own clock counts** as long as it is later than the day the app was built. One phone nearby with a wrong date must not spoil a call from a phone whose clock is right. The time of phones nearby is used only if the own clock is earlier than the build day, or if at least 3 known people agree on another time. When the app takes a time other than its own, it shows it to the person before publishing. With nothing to compare with and a date before the build day, it asks for the date and time.
+- **If a server answers `expired` or `bad_time`,** the clock of that server may be the wrong one. While the phone's own clock is later than the build day, the original envelope stays as it is and goes on by Bluetooth and to every other server. The app seals a second envelope of the same state (same `v`), with that server's `now`, for **that server alone**, and does not use its time for anything after that. It shows the person the time it used. Only if the own clock is earlier than the build day does the server's time replace it.
+- After three quarters of the lifetime the owner's app asks "Do you still need this?". "Yes" publishes the next `v` with a new lifetime.
+- **Without an answer an urgent request does not disappear.** Someone who does not answer may be unable to. It moves to "No news since {time}" and stays there for 7 days after its last state. The other categories leave the list when their lifetime ends.
+- An urgent request that is already past its lifetime when it first arrives is shown in the same place, with the sender's time, and without an alarm. Clocks can be wrong, so it is never dropped in silence.
+
+### Offering help
+
+"I can help" sends an ordinary **private** envelope (type 1) to the owner:
+
+`{"k":"offer","r":"9f2c51aa07be4d13","s":"on","eta":10,"text":"I have a ladder"}`
+
+- `eta` in minutes, optional. `text` at most 200 characters. `s:"off"` withdraws the offer.
+- Offers are private, for two reasons. A public "I am helping" could be faked to keep others away from someone in danger. And who goes where is nobody else's business.
+- So **only the owner's `helped` state** tells the neighbourhood that help is on its way. Until then everyone keeps seeing "Nobody confirmed yet". If the owner cannot press, more people offer than needed, which is the safer mistake.
+- `helped` means "somebody said they are coming", never "help has arrived", and the screens use those words. It does not hide the request and does not stop offers.
+- After `e` minutes the owner's app asks "Did anyone arrive?". "No" publishes `open`. Without an answer every app shows the request as "Nobody confirmed that help arrived" and sorts it with the open ones again. A false promise therefore calms the neighbours for a limited time only.
+
+#### With message requests and blocking (section 4)
+
+- An `offer` that names one of **my own** requests, which is open, helped, or ended less than 2 hours ago, does not wait under "Requests" of section 4. It is shown in the help request itself, at once. This also holds with `nobody`. After the end it arrives without a sound.
+- **No receipt** goes out for an offer from somebody I have not accepted. A receipt would come for everybody except the blocked and the refused, and so tell them. The screen of the one who offers says "sent", never "received".
+- It does not make the sender accepted. Until I answer, only `offer` is let through. Their other messages follow the normal rule. When I write to them they are accepted, by the rule that exists.
+- Someone I blocked or refused stays so: their offer is taken from the network and dropped, with the same acknowledgement as always.
+- When the request ends, the app asks "Whom do you want to keep in your chats?". Nobody is chosen at first. A person who became accepted only because I answered them about this request becomes a stranger again unless I choose them.
+- One offer from each person; a newer one from them replaces their own. Offers do not push each other out, because the one pushed out may be the real rescuer: keep up to 200 names, and the text of the first 30. When the 200 are full, somebody I accepted, then somebody known for more than a day, takes the place of a newcomer. The list shows them in that order too.
+- **Sound for offers** to an urgent request: one ring for each person, and after 3 rings from newcomers the rest of the newcomers raise a silent count. Offers to other categories are silent notifications. A newcomer's offer is marked "New on this network".
+
+#### With hidden mode
+
+- A hidden person cannot publish a request, because it shows who they are. The app offers: "Leave hidden mode and publish". It does not turn hidden mode on again by itself.
+- Somebody who turns hidden mode on while a request of theirs is open is told that it still shows their name and place, and is offered to finish it first.
+- A hidden person can offer help. The card goes inside the encrypted text as in section 4, and only the owner of the request sees them.
+
+### Requests on servers
+
+Server 0.7.0 and earlier pass requests on as they are, but keep only the last 2000 room messages, so a busy room can push a call for rescue out. From 0.8.0:
+
+1. **`"req":1` in `hello`** says that the server knows this section. A phone that knows it then puts `"req":1` in `auth`, **and only then**: servers before 0.8.0 use that name for a text and refuse the login. Such a phone still publishes its requests there, as the room messages they are.
+2. **A store of its own.** The newest state of every request stays in the room until it runs out, however many messages follow, and every phone gets it as an ordinary `room` message, also one that knows only draft 10. An urgent request stays 8 days from its creation, another one as long as its state counts, a final state 8 days. A state that was replaced is no longer handed out. A server keeps at most 3 unfinished requests of one person and 500 in all, and 20 finished ones of one person and 2000 in all. These hold for a request that was open here before too: when it ends it needs a place among the finished ones, and without one it leaves the store. A fourth one replaces the oldest of the same person, and one that is not urgent never replaces one that is.
+3. **When 500 are reached:** newcomers give way before people known for more than a day. An urgent request replaces a newcomer's that is not urgent, one from somebody known also replaces an urgent one of a newcomer, and then one of somebody known that is not urgent. Among newcomers the newest one of whichever neighbouring server or address brought most of them goes. Newcomers that come through one neighbouring server hold at most 125 places, and so do newcomers behind one address of this server. A request that finds no place is still passed on and shown as an ordinary room message.
+4. **Order.** To a phone with `"req":1` the server sends `{"t":"urgent","env":b64}` ahead of everything that waits: after `ready` and before the cards, the mail and the room, and later whenever a new one arrives. It sends the newest state of each urgent request that has not ended and that this phone has not yet read past in the room, at most 200, preceded by a `members` page without `seq` that holds the cards of their senders. `urgent` has no `seq` either. The same envelope comes again as `room`, and phones ignore repeats as always. Calls keep their place on the link.
+5. **Between servers** `{"t":"urgent","list":[entries]}` carries the log entries of urgent requests ahead of the logs, at most 200 after linking and then each new one at once. An entry is the same as in `entries`, with its signature. The receiver passes on what is new to it. The entry comes again in its log, where it is stored as usual. Servers before 0.8.0 ignore this message.
+6. **An allowance of its own.** 12 states an hour from one sender, 3 of them for new requests, do not count against the message limits, so that somebody who chatted a lot can still call for help. The last 3 of the 12 are kept for states that end a request. Newcomers behind one address share 60 an hour, and people known for more than a day are outside that. Beyond the allowance a request counts as an ordinary room message. If it is refused as one (`slow_down`), the app keeps trying and shows "Not sent yet". What comes from phones, Bluetooth and radios is counted together. What neighbours pass on was counted there and is not counted again.
+7. **Slow radios.** An urgent request up to 700 bytes goes before private mail, from the 8 percent share. Urgent requests take at most half of that share, and newcomers at most half of that half. Turns go round by the server that stored the request, not by identity. At most 2 new states an hour from one sender; the newest state waits and is not thrown away, and a final state is outside this limit if the opening went out on this radio or was confirmed there. An end whose opening is not known there is sent last, after the repeats. If no device confirmed having received it, it is sent again at most 3 times, 10 minutes apart, but only once every waiting request has been sent. The other categories use the 2 percent share, ahead of plain text. Calculated, not measured: about 6.5 seconds of air for one request with the usual LoRa setting, so 44 an hour would fill the whole 8 percent.
+8. **How far it got.** `{"t":"reach","id":envelope id,"servers":n}` to the owner's phone, at most every 10 seconds and only when `n` changed. `n` counts this server and the directly linked servers that announced having it (`have`), not those further away and not those before 0.8.0, which do not tell the server a log comes from how much of it they have. A server whose owner hid the request does not count itself. Only the server on which the state was written can count. The app writes "Copied to n computers" and beside it that this does not mean anyone has read it. A neighbour could announce it falsely.
+9. **The owner of a server** gets a page with the requests, and can hide one or block a person **on this server only**. Hidden means: not handed to phones here. It is still copied to neighbours, so that one house cannot silence a call for help for the whole neighbourhood. The page says this. Hiding goes into the security log.
+10. **A person whom the server has blocked** is refused there for requests too (`blocked`, `blocked_sender`). Their app says "This server refused your request" and at once tries Bluetooth, other phones and other servers, without being asked.
+
+**Every limited list that gives priority** (the 200 on connection, the 200 that a phone carries, the share of a slow radio) takes requests that have not ended first. The end of a request gets priority only where its opening is known in the same place. Otherwise invented ends would fill the list.
+
+### Requests on phones
+
+- **Alarm.** Urgent: own sound and vibration. `water`, `food`, `help`: silent notification. `general`: none. The person can set each category to sound or silent, and never to "off". Ask the system for no more than it allows; the phone's own silent mode wins unless the person changes that in the phone's settings.
+- One alarm for each request, at its **first urgent state**: a request that turns from `food` into `medical` rings then. People known for more than a day can ring 3 different requests an hour, newcomers one.
+- Three separate allowances, so that false calls do not silence real ones: people I accepted always ring; people known for more than a day have 5 alarms in 10 minutes; newcomers have 5 of their own. Past it, silent notifications with a count. Everything still appears in the list.
+- An alarm shows category, place and name. On a locked screen it follows the phone's setting for private content.
+- **At most 3 open requests** of one person are shown, the newest ones; an urgent one is never pushed out by one that is not.
+- A known newcomer (card received less than a day ago) is marked "New on this network". Not hidden: in a disaster most people are new. Within one category, people known for longer come before newcomers.
+- The room shows a request as one line that opens it, only for its first state.
+- **Bluetooth and direct links:** offer urgent requests first in `HAVE`. A relaying phone keeps the newest state of urgent requests even when its store for strangers is full, up to 200, at most 3 of one sender. Newcomers give way first.
+- "Hide this request" works on this device only, for one request.
+- **A request from someone I blocked**: an urgent one is listed without any alarm, showing only category and place, with "You blocked this person". The details open when pressed. The other categories from that person are not shown. An app that drops envelopes of blocked people before reading them has to make this one exception: read a type 3 envelope far enough to see an urgent `req`, at most 3 open ones of that person, and carry those for others like any urgent request.
+- The browser page cannot read the position, because browsers allow that only on secure pages, and it can ring only while it is open. It offers the written place.
+
+### What help requests do not do
+
+- It does not contact an ambulance, the civil defence or any authority, and it cannot know whether somebody comes.
+- Anyone can publish a false request. A signature proves which identity wrote it, not that it is true, and identities cost nothing. Whoever made many a day earlier counts as known. On the first day of a network everybody is new. There is no complete remedy for this.
+- Whoever holds the network key, or runs a server, can hold a request back from phones that depend on that server.
+- The place in a public request is visible to everybody on the network and to every server, and stays in their storage until it expires.
+- A phone whose app is closed by the system gets no alarm.

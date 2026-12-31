@@ -95,7 +95,7 @@ function way(id, on, now) {
   $(id).querySelector(".now").textContent = now;
 }
 function show() {
-  const at = ["home", "people", "network", "neighbours", "security", "options"].find((p) => "#" + p === location.hash) || "home";
+  const at = ["home", "requests", "people", "network", "neighbours", "security", "options"].find((p) => "#" + p === location.hash) || "home";
   document.querySelectorAll(".page").forEach((p) => { p.hidden = p.id !== "page-" + at; });
   document.querySelectorAll(".menu a").forEach((a) => { if (a.hash === "#" + at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   drawLogs();
@@ -160,6 +160,7 @@ function draw() {
   fill("manual", s.manual.map((m) => item(m.addr, m.ok, () => act("peer.del", { addr: m.addr }), t("Remove"), m.ok ? t("linked") : m.error ? LINK_ERR[m.error] || t("not responding, retrying") : t("Connecting…"))));
 
   drawLinks(s);
+  drawNeeds(s);
 
   const q = $("find").value.trim().toLowerCase();
   $("find").hidden = s.members.length < 8 && !q;
@@ -188,6 +189,28 @@ function draw() {
   drawUpdates(s);
   $("apk").textContent = s.updates.android ? t("Phones can get the Android app {0} from this server without internet.", s.updates.android.version) : s.apk ? t("The Android app can be downloaded from this server without internet.") : t("To share the Android app without internet, name its file app.apk and put it next to this program, or here: {0}", ltr(s.apkPath));
   $("info").textContent = t("Version {0} · messages kept {1} days · files {2} MB", s.version, s.keepDays, (s.blobBytes / 1048576).toFixed(1));
+}
+
+let needDone = false;
+function drawNeeds(s) {
+  $("needDot").hidden = !s.requests.some((q) => NEED.urgent(q.c) && !q.hidden && !q.stale);
+  $("needNote").textContent = needDone ? t("Applied only to phones connected to your server. The rest of the neighbourhood still sees the request. Blocked people are listed under Members.")
+    : t("Hiding and blocking concern your server only and are written to the security log.");
+  fill("needs", s.requests.map((q) => {
+    const li = el("li"), box = el("div", "grow"), name = isolate(q.name || q.from.slice(0, 6));
+    const late = q.s === "helped" && Date.now() > q.at + (q.e || 30) * 60000;
+    box.append(el("b", "", NEED.title(q.c, q.n)), el("p", "", [q.details, q.place].filter(Boolean).map(isolate).join(t(". ")) || t("No details")),
+      el("small", "", name + " · " + ago(q.at) + (q.newcomer ? " · " + t("New on the network") : "")));
+    const st = el("b", "state" + (q.hidden ? "" : q.s === "helped" && !late ? " ok" : NEED.urgent(q.c) ? " bad" : ""), q.hidden ? t("Hidden on your server") : q.stale ? t("No news from them")
+      : late ? t("Nobody confirmed that help arrived") : q.s === "helped" ? t("Somebody said they are coming") : q.c === "general" ? t("No answer yet") : t("Nobody confirmed yet"));
+    const hide = el("button", "", q.hidden ? t("Show") : t("Hide")), block = el("button", "danger", t("Block person"));
+    hide.onclick = async () => { hide.blur(); if (await act("request.hide", { id: q.id, on: !q.hidden })) { needDone = true; draw(); } };
+    block.onclick = async () => { block.blur(); if (confirm(t("Block {0} on this server? They can still use other servers.", name)) && await act("block", { id: q.from })) { needDone = true; draw(); } };
+    for (const b of [hide, block]) b.setAttribute("aria-label", b.textContent + " " + name);
+    li.append(NEED.icon(q.c), box, st, hide, block);
+    return li;
+  }), t("No one is asking for help now."));
+  if (s.requestsOpen > s.requests.length) $("needs").append(el("li", "soft", t("Showing the {0} most urgent of {1}.", s.requests.length, s.requestsOpen)));
 }
 
 const NETWORK = { wired: t("The router this computer reaches by cable"), wifi: t("The Wi-Fi this computer is connected to"), hotspot: t("The Wi-Fi this computer broadcasts") };
@@ -300,6 +323,7 @@ async function refresh() {
 const REASON = { bad_code: t("Wrong join code"), join_closed: t("Tried to join while joining is closed"), rate_limited: t("Too many attempts"), bad_signature: t("Refused: the identity could not be proven"),
   blocked_try: t("Blocked person tried to connect: {0}"), peer_refused: t("A computer with another network key was refused"), joined: t("Joined: {0}"), more_joined: t("More people joined from one address"),
   blocked: t("You blocked {0}"), unblocked: t("You unblocked {0}"), join_rule: t("Joining changed to: {0}"), code_changed: t("The join code was changed"), netkey_changed: t("The neighbourhood key was changed"),
+  request_hidden: t("You hid a request of {0}"), request_shown: t("You showed a request of {0} again"),
   linked: t("Linked with the computer {0}"), version: t("Version {0} runs for the first time"), started: t("The server started"), cleared: t("You erased this list: {0}"), code_shown: t("The recovery code was shown"),
   record_on: t("The record of calls and devices was turned on"), record_off: t("The record of calls and devices was turned off") };
 const NOTE = { open: t("anyone"), code: t("with the code"), closed: t("no one new"), events: t("security log"), calls: t("calls"), devices: t("devices") };
@@ -316,7 +340,7 @@ function logLine(l, text, note) {
 const span = (sec) => Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 const who = (id, name) => id ? isolate(name || id.slice(0, 6)) : t("someone else");
 const DRAW = {
-  events: (l) => logLine(l, (REASON[l.kind] || l.kind).replace("{0}", () => NOTE[l.note] || isolate(l.name || l.note || (l.id || "").slice(0, 6))), l.ip ? ltr(l.ip) : l.note === "bluetooth" ? t("Bluetooth") : ""),
+  events: (l) => logLine(l, (REASON[l.kind] || l.kind).replace("{0}", () => l.kind.startsWith("request_") ? isolate(l.name || l.id.slice(0, 6)) : NOTE[l.note] || isolate(l.name || l.note || (l.id || "").slice(0, 6))), l.ip ? ltr(l.ip) : l.note === "bluetooth" ? t("Bluetooth") : ""),
   calls: (l) => logLine(l, t("{0} called {1}", who(l.id, l.name), who(l.toId, l.toName)), l.kind === "missed" ? t("no answer") : (l.video ? t("video") : t("voice")) + " · " + ltr(span(l.sec || 0))),
   devices: (l) => logLine(l, isolate(l.name || l.id.slice(0, 6)), [l.model, l.os, l.app && t("app {0}", l.app)].filter(Boolean).map(isolate).concat(ltr(l.ip), l.mac ? ltr(l.mac) : t("MAC not known")).join(" · ")),
 };

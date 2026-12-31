@@ -49,7 +49,7 @@ class SlowGlue(
         override fun envelope(bytes: ByteArray, hops: Int) {
             val out = engine.receive(bytes, hops, label, this@SlowGlue)
             val sender = Envelope.parse(bytes)?.senderId ?: return
-            if (out == Engine.Outcome.NEW && store.card(sender) == null && !store.isBlocked(sender)) askCard(sender)
+            if (out == Engine.Outcome.NEW && store.card(sender) == null) askCard(sender)
             changed()
         }
         override fun ack(key: String, sig: ByteArray) { engine.receiveAck(Ack(key, sig.b64()), this@SlowGlue) }

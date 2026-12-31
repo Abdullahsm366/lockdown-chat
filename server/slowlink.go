@@ -92,6 +92,7 @@ type slowOut struct {
 	until   int64
 	got     bool
 	probe   bool
+	first   bool
 	done    func(bool)
 }
 
@@ -112,18 +113,19 @@ type slowIn struct {
 }
 
 type slowLink struct {
-	t     timeline
-	r     packetRadio
-	h     slowHost
-	out   map[string]*slowOut
-	in    map[string]*slowIn
-	known map[string]int64 // items heard whole here, until when to remember them
-	hush  map[string]bool  // answers that another device already gave
-	want  map[string]int64
-	gave  map[string]int64
-	ctl   [][]byte
-	busy  bool
-	n     int64
+	t      timeline
+	r      packetRadio
+	h      slowHost
+	out    map[string]*slowOut
+	in     map[string]*slowIn
+	known  map[string]int64 // items heard whole here, until when to remember them
+	hush   map[string]bool  // answers that another device already gave
+	want   map[string]int64
+	gave   map[string]int64
+	urgent map[string]bool // items that go before all others
+	ctl    [][]byte
+	busy   bool
+	n      int64
 
 	listTimer int
 	listWait  int64
@@ -134,7 +136,7 @@ type slowLink struct {
 
 func newSlowLink(t timeline, r packetRadio, h slowHost) *slowLink {
 	return &slowLink{t: t, r: r, h: h, out: map[string]*slowOut{}, in: map[string]*slowIn{}, known: map[string]int64{},
-		hush: map[string]bool{}, want: map[string]int64{}, gave: map[string]int64{}, LastHeard: -1}
+		hush: map[string]bool{}, want: map[string]int64{}, gave: map[string]int64{}, urgent: map[string]bool{}, LastHeard: -1}
 }
 
 func slowTag(item []byte) string { h := sha256.Sum256(item); return string(h[:4]) }
@@ -150,6 +152,14 @@ func (l *slowLink) Cost(n int) int64 {
 // SendEnvelope calls done(true) once any device confirms the whole envelope.
 func (l *slowLink) SendEnvelope(raw []byte, done func(bool)) {
 	l.offer(append([]byte{itemEnvelope, linkHops}, raw...), done)
+}
+
+// First makes an envelope go before everything else that waits.
+func (l *slowLink) First(raw []byte) {
+	if len(l.urgent) > 1000 {
+		clear(l.urgent)
+	}
+	l.urgent[slowTag(append([]byte{itemEnvelope, linkHops}, raw...))] = true
 }
 
 func (l *slowLink) WantCard(prefix []byte) {
@@ -192,7 +202,7 @@ func (l *slowLink) offer(item []byte, done func(bool)) {
 		return
 	}
 	l.n++
-	o := &slowOut{tag: tag, n: l.n, until: l.t.Now() + slowKeep, done: done}
+	o := &slowOut{tag: tag, first: l.urgent[tag], n: l.n, until: l.t.Now() + slowKeep, done: done}
 	for i := 0; i < count; i++ {
 		p := append(append([]byte{slowPart}, tag...), byte(i), byte(count))
 		o.parts = append(o.parts, append(p, item[i*step:min(len(item), (i+1)*step)]...))
@@ -229,10 +239,10 @@ func (l *slowLink) next() []byte {
 		l.ctl = l.ctl[1:]
 		return p
 	}
-	// The shortest first: one line of text must not wait behind a long item.
+	// Urgent requests, then the shortest first: one line of text must not wait behind a long item.
 	var o *slowOut
 	for _, x := range l.out {
-		if (len(x.pending) > 0 || x.probe) && (o == nil || len(x.pending) < len(o.pending) || len(x.pending) == len(o.pending) && x.n < o.n) {
+		if (len(x.pending) > 0 || x.probe) && (o == nil || x.first && !o.first || x.first == o.first && (len(x.pending) < len(o.pending) || len(x.pending) == len(o.pending) && x.n < o.n)) {
 			o = x
 		}
 	}

@@ -160,7 +160,7 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
                 // Kept across restarts, so that a recorded press cannot be played to me again
                 val once = Bytes.hex(Crypto.sha256("ptt:$name".toByteArray()))
                 if (store.isSeen(once)) return true
-                if (store.isBlocked(from) || host.inCall() || !host.allowed(from)) return true
+                if (store.reach(from) != Reach.OPEN || host.inCall() || !host.allowed(from)) return true
                 // A new press means the one before it is over, even if its end was lost
                 coming.values.filter { it.q.from == from }.forEach(::close)
                 if (coming.values.count { it.q.live } >= MAX_COMING) return true

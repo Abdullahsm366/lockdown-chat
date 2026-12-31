@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"sort"
@@ -111,7 +112,9 @@ func serveRadio(in io.Reader, out io.Writer, r radio) error {
 }
 
 func (l *radioLoop) scan(ctx context.Context) {
+	wait, last := 5*time.Second, ""
 	for ctx.Err() == nil {
+		start := time.Now()
 		up := time.AfterFunc(3*time.Second, func() { l.setState("working") })
 		err := l.r.Scan(ctx, func(s sighting) {
 			l.mu.Lock()
@@ -122,12 +125,19 @@ func (l *radioLoop) scan(ctx context.Context) {
 		})
 		up.Stop()
 		if ctx.Err() == nil {
-			log.Print("scan stopped: ", err)
+			if time.Since(start) > time.Minute {
+				wait, last = 5*time.Second, ""
+			}
+			if text := fmt.Sprint(err); text != last { // Bluetooth that is off says the same at every try
+				last = text
+				log.Print("scan stopped: ", text)
+			}
 			l.setState("no_radio")
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(5 * time.Second):
+		case <-time.After(wait):
+			wait = min(wait*2, time.Minute)
 		}
 	}
 }

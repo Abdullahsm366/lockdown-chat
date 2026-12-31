@@ -8,4 +8,4 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation("org.json:json:20251224")
 }
-tasks.test { useJUnitPlatform(); testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+tasks.test { useJUnitPlatform(); maxParallelForks = 3;  testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }

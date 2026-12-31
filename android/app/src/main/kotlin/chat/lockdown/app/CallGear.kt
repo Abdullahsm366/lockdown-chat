@@ -39,7 +39,9 @@ class CallGear(private val ctx: Context, private val post: (() -> Unit) -> Unit,
     var muted = false; set(v) { field = v; audio?.muted = v }
     var speaker = false; set(v) { field = v; audio?.route(v); ear() }
 
-    fun play(opus: ByteArray, seq: Long) { audio?.play(opus, seq) }
+    /** When sound last came from the other phone. */
+    @Volatile var soundAt = 0L; private set
+    fun play(opus: ByteArray, seq: Long) { soundAt = android.os.SystemClock.elapsedRealtime(); audio?.play(opus, seq) }
     fun whole() { synchronized(this) { encoder }?.whole() }
 
     fun follow(v: CallView?) {

@@ -62,7 +62,7 @@ func (b *Bridge) Notify(fx Effects) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for t := range b.talks {
-		if fx.Room || fx.Members || fx.Inbox[t.who()] {
+		if fx.Room || len(fx.Urgent) > 0 || fx.Members || fx.Inbox[t.who()] {
 			signal1(t.wake)
 		}
 	}
