@@ -28,11 +28,13 @@ class RealServerTest {
         override fun setCursor(serverId: String, kind: String, seq: Long) { m["$serverId/$kind"] = seq }
     }
 
+    private val people = ArrayList<P>()
     private inner class P(val name: String) {
+        init { people += this }
         val store = MemStore(); val me = Identity.generate(); var card = me.card(name, System.currentTimeMillis())
         val engine = Engine(me, store, System::currentTimeMillis); val cur = Cursors()
         @Volatile var ready = false; @Volatile var fp = ""; @Volatile var closed: String? = null; val notices = ArrayList<String>()
-        @Volatile var online = emptySet<String>()
+        @Volatile var online = emptySet<String>(); @Volatile var redated = 0L
         var client: ServerClient? = null
         fun connect(info: ServerInfo = ServerInfo("127.0.0.1", port)) = on {
             ready = false; closed = null
@@ -40,6 +42,8 @@ class RealServerTest {
                 override fun onReady(serverId: String, name: String, fp: String, keepDays: Int) { this@P.fp = fp; ready = true }
                 override fun onPresence(online: Set<String>) { this@P.online = online.toSet() }
                 override fun onNotice(code: String) { notices += code }
+                override fun onReach(envKey: String, servers: Int) = engine.reach(envKey, servers)
+                override fun onRedated(ms: Long) { redated = ms }
                 override fun onClosed(code: String?, retry: Boolean) { closed = code; ready = false }
             }).also { it.connect() }
         }
@@ -48,7 +52,8 @@ class RealServerTest {
     }
 
     private fun <T> on(b: () -> T): T = exec.submit(b).get(20, TimeUnit.SECONDS)
-    private fun await(what: String, c: () -> Boolean) { repeat(150) { if (c()) return; Thread.sleep(100) }; fail("did not happen: $what") }
+    private fun await(what: String, c: () -> Boolean) { repeat(150) { if (c()) return; Thread.sleep(100) }
+        fail("did not happen: $what; " + people.joinToString { "${it.name}: ready ${it.ready}, closed ${it.closed}, notices ${it.notices}" } + "\n" + File(dir, "log.txt").readText().takeLast(4000)) }
 
     @Test fun messagesRoomOfflineAndPinning() {
         if (bin == null) return println("skipped: no server")
@@ -80,6 +85,35 @@ class RealServerTest {
         on { a.client!!.close() }; a.connect(); await("reconnected") { a.ready }
         Thread.sleep(500); assertEquals(1, b.texts(ROOM_CHAT).size); assertTrue(a.notices.isEmpty(), "${a.notices}")
     }
+
+    @Test fun requestsForHelp() {
+        if (bin == null) return println("skipped: no server")
+        startServer()
+        val a = P("Sara"); val b = P("Badr"); b.store.openTo = OpenTo.NOBODY; a.store.openTo = OpenTo.ASK
+        a.connect(); b.connect(); await("connected") { a.ready && b.ready }; await("cards") { on { a.store.card(b.me.id) != null && b.store.card(a.me.id) != null } }
+        fun need(v: Int = 1, s: HelpState = HelpState.OPEN, r: String = Need.newId()) = Need(r, v, HelpKind.RESCUE, s, if (s.ended) "" else "House 14", if (s.ended) "" else "Stairs")
+        val h = on { a.engine.publish(need(), "Rescue")!! }
+        fun at(p: P, k: String = h.key) = on { p.engine.help[k] }
+        await("it arrives") { at(b)?.need?.place == "House 14" }; await("sent") { at(a)!!.sent }
+        on { assertTrue(b.engine.offerHelp(h.key, Offering(h.need.r, true, 10, "coming"))) }
+        await("offer") { at(a)!!.helpers.singleOrNull()?.text == "coming" }; assertEquals(0, on { a.store.requests.size })
+        // Someone who comes later gets it before the room, and misses nothing if the line breaks at once
+        repeat(8) { n -> on { b.engine.sendText(ROOM_CHAT, "m$n") } }; Thread.sleep(500)
+        val c = P("Late"); val order = ArrayList<String>(); c.engine.onHelp = { _, _ -> order += "help"; c.client!!.close() }
+        c.connect(); await("the request came") { "help" in order && c.closed != null }; c.engine.onHelp = { _, _ -> }
+        c.connect(); await("everything else came") { c.texts(ROOM_CHAT).size == 9 }
+        on { a.engine.publish(h.need.copy(v = 2, state = HelpState.DONE, place = "", details = ""), "Rescue: finished")!! }
+        await("the end") { at(b)!!.ended && at(c)!!.ended }; assertTrue(a.notices.isEmpty() && b.notices.isEmpty(), "${a.notices} ${b.notices}")
+        // The server and this phone disagree about the date
+        on { a.engine.helpNow = { System.currentTimeMillis() - 30 * Engine.DAY } }
+        // The phone is a month behind, so its own list would call this one over; what matters here is what the server gets
+        val e = on { Envelope.room(a.me, need().body("Rescue")!!, System.currentTimeMillis() - 5 * Engine.DAY, 3600) }
+        val k = on { a.engine.help.take(a.me.id, Need.parse(e.plaintext(a.me)!!)!!, e.idHex, e.createdMs); Carried(e, Engine.MAX_HOPS, true, Long.MAX_VALUE, true).also { a.store.putCarried(it); a.client!!.offer(it) }; "${a.me.id}|${Need.parse(e.plaintext(a.me)!!)!!.r}" }
+        await("a copy under the server's time") { at(b, k) != null && at(a, k)!!.sent }
+        assertTrue(kotlin.math.abs(at(b, k)!!.createdMs - System.currentTimeMillis()) < 60_000 && a.redated > 0); assertEquals(e.idHex, at(a, k)!!.env); assertNotNull(on { a.store.carried(e.dedupeKey) })
+        if (b.canReach()) await("copied to one computer") { at(a, k)!!.servers == 1 }
+    }
+    private fun P.canReach() = client!!.knowsRequests
 
     @Test fun courierServesPersonOutsideWifi() {
         if (bin == null) return println("skipped: no server")

@@ -80,7 +80,7 @@ function fill(id, items, empty) {
 const LINK_ERR = { wrong_net_key: t("different network key"), self: t("this is the same computer") };
 const ago = (when) => { const m = Math.round((Date.now() - when) / 60000); return m < 2 ? t("now") : m < 90 ? t("{0} min ago", m) : m < 2880 ? t("{0} h ago", Math.round(m / 60)) : t("{0} days ago", Math.round(m / 1440)); };
 
-const PRODUCT = { android: t("Android app"), server: t("Server program") };
+const PRODUCT = { android: t("Android app"), server: t("Server program"), messages: t("Lockdown Chat for computers") };
 function drawUpdates(s) {
   if (updating) return;
   const u = s.updates, mine = u.server, fresh = mine && mine.newer;
@@ -192,7 +192,7 @@ function draw() {
   const list = s.members.filter((m) => !q || m.name.toLowerCase().includes(q)).sort((x, y) => y.online - x.online || y.seen - x.seen);
   $("count").textContent = t("({0} in the neighbourhood)", s.members.length);
   fill("members", list.slice(0, 100).map((m) => item(m.name, m.online, () => {
-    if (confirm(t("Block {0} on this server? They can still use other servers.", m.name))) act("block", { id: m.id });
+    if (confirm(blockText(m.id, m.name))) act("block", { id: m.id });
   }, t("Block"), [m.hidden ? t("hidden from others") : "", m.online ? "" : ago(m.seen)].filter(Boolean).join(" · "))), t(q ? "No one with this name." : "No one has joined yet."));
   if (list.length > 100) $("members").append(el("li", "soft", t("Showing 100 people. Use search for the rest.")));
   const top = [...s.members].sort((x, y) => y.online - x.online || y.seen - x.seen).slice(0, 6);
@@ -231,7 +231,7 @@ function drawNeeds(s) {
       : late ? t("Nobody confirmed that help arrived") : q.s === "helped" ? t("Somebody said they are coming") : q.c === "general" ? t("No answer yet") : t("Nobody confirmed yet"));
     const hide = el("button", "", q.hidden ? t("Show") : t("Hide")), block = el("button", "danger", t("Block person"));
     hide.onclick = async () => { hide.blur(); if (await act("request.hide", { id: q.id, on: !q.hidden })) { needDone = true; draw(); } };
-    block.onclick = async () => { block.blur(); if (confirm(t("Block {0} on this server? They can still use other servers.", name)) && await act("block", { id: q.from })) { needDone = true; draw(); } };
+    block.onclick = async () => { block.blur(); if (confirm(blockText(q.from, name)) && await act("block", { id: q.from })) { needDone = true; draw(); } };
     for (const b of [hide, block]) b.setAttribute("aria-label", b.textContent + " " + name);
     li.append(NEED.icon(q.c), box, st, hide, block);
     return li;
@@ -358,12 +358,17 @@ async function refresh() {
   } catch { if (!stopped && !updating) { $("lost").hidden = false; if ($("gate").hidden) document.querySelector(".desk").hidden = false; } }
 }
 
+function blockText(id, name) {
+  const n = state.members.find((m) => m.id === id)?.devices || 1;
+  return t("Block {0} on this server? They can still use other servers.", name) + (n > 1 ? "\n\n" + t("This blocks all {0} devices of this person. If one of them was lost, its owner should first remove it in the app.", n) : "");
+}
+
 // ---- security page ----
 const REASON = { lock_on: t("You turned on the lock of the control page"), lock_off: t("You turned off the lock of the control page"), lock_pin: t("The PIN or password of the control page was changed"),
   lock_bio_on: t("Face or fingerprint was added to the lock"), lock_bio_off: t("Face or fingerprint was removed from the lock"), lock_wrong: t("Wrong PIN or password on the control page"), lock_rescued: t("The lock was turned off with the recovery code"),
   bad_code: t("Wrong join code"), join_closed: t("Tried to join while joining is closed"), rate_limited: t("Too many attempts"), bad_signature: t("Refused: the identity could not be proven"),
   blocked_try: t("Blocked person tried to connect: {0}"), peer_refused: t("A computer with another network key was refused"), joined: t("Joined: {0}"), more_joined: t("More people joined from one address"),
-  blocked: t("You blocked {0}"), unblocked: t("You unblocked {0}"), join_rule: t("Joining changed to: {0}"), code_changed: t("The join code was changed"), netkey_changed: t("The neighbourhood key was changed"),
+  devs_changed: t("The devices of {0} changed"), merge_waits: t("{0} is joining this account to another one. It counts after 3 days"), merge_stopped: t("Joining the account of {0} was stopped"), merged: t("Two accounts became one: {0}"), blocked: t("You blocked {0}"), unblocked: t("You unblocked {0}"), join_rule: t("Joining changed to: {0}"), code_changed: t("The join code was changed"), netkey_changed: t("The neighbourhood key was changed"),
   request_hidden: t("You hid a request of {0}"), request_shown: t("You showed a request of {0} again"),
   linked: t("Linked with the computer {0}"), version: t("Version {0} runs for the first time"), started: t("The server started"), cleared: t("You erased this list: {0}"), code_shown: t("The recovery code was shown"),
   record_on: t("The record of calls and devices was turned on"), record_off: t("The record of calls and devices was turned off") };

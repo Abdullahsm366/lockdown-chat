@@ -23,6 +23,9 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	qrcode "github.com/skip2/go-qrcode"
+
+	"lockdownchat/server/releases"
 )
 
 // The page of a person on this computer. Only a browser that this program opened itself gets in: other people who are
@@ -49,19 +52,23 @@ type UserApp struct {
 
 	mu      sync.Mutex
 	u       *User
+	erasing sync.Mutex
 	engine  context.CancelFunc
 	running sync.WaitGroup
 	lock    *App // only the parts that the lock uses
 	tickets map[string]time.Time
 	pages   []string // hashes of the sessions; they end with the program
-	role    string
+	role    string   // "both" while the server program has the messages of 0.11 next to its server, or empty
 	subs    map[*userSub]bool
+	wiped   bool // this computer was removed from its account
 	wifi    wifiList
 	wifiErr string
 	radarAt time.Time
 	scanned time.Time
 	scan    bool
 	news    userUpdates
+	browse  func(url string) // opens the browser
+	browsed time.Time
 }
 
 type userSub struct {
@@ -72,7 +79,7 @@ type userSub struct {
 func hash(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 
 func newUserApp(ctx context.Context, dir string) *UserApp {
-	a := &UserApp{ctx: ctx, dir: dir, secret: randomHex(32), tickets: map[string]time.Time{}, subs: map[*userSub]bool{}, role: readRole(dir), news: userUpdates{up: newUpdates(userUpdatesDir(dir), nil)}}
+	a := &UserApp{ctx: ctx, dir: dir, secret: randomHex(32), tickets: map[string]time.Time{}, subs: map[*userSub]bool{}, role: oldRole(dir), news: userUpdates{up: newUpdates(userUpdatesDir(dir), nil)}}
 	return a
 }
 
@@ -83,13 +90,57 @@ func (a *UserApp) begin(u *User) {
 	st.set.CodeSeen = u.set.Saved
 	a.mu.Lock()
 	a.u, a.engine, a.lock = u, cancel, &App{lock: newLock(st, nil), st: st}
-	u.changed = a.changed
-	u.beside = a.role == "both"
+	a.lock.lock.code = u.sign.Seed()
+	u.changed = func(what string) {
+		if what == "gone" {
+			if u.own.Out { // the caller holds the account
+				go a.erase(u, true)
+			}
+			what = "state"
+		}
+		a.changed(what)
+	}
+	u.calls.tell, u.calls.open, u.calls.sound = a.changed, a.ringable, systemSound
 	a.mu.Unlock()
 	a.running.Go(func() { a.RunUpdates(ctx, u) })
-	for _, f := range []func(context.Context){u.RunServer, u.Look, u.RunLan, u.RunRadio, u.RunSweep} {
+	for _, f := range []func(context.Context){func(ctx context.Context) { u.RunBeside(ctx, serverPortFile(a.dir)) }, u.RunServer, u.Look, u.RunLan, u.RunRadio, u.RunSweep, u.RunHist, u.RunCalls} {
 		a.running.Go(func() { f(ctx) })
 	}
+}
+
+// erase removes the account from this computer: an attempt to link that was given up, or a device that was removed.
+func (a *UserApp) erase(u *User, removed bool) error {
+	a.erasing.Lock() // a new account waits until the old one is gone
+	defer a.erasing.Unlock()
+	a.mu.Lock()
+	if a.u != u {
+		a.mu.Unlock()
+		return nil
+	}
+	cancel := a.engine
+	a.u, a.lock, a.wiped = nil, nil, removed
+	a.mu.Unlock()
+	a.hot.Stop()
+	cancel()
+	done := make(chan struct{})
+	go func() { a.running.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		log.Print("erasing: something still runs")
+	}
+	u.mu.Lock()
+	if u.link != nil && u.link.stop != nil {
+		u.link.stop()
+	}
+	u.Close()
+	u.mu.Unlock()
+	err := eraseUser(a.dir)
+	if err != nil {
+		log.Print("erasing: ", err)
+	}
+	a.changed("state")
+	return err
 }
 
 // end closes the account's data once nothing works on it any more.
@@ -134,6 +185,20 @@ func (a *UserApp) changed(what string) {
 		}
 		signal1(s.wake)
 	}
+}
+
+// ringable tells whether a page can ring for a call. If none is open, it opens one, at most every half minute.
+func (a *UserApp) ringable() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.subs) > 0 {
+		return true
+	}
+	if a.browse != nil && time.Since(a.browsed) > 30*time.Second {
+		a.browsed = time.Now()
+		go func() { a.browse(a.Ticket()) }()
+	}
+	return false
 }
 
 // ---- who may use the page ----
@@ -265,7 +330,7 @@ func (a *UserApp) routes() http.Handler {
 		}
 		http.FileServerFS(sub).ServeHTTP(w, r)
 	})
-	for _, p := range []string{"user.js", "i18n.js", "need.js", "ogg.js", "brand/", "art/", "legal/"} {
+	for _, p := range []string{"user.js", "link.js", "media.js", "call.js", "mic-worklet.js", "play-worklet.js", "i18n.js", "need.js", "ogg.js", "brand/", "art/", "legal/"} {
 		mux.HandleFunc("GET /"+p, files)
 	}
 	mux.HandleFunc("POST /u/ticket", a.near(func(w http.ResponseWriter, r *http.Request) {
@@ -273,10 +338,15 @@ func (a *UserApp) routes() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if role := readRole(a.dir); role != "" { // the server's page may have changed it
-			a.took(role)
-		}
 		reply(w, obj{"url": a.Ticket()})
+	}))
+	mux.HandleFunc("POST /u/leave", a.near(func(w http.ResponseWriter, r *http.Request) { // a program that takes the place of this one
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get(headerGate)), []byte(a.secret)) != 1 {
+			http.NotFound(w, r)
+			return
+		}
+		reply(w, obj{"ok": true})
+		go a.stop()
 	}))
 	mux.HandleFunc("GET /u/alive", a.near(a.alive))
 	mux.HandleFunc("POST /u/open", a.near(func(w http.ResponseWriter, r *http.Request) {
@@ -311,9 +381,27 @@ func (a *UserApp) routes() http.Handler {
 		http.NotFound(w, r)
 	}))
 	mux.HandleFunc("GET /u/events", a.near(a.events))
+	mux.HandleFunc("GET /u/call", a.near(a.call))
 	mux.HandleFunc("POST /u/file", a.full(a.upload))
+	mux.HandleFunc("POST /u/voice", a.full(a.voice))
 	mux.HandleFunc("POST /u/api/{action}", a.full(a.action))
 	return headers(mux)
+}
+
+// voice takes a recording of the page and sends it.
+func (a *UserApp) voice(w http.ResponseWriter, r *http.Request) {
+	u, _ := a.open()
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, voiceMax))
+	if err != nil || u == nil {
+		http.Error(w, "bad_request", http.StatusBadRequest)
+		return
+	}
+	if err := u.sendVoice(r.Context(), r.URL.Query().Get("chat"), raw); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	a.changed("chat")
+	reply(w, obj{"ok": true})
 }
 
 // events tells a page that something changed. What it is, the page asks for with its own rights.
@@ -359,8 +447,12 @@ func (a *UserApp) events(w http.ResponseWriter, r *http.Request) {
 		a.mu.Unlock()
 		if l != nil && !l.lock.Pass(in.Key, false) { // a locked page only learns that somebody calls for help
 			ring := slices.ContainsFunc(list, func(k string) bool { return strings.HasPrefix(k, "alarm:") || strings.HasPrefix(k, "offer:") })
+			call := slices.Contains(list, "ring")
 			if list = nil; ring {
 				list = []string{"alarm"}
+			}
+			if call {
+				list = append(list, "ring")
 			}
 		}
 		if len(list) > 0 && writeJSON(ctx, ws, list) != nil {
@@ -449,27 +541,11 @@ func (a *UserApp) action(w http.ResponseWriter, r *http.Request) {
 
 var userFirst = map[string]func(*UserApp, *userIn, *http.Request) (any, error){
 	"state": func(a *UserApp, _ *userIn, r *http.Request) (any, error) { return a.state(lockToken(r)), nil },
-	"role": func(a *UserApp, in *userIn, _ *http.Request) (any, error) {
-		if !slices.Contains([]string{"user", "server", "both"}, in.Role) {
-			return nil, errIn
-		}
-		if err := a.setRole(in.Role); err != nil {
-			return nil, err
-		}
-		if in.Role == "server" {
-			err := a.spawn("-mode", "server")
-			if err == nil {
-				go a.stop()
-			}
-			return nil, err
-		}
-		if in.Role == "both" {
-			return nil, a.spawn("-mode", "server", "-no-browser")
-		}
-		return nil, nil
-	},
 	"make": func(a *UserApp, in *userIn, _ *http.Request) (any, error) {
 		return nil, a.start(in.Name, nil, nil, 0, nil)
+	},
+	"make.link": func(a *UserApp, _ *userIn, _ *http.Request) (any, error) { // a device that will belong to an account elsewhere
+		return nil, a.start(placeholder, nil, nil, -1, nil)
 	},
 	"restore": func(a *UserApp, in *userIn, _ *http.Request) (any, error) {
 		if seed := parseRecovery(strings.ToUpper(plainPin(in.Code))); seed != nil {
@@ -483,7 +559,7 @@ var userFirst = map[string]func(*UserApp, *userIn, *http.Request) (any, error){
 	},
 	"quit": func(a *UserApp, _ *userIn, _ *http.Request) (any, error) { go a.stop(); return nil, nil },
 	"restart": func(a *UserApp, _ *userIn, _ *http.Request) (any, error) {
-		userNext = func() error { return a.spawn("-mode", "user") }
+		userNext = func() error { return a.spawn(userArgs()...) }
 		go a.stop()
 		return nil, nil
 	},
@@ -531,15 +607,24 @@ func readAccount(text string) (*oldAccount, error) {
 }
 
 func (a *UserApp) start(name string, seed []byte, keys []boxSeed, ts int64, old *oldAccount) error {
+	a.erasing.Lock()
+	defer a.erasing.Unlock()
 	a.mu.Lock()
-	busy, role := a.u != nil, a.role
+	busy := a.u != nil
 	a.mu.Unlock()
 	if busy {
 		return errors.New("exists")
 	}
-	u, err := makeUser(a.dir, name, seed, keys, ts)
+	linking := ts < 0
+	u, err := makeUser(a.dir, name, seed, keys, max(ts, 0))
 	if err != nil {
 		return err
+	}
+	if linking {
+		u.set.Linking = true
+		if err := u.saveSet(); err != nil {
+			return err
+		}
 	}
 	if old != nil {
 		for _, id := range old.accepted {
@@ -555,11 +640,9 @@ func (a *UserApp) start(name string, seed []byte, keys []boxSeed, ts int64, old 
 			}
 		}
 	}
-	if role == "" {
-		if err := a.setRole("user"); err != nil {
-			log.Print("role: ", err)
-		}
-	}
+	a.mu.Lock()
+	a.wiped = false
+	a.mu.Unlock()
 	a.begin(u)
 	if err := setUserStart(true, a.exe); err != nil { // the messages should arrive while the browser is closed; the page can turn it off
 		log.Print("start with the computer: ", err)
@@ -571,40 +654,38 @@ func (a *UserApp) setRole(role string) error {
 	if err := writeRole(a.dir, role); err != nil {
 		return err
 	}
-	a.took(role)
+	a.mu.Lock()
+	a.role = role
+	a.mu.Unlock()
 	return nil
 }
 
-// took uses a role that is on the disk already.
-func (a *UserApp) took(role string) {
-	a.mu.Lock()
-	a.role = role
-	u := a.u
-	a.mu.Unlock()
-	if u != nil {
-		u.mu.Lock()
-		u.beside = role == "both"
-		u.mu.Unlock()
+func oldRole(dir string) string {
+	if product != releases.Messages && readRole(dir) == "both" {
+		return "both"
 	}
+	return ""
 }
 
 // ---- what the page shows ----
 
 func (a *UserApp) state(token string) obj {
 	a.mu.Lock()
-	u, l := a.u, a.lock
-	out := obj{"version": version, "role": a.role, "system": userSystem(), "newer": a.newer(time.Now()), "update": a.news.view(), "now": now(), "can": wifiCan()}
+	u, l, wiped := a.u, a.lock, a.wiped
+	out := obj{"version": version, "old": product != releases.Messages, "both": a.role == "both", "system": userSystem(), "newer": a.newer(time.Now()), "update": a.news.view(), "now": now(), "can": wifiCan()}
 	a.mu.Unlock()
 	if u == nil {
-		out["account"] = false
+		out["account"], out["wiped"] = false, wiped
 		return out
 	}
 	out["account"], out["lock"], out["hotspot"], out["start"] = true, l.lock.View(token), a.hot.View(), userStarts()
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	s := &u.set
-	out["me"] = obj{"id": u.id, "name": s.Name, "who": s.Who, "hidden": s.Hidden, "saved": s.Saved, "noName": s.Name == placeholder}
+	out["me"] = obj{"id": u.acct(), "name": s.Name, "who": s.Who, "hidden": s.Hidden, "saved": s.Saved, "noName": s.Name == placeholder}
+	out["linking"], out["link"], out["devices"] = s.Linking, u.linkView(), u.devicesView()
 	out["stopped"], out["off"], out["quiet"], out["dropped"], out["beside"] = s.Stopped, s.Off, s.Quiet, s.Dropped, u.beside
+	out["call"] = u.calls.view()
 	srv := obj{"id": s.Server, "err": u.srvErr}
 	if p := u.places[s.Server]; p != nil {
 		srv["name"], srv["log"] = p.Name, p.LogDays
@@ -635,7 +716,7 @@ func (a *UserApp) state(token string) obj {
 	out["links"], out["radio"] = links, u.radio.State
 	open, waiting := 0, 0
 	for _, q := range u.needs {
-		if q.From != u.id && !q.Hid && u.bar(q.From) != "blocked" && q.urgent() && !q.gone() && !q.stale() && (q.S == "open" || q.late()) {
+		if !u.isMe(q.From) && !q.Hid && u.bar(u.person(q.From)) != "blocked" && q.urgent() && !q.gone() && !q.stale() && (q.S == "open" || q.late()) {
 			open++
 		}
 	}
@@ -698,8 +779,8 @@ func (u *User) peek(raw []byte) obj {
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 func (u *User) needView(q *need) obj {
-	o := obj{"key": q.key(), "from": q.From, "name": u.nameOf(q.From), "mine": q.From == u.id, "r": q.R, "c": q.C, "s": q.S, "n": q.N, "e": q.E, "g": q.G, "place": q.Place, "details": q.Details, "at": q.born(), "stale": q.stale(), "late": q.late(),
-		"st": q.St, "reach": q.Reach, "shown": q.Shown, "hid": q.Hid, "known": u.known(q.From), "blocked": u.bar(q.From) == "blocked", "again": q.From == u.id && !q.ended() && now() > q.born()+q.life()*3/4, "my": q.My}
+	o := obj{"key": q.key(), "from": u.person(q.From), "name": u.nameOf(q.From), "mine": q.From == u.id, "own": u.isMe(q.From) && q.From != u.id, "r": q.R, "c": q.C, "s": q.S, "n": q.N, "e": q.E, "g": q.G, "place": q.Place, "details": q.Details, "at": q.born(), "stale": q.stale(), "late": q.late(),
+		"st": q.St, "reach": q.Reach, "shown": q.Shown, "hid": q.Hid, "known": u.known(u.person(q.From)), "blocked": u.bar(u.person(q.From)) == "blocked", "again": q.From == u.id && !q.ended() && now() > q.born()+q.life()*3/4, "my": q.My}
 	list := []obj{}
 	for id, x := range q.Offers {
 		if u.bar(id) != "blocked" {
@@ -730,7 +811,7 @@ func (u *User) mineOpen() (out []*need) {
 }
 
 func isPerson(u *User, id string) error {
-	if !hexID(id, 32) || id == u.id {
+	if !hexID(id, 32) || u.isMe(id) {
 		return errIn
 	}
 	return nil
@@ -784,7 +865,7 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 		out := obj{"list": list}
 		if in.ID != "room" && isPerson(u, in.ID) == nil {
 			out["person"] = u.personView(in.ID)
-			a, _ := hex.DecodeString(u.id)
+			a, _ := hex.DecodeString(u.acct())
 			b, _ := hex.DecodeString(in.ID)
 			out["safety"] = safetyNumber(a, b)
 		}
@@ -795,6 +876,7 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 			return nil, nil
 		}
 		delete(u.unread, in.ID)
+		u.tellMine(obj{"op": "read", "to": in.ID})
 		return nil, u.put(bMeta, []byte("unread"), u.unread)
 	},
 	"say": func(u *User, in *userIn) (any, error) {
@@ -804,18 +886,12 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 		}
 		return nil, u.say(in.Chat, obj{"k": "text", "text": text}, message{Text: text})
 	},
-	"clip": func(u *User, in *userIn) (any, error) {
-		b := u.clip(in.Seq)
-		if b == nil {
-			return nil, errIn
-		}
-		return b, nil
-	},
 	"accept": func(u *User, in *userIn) (any, error) {
 		if err := isPerson(u, in.ID); err != nil {
 			return nil, err
 		}
 		u.accept(in.ID)
+		u.shareWho(in.ID)
 		u.decided(in.ID)
 		return nil, nil
 	},
@@ -824,13 +900,26 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 			return nil, err
 		}
 		u.refuse(in.ID, "refused")
+		u.shareWho(in.ID)
+		return nil, nil
+	},
+	"call.no": func(u *User, _ *userIn) (any, error) {
+		u.calls.mu.Lock()
+		defer u.calls.mu.Unlock()
+		u.calls.hangUp(u)
 		return nil, nil
 	},
 	"block": func(u *User, in *userIn) (any, error) {
 		if err := isPerson(u, in.ID); err != nil {
 			return nil, err
 		}
+		u.calls.mu.Lock()
+		if c := u.calls.now; c != nil && c.who == in.ID {
+			u.calls.hangUp(u)
+		}
+		u.calls.mu.Unlock()
 		u.refuse(in.ID, "blocked")
+		u.shareWho(in.ID)
 		return nil, nil
 	},
 	"unbar": func(u *User, in *userIn) (any, error) {
@@ -839,7 +928,23 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 		}
 		u.decided(in.ID)
 		u.who(in.ID).Bar = ""
-		return nil, u.savePerson(in.ID)
+		u.shareWho(in.ID)
+		return nil, nil
+	},
+	"link.type": func(u *User, in *userIn) (any, error) { return nil, u.typeLink(in.Code) },
+	"link.yes":  func(u *User, _ *userIn) (any, error) { return nil, u.agreeLink() },
+	"link.stop": func(u *User, _ *userIn) (any, error) {
+		u.endLink("stopped")
+		u.link = nil
+		return nil, nil
+	},
+	"merge.stop": func(u *User, in *userIn) (any, error) { return nil, u.stopMerge(in.ID) },
+	"device.seen": func(u *User, in *userIn) (any, error) {
+		if at := u.own.New[in.ID]; at == 0 || now()-at <= noticeFor {
+			return nil, errIn
+		}
+		delete(u.own.New, in.ID)
+		return nil, u.saveOwn()
 	},
 	"dropped": func(u *User, _ *userIn) (any, error) { u.set.Dropped = 0; return nil, u.saveSet() },
 	"stop": func(u *User, in *userIn) (any, error) {
@@ -874,6 +979,7 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 			return nil, errIn
 		}
 		u.set.Who = in.S
+		u.shareSet()
 		return nil, u.saveSet()
 	},
 	"hidden": func(u *User, in *userIn) (any, error) {
@@ -884,6 +990,7 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 		if in.On {
 			u.dropLinks("")
 		}
+		u.shareSet()
 		err := u.saveSet()
 		u.reconnect()
 		return nil, err
@@ -898,6 +1005,7 @@ var userDo = map[string]func(*User, *userIn) (any, error){
 		}
 		u.set.Name, u.set.TS = n, max(now(), u.set.TS+1)
 		u.makeCard()
+		u.shareSet()
 		err := u.saveSet()
 		u.dropLinks("") // the next one brings the new card
 		u.reconnect()
@@ -1010,7 +1118,61 @@ func langWords(r *http.Request) func(string) string {
 
 func (u *User) held(f func() error) (any, error) { u.mu.Lock(); defer u.mu.Unlock(); return nil, f() }
 
+// sureOf asks for the lock again, if one is on.
+func (a *UserApp) sureOf(r *http.Request) error {
+	if _, l := a.open(); l != nil {
+		return l.lock.Sure(lockToken(r))
+	}
+	return errIn
+}
+
 var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, error){
+	"link": func(a *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
+		return u.held(func() error {
+			if !u.set.Linking { // whoever has this page for a minute must not be able to read along for good
+				if err := a.sureOf(r); err != nil {
+					return err
+				}
+			}
+			if in.S == mergeUse {
+				return u.startLink(a.ctx, mergeUse, in.On, in.Text)
+			}
+			return u.startLink(a.ctx, linkUse, u.set.Linking, in.Text)
+		})
+	},
+	"link.qr": func(a *UserApp, u *User, _ *userIn, _ *http.Request) (any, error) {
+		u.mu.Lock()
+		text := ""
+		if l := u.link; l != nil && l.shown && l.step == "open" {
+			text = l.text(l.srv, u.id)
+		}
+		u.mu.Unlock()
+		if text == "" {
+			return nil, errIn
+		}
+		return qrcode.Encode(text, qrcode.Medium, 440)
+	},
+	"unlink": func(a *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
+		if err := a.sureOf(r); err != nil {
+			return nil, err
+		}
+		return u.held(func() error { return u.removeDevice(in.ID) })
+	},
+	"hist": func(a *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
+		if err := a.sureOf(r); err != nil {
+			return nil, err
+		}
+		return u.held(func() error { return u.sendHist(a.ctx, in.ID, max(0, in.Days)) })
+	},
+	"wipe": func(a *UserApp, u *User, _ *userIn, r *http.Request) (any, error) {
+		u.mu.Lock()
+		can := u.set.Linking || u.own.Gone || u.srvErr == "device_removed"
+		u.mu.Unlock()
+		if !can {
+			return nil, errIn
+		}
+		return nil, a.erase(u, false)
+	},
 	"radar": func(a *UserApp, u *User, _ *userIn, _ *http.Request) (any, error) { return a.radar(u), nil },
 	"peek": func(_ *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
 		v, err := u.readInvite(r.Context(), in.Text)
@@ -1047,6 +1209,30 @@ var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, er
 		}
 		v.Code = cmp.Or(cleanCode(in.Code), v.Code)
 		return u.held(func() error { return u.join(v) })
+	},
+	"clip": func(_ *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
+		var f *fileRef
+		u.mu.Lock()
+		b := u.clip(in.Seq)
+		for _, m := range u.msgs {
+			if m.Seq == in.Seq && m.Voice > 0 {
+				f = m.File
+			}
+		}
+		u.mu.Unlock()
+		if b != nil {
+			return b, nil
+		}
+		if f == nil {
+			return nil, errIn
+		}
+		b, err := u.getFile(r.Context(), f) // a long one for a device that is not the first of the person
+		if err == nil && len(b) <= voiceMax {
+			u.mu.Lock()
+			u.write(func(tx *Tx) error { return tx.Bucket(bClips).Put(key64(in.Seq), b) })
+			u.mu.Unlock()
+		}
+		return b, err
 	},
 	"file": func(_ *UserApp, u *User, in *userIn, r *http.Request) (any, error) {
 		var f *fileRef
@@ -1099,7 +1285,7 @@ var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, er
 		}
 		u.mu.Lock()
 		defer u.mu.Unlock()
-		return obj{"code": recoveryCode(u.db.v.key)}, nil
+		return obj{"code": recoveryCode(u.sign.Seed())}, nil
 	},
 	"code.seen": func(a *UserApp, u *User, _ *userIn, _ *http.Request) (any, error) {
 		_, l := a.open()
@@ -1112,8 +1298,8 @@ var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, er
 		return nil, setUserStart(in.On, a.exe)
 	},
 	"server": func(a *UserApp, _ *User, in *userIn, _ *http.Request) (any, error) {
-		if !in.On { // the server itself is stopped on its own page, which may be locked
-			return nil, a.setRole("user")
+		if product == releases.Messages || !in.On {
+			return nil, errIn
 		}
 		a.hot.Stop()
 		if err := a.setRole("both"); err != nil {
@@ -1155,7 +1341,7 @@ var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, er
 	},
 }
 
-func (a *UserApp) beside(u *User) bool { u.mu.Lock(); defer u.mu.Unlock(); return u.beside }
+func (a *UserApp) beside(u *User) bool { u.mu.Lock(); defer u.mu.Unlock(); return u.here }
 
 // radar gives everything near. The search for Wi-Fi networks goes on only while a page shows the radar.
 func (a *UserApp) radar(u *User) obj {
@@ -1197,7 +1383,7 @@ func (a *UserApp) radar(u *User) obj {
 	if u.srv != nil {
 		for _, m := range []map[string]bool{u.srv.online, u.srv.area} {
 			for id := range m {
-				if !seen[id] && id != u.id && u.nameOf(id) != "" && u.bar(id) != "blocked" && len(far) < 300 {
+				if !seen[id] && !u.isMe(id) && u.devOf[id] == "" && u.nameOf(id) != "" && u.bar(id) != "blocked" && len(far) < 300 {
 					seen[id] = true
 					far = append(far, u.personView(id))
 				}

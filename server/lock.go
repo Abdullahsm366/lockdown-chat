@@ -86,6 +86,7 @@ type bioAsk struct {
 
 type Lock struct {
 	st     *Store
+	code   []byte // what the recovery code holds
 	record *Record
 	try    sync.Mutex // one attempt at a time
 	mu     sync.Mutex
@@ -96,7 +97,7 @@ type Lock struct {
 }
 
 func newLock(st *Store, record *Record) *Lock {
-	l := &Lock{st: st, record: record, doors: map[string]*door{}, asks: map[string]bioAsk{}, clock: time.Now}
+	l := &Lock{st: st, code: st.db.v.key, record: record, doors: map[string]*door{}, asks: map[string]bioAsk{}, clock: time.Now}
 	err := st.db.View(func(tx *Tx) error {
 		raw := tx.Bucket(bMeta).Get([]byte("lock"))
 		if raw == nil {
@@ -374,7 +375,7 @@ func (l *Lock) Off(token string) error {
 // Rescue turns the lock off with the recovery code. The code is a 256-bit key, so guessing it needs no limit.
 func (l *Lock) Rescue(code string) error {
 	key := parseRecovery(strings.ToUpper(plainPin(code)))
-	if key == nil || subtle.ConstantTimeCompare(key, l.st.db.v.key) != 1 {
+	if key == nil || subtle.ConstantTimeCompare(key, l.code) != 1 {
 		return errCode
 	}
 	l.mu.Lock()

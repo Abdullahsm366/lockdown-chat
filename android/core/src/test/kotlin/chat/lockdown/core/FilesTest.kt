@@ -71,7 +71,7 @@ class FilesTest {
             if (at >= cutAt) { cutAt = Long.MAX_VALUE; client?.close(); online = false; connect() }
         }
         fun connect() {
-            client = ServerClient(engine, store, RealCursors(), ServerInfo("127.0.0.1", 17543), { card }, System::currentTimeMillis, { try { exec.execute(it) } catch (_: java.util.concurrent.RejectedExecutionException) {} }, { ms, b -> try { exec.schedule(b, ms, TimeUnit.MILLISECONDS) } catch (_: java.util.concurrent.RejectedExecutionException) {} }, object : ServerClient.Listener {
+            client = ServerClient(engine, store, RealCursors(), ServerInfo("127.0.0.1", 17943), { card }, System::currentTimeMillis, { try { exec.execute(it) } catch (_: java.util.concurrent.RejectedExecutionException) {} }, { ms, b -> try { exec.schedule(b, ms, TimeUnit.MILLISECONDS) } catch (_: java.util.concurrent.RejectedExecutionException) {} }, object : ServerClient.Listener {
                 override fun onReady(serverId: String, name: String, fp: String, keepDays: Int) { online = true; files.next() }
                 override fun onPresence(online: Set<String>) {}
                 override fun onNotice(code: String) {}
@@ -85,8 +85,8 @@ class FilesTest {
 
     @Test fun filesThroughTheRealServerSurviveBreaks() {
         val bin = System.getenv("LOCKDOWN_SERVER") ?: return println("skipped: no server")
-        proc = ProcessBuilder(bin, "-no-browser", "-data", File(dir, "srv").path, "-tls-port", "17543", "-port", "17580", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
-        for (i in 0..100) try { java.net.Socket("127.0.0.1", 17543).close(); break } catch (_: java.io.IOException) { Thread.sleep(100) }
+        proc = ProcessBuilder(bin, "-no-browser", "-data", File(dir, "srv").path, "-tls-port", "17943", "-port", "17980", "-port80=false", "-discovery=false").redirectErrorStream(true).redirectOutput(File(dir, "log.txt")).start()
+        for (i in 0..100) try { java.net.Socket("127.0.0.1", 17943).close(); break } catch (_: java.io.IOException) { Thread.sleep(100) }
         val a = P("Sara"); val b = P("Badr"); on { a.connect(); b.connect() }
         await("cards") { a.store.card(b.me.id) != null && b.store.card(a.me.id) != null }
         val small = Crypto.randomBytes(100_000); val big = Crypto.randomBytes(20_000_000)

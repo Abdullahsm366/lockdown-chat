@@ -50,27 +50,45 @@ private val Scrim = Color(0xB3041A2B)
 private val Danger = Color(0xFFC62F3B)
 
 @Composable
-fun CallScreen(v: CallView, s: NodeState, act: Actions, db: Db, node: Node?, fold: () -> Unit) {
+fun CallScreen(v: CallView, s: NodeState, act: Actions, db: Db, node: Node?, talk: () -> Unit, locked: Boolean = false, fold: () -> Unit) {
+    TopSigns(light = true)
     val name by dbState<String?>(null, v.peerId, s.revision) { db.card(v.peerId)?.name }
-    val who = name ?: str(R.string.unknown_person)
+    // While the app is locked a call can be answered, without saying whose it is
+    val who = if (locked) str(R.string.lock_call) else name ?: str(R.string.unknown_person)
     when (v.phase) {
-        CallPhase.ACTIVE -> Active(v, who, s, act, db, node, fold)
+        CallPhase.ACTIVE -> Active(v, who, s, act, db, node, locked, fold)
         CallPhase.INCOMING -> Waiting(who, str(if (v.video) R.string.call_in_video else R.string.call_in), fold) {
             Big(Icon.PHONE, str(R.string.decline), Danger, turned = true, onClick = act::hangUp)
             if (v.video) Big(Icon.PHONE, str(R.string.voice_only), Field.raised) { act.accept(true) }
             Big(if (v.video) Icon.VIDEO else Icon.PHONE, str(R.string.accept), Field.server, Field.ink) { act.accept(!v.video) }
         }
-        CallPhase.ENDED -> Waiting(who, str(when (v.end) { CallEnd.BUSY -> R.string.busy; CallEnd.OFFLINE -> R.string.offline_call; else -> R.string.no_answer }), act::closeEnded) {
+        CallPhase.ENDED -> Waiting(who, if (v.end == CallEnd.OFFLINE) whyNoCall(v.peerId, who, s) else if (v.end == CallEnd.MAIN_ONLY) str(R.string.dev_nocall) else str(if (v.end == CallEnd.BUSY) R.string.busy else R.string.no_answer), act::closeEnded) {
+            if (locked) return@Waiting Big(Icon.CHECK, str(R.string.lock_ok), Field.raised, onClick = act::closeEnded)
             Big(Icon.CHAT, str(R.string.write_msg), Field.raised, onClick = fold)
-            Big(if (v.video) Icon.VIDEO else Icon.PHONE, str(R.string.call_again), Field.server, Field.ink) { act.call(v.peerId, v.video) }
+            // Without a server another try fails the same way, so offer what works
+            if (v.end == CallEnd.OFFLINE && s.canRecord) Big(Icon.MIC, str(R.string.ptt_title), if (mayCall(v.peerId, s)) Field.raised else Field.server, if (mayCall(v.peerId, s)) Color.White else Field.ink, onClick = talk)
+            if (v.end != CallEnd.MAIN_ONLY && (v.end != CallEnd.OFFLINE || mayCall(v.peerId, s))) Big(if (v.video) Icon.VIDEO else Icon.PHONE, str(R.string.call_again), Field.server, Field.ink) { act.call(v.peerId, v.video) }
         }
         else -> Waiting(who, str(if (v.phase == CallPhase.RINGING) R.string.ringing else R.string.calling), fold) { Big(Icon.PHONE, str(R.string.end_call), Danger, turned = true, onClick = act::hangUp) }
     }
 }
 
+/** The two phones are on servers that reach each other, or on one Wi-Fi. Without that a call cannot begin. */
+fun mayCall(id: String, s: NodeState) = s.phase == ServerPhase.ONLINE && id in s.online || !s.paused && id in s.links.able
+/** This phone reaches that one without a server. */
+fun direct(id: String, s: NodeState) = !s.paused && id in s.nearby
+
+/** Which of the two is not on the neighborhood network, and what works instead. */
+@Composable
+fun whyNoCall(id: String, who: String, s: NodeState): String {
+    val name = "\u2068$who\u2069"
+    val why = if (s.paused) str(R.string.nocall_stopped) else if (!s.serverOn) str(R.string.nocall_way) else if (s.phase != ServerPhase.ONLINE) str(R.string.nocall_me) else if (id !in s.online) str(R.string.nocall_them, name) else str(R.string.nocall_was, name)
+    return if (direct(id, s) && !mayCall(id, s)) why + " " + str(if (s.canRecord) R.string.nocall_near else R.string.nocall_near_text) else why
+}
+
 @Composable
 private fun Portrait(name: String) = Box(Modifier.size(196.dp).drawBehind { drawCircle(Color.White.copy(alpha = .08f), 98.dp.toPx()); drawCircle(Color.White.copy(alpha = .13f), 80.dp.toPx()) }, Alignment.Center) {
-    Box(Modifier.size(132.dp).clip(CircleShape).background(Field.text), Alignment.Center) { Text(name.trim().take(1), style = MaterialTheme.typography.displaySmall, color = Field.ink) }
+    Box(Modifier.size(132.dp).clip(CircleShape).background(Field.text), Alignment.Center) { if (name == str(R.string.lock_call)) Glyph(Icon.PHONE, size = 52.dp, color = Field.ink) else Text(name.trim().take(1), style = MaterialTheme.typography.displaySmall, color = Field.ink) }
 }
 
 @Composable
@@ -100,11 +118,13 @@ private fun Control(i: Icon, label: String, on: Boolean = false, onClick: () -> 
 private fun Modifier.toggleable(on: Boolean, label: String, go: () -> Unit) = clickable(role = Role.Button, onClick = go).semantics { contentDescription = label; selected = on }
 
 @Composable
-private fun Active(v: CallView, who: String, s: NodeState, act: Actions, db: Db, node: Node?, fold: () -> Unit) {
+private fun Active(v: CallView, who: String, s: NodeState, act: Actions, db: Db, node: Node?, locked: Boolean, fold: () -> Unit) {
     BackHandler(onBack = fold)
     var writing by rememberSaveable(v.id) { mutableStateOf(false) }
     var front by rememberSaveable(v.id) { mutableStateOf(true) }
-    val text = writing || v.level == Level.CHAT
+    // What was written stays behind the phone's own lock
+    val behind by produceState(act.phoneLocked()) { while (true) { value = act.phoneLocked(); delay(500) } }
+    val text = !locked && !behind && (writing || v.level == Level.CHAT)
     val seconds by produceState(0L, v.id, s.callSince) { while (true) { value = ((SystemClock.elapsedRealtime() - s.callSince) / 1000).coerceAtLeast(0); delay(1000) } }
     Column(Modifier.fillMaxSize().background(Field.bg).imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -113,9 +133,9 @@ private fun Active(v: CallView, who: String, s: NodeState, act: Actions, db: Db,
                 if (!text) Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 72.dp, end = 16.dp).size(96.dp, 128.dp).clip(RoundedCornerShape(12.dp)).background(Field.raised).border(2.dp, Color.White, RoundedCornerShape(12.dp))) { Mine(node, front) }
             }
             if (text) Words(v.peerId, s, act, db, if (v.level == Level.VIDEO) Scrim else Field.bg)
-            else if (v.level == Level.VOICE) Column(Modifier.fillMaxSize().background(Field.sky).padding(24.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Portrait(who) }
+            else if (v.level != Level.VIDEO) Column(Modifier.fillMaxSize().background(Field.sky).padding(24.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Portrait(who) }
             Row(Modifier.safeDrawingPadding().padding(12.dp, 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Box(Modifier.clip(CircleShape).background(Scrim)) { RoundButton(Icon.BACK, str(R.string.back), Field.text, fold) }
+                if (!locked) Box(Modifier.clip(CircleShape).background(Scrim)) { RoundButton(Icon.BACK, str(R.string.back), Field.text, fold) }
                 Column(Modifier.clip(RoundedCornerShape(12.dp)).background(Scrim).padding(14.dp, 6.dp)) {
                     Text(who, style = MaterialTheme.typography.titleMedium, color = Field.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (v.level == Level.CHAT) str(R.string.voice_paused) else "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60), style = MaterialTheme.typography.bodySmall, color = Field.soft)
@@ -124,14 +144,14 @@ private fun Active(v: CallView, who: String, s: NodeState, act: Actions, db: Db,
         }
         Column(Modifier.fillMaxWidth().background(Field.bg).navigationBarsPadding().padding(16.dp, 12.dp, 16.dp, 16.dp), Arrangement.spacedBy(12.dp)) {
             Levels(v, act)
-            v.route?.takeIf { it.isNotEmpty() }?.let { Route(it, who, v.level < v.wanted) }
+            v.route?.takeIf { it.isNotEmpty() && !locked }?.let { Route(it, who, v.level < v.wanted) }
             Text(note(v), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = Field.soft)
             if (text) Write { act.send(v.peerId, it) }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Control(if (s.muted) Icon.MIC_OFF else Icon.MIC, str(R.string.mute), s.muted) { act.mute(!s.muted) }
                 Control(Icon.SPEAKER, str(R.string.speaker), s.speaker) { act.speaker(!s.speaker) }
                 if (v.level == Level.VIDEO) Control(Icon.FLIP, str(R.string.flip)) { front = !front }
-                if (v.level != Level.CHAT) Control(Icon.CHAT, str(R.string.write), writing) { writing = !writing }
+                if (v.level != Level.CHAT && !locked) Control(Icon.CHAT, str(R.string.write), writing) { if (writing) writing = false else act.pastPhoneLock { writing = true } }
                 val end = str(R.string.end_call)
                 Box(Modifier.size(64.dp).clip(CircleShape).background(Danger).clickable(role = Role.Button, onClick = act::hangUp).semantics { contentDescription = end }, Alignment.Center) { Glyph(Icon.PHONE, Modifier.rotate(135f), color = Color.White) }
             }
@@ -209,9 +229,9 @@ private fun Write(send: (String) -> Unit) {
 
 /** Shown above the other pages while a call goes on behind them. */
 @Composable
-fun CallBar(v: CallView, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().background(Field.server).clickable(role = Role.Button, onClick = onClick).statusBarsPadding().heightIn(min = 48.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+fun CallBar(v: CallView, onClick: () -> Unit) { TopSigns(light = false); Row(Modifier.fillMaxWidth().background(Field.server).clickable(role = Role.Button, onClick = onClick).statusBarsPadding().heightIn(min = 48.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
     Glyph(Icon.PHONE, size = 20.dp, color = Field.ink); Text(str(if (v.phase == CallPhase.INCOMING) R.string.call_in else R.string.back_to_call), style = MaterialTheme.typography.titleSmall, color = Field.ink)
-}
+} }
 
 // ---- Pictures ----
 
@@ -258,3 +278,12 @@ private fun Mine(node: Node?, front: Boolean) {
     }
     AndroidView({ view }, Modifier.fillMaxSize())
 }
+
+/** Shown above every page while sending and receiving is stopped. */
+@Composable
+fun StoppedBar(on: () -> Unit) { TopSigns(light = true); Row(Modifier.fillMaxWidth().background(Field.bg).statusBarsPadding().padding(20.dp, 8.dp, 12.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text(str(R.string.stopped), style = MaterialTheme.typography.titleMedium, color = Field.text); Text(str(R.string.stopped_b), style = MaterialTheme.typography.bodySmall, color = Field.soft)
+    }
+    Button(on, Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(Field.server, Field.ink)) { Text(str(R.string.turn_on)) }
+} }

@@ -106,6 +106,7 @@ The recipient's app sends a receipt after it has stored a type 1 message from so
 ### Transport
 
 - `wss://IP:tlsPort/v1/ws` with a self-signed certificate. Pin it by comparing `fp` with the hex SHA-256 of the DER certificate. Do not check its name, issuer or dates.
+- `GET /v1/here` returns `{"bluetooth":bool}`, only to programs on the same computer: whether this server is using the computer's Bluetooth. Another program there leaves it alone meanwhile.
 - A fingerprint learned only from mDNS or `/v1/info` is trust on first use. Store it with `serverId`, and warn when it changes.
 - `ws://IP:httpPort/v1/ws` is for the browser page only.
 
@@ -403,9 +404,9 @@ Servers and phones pass new versions to each other. What is trusted is the maker
 
 **A release** is `{"release":b64,"sig":b64}`. `sig` is Ed25519 over `"LDC1-release\n"` followed by the decoded bytes of `release`, by a key that is built into the server and the app. Verify those exact bytes before parsing them. They are JSON:
 
-`{"product":"android|server","edition":"public","version":"1.2.3","code":n,"at":ms,"notes":"...","files":[{"name","system","arch","size","sha256"}]}`
+`{"product":"android|server|messages","edition":"public","version":"1.2.3","code":n,"at":ms,"notes":"...","files":[{"name","system","arch","size","sha256"}]}`
 
-- `code` grows with every release: Android's `versionCode`, or 1.2.3 as 1002003 for the server. Never go back to a lower one. `android` has exactly one file.
+- `code` grows with every release: Android's `versionCode`, or 1.2.3 as 1002003 for the server and for `messages`, the program for writing from a computer. Never go back to a lower one. `android` has exactly one file.
 - `edition` keeps builds that must not replace each other apart. Take only your own.
 - A file counts only when its size and SHA-256 match. Check them again right before installing.
 - `at` is for display. A device cannot know that a newer version exists somewhere else, so someone who controls the network can delay an update, but cannot change one.
@@ -589,3 +590,64 @@ Server 0.7.0 and earlier pass requests on as they are, but keep only the last 20
 - Whoever holds the network key, or runs a server, can hold a request back from phones that depend on that server.
 - The place in a public request is visible to everybody on the network and to every server, and stays in their storage until it expires.
 - A phone whose app is closed by the system gets no alarm.
+
+## 10. Several devices of one person: servers
+
+Not released. Draft 12 describes it as a whole. This section says what a server does.
+
+`hello` has `"dev":1`. An app that knows this section answers `"dev":1` in `auth`, and gets lists of devices.
+
+### Logging in
+
+- `auth` may hold `"devs":{"list":{...},"cards":[...]}`, the newest list the app has, with the cards of those in it. **A linked device should always send it, with the card of the account:** the server may never have heard of the person. A server that has a newer list goes by its own.
+- `auth` may hold `"devsAfter"`, the last `seq` the app got.
+- The join rule counts for the person. If the person was let in here before, their devices need no code. If a device enters with the code, the person has been let in.
+- `ready` has the id of the device. In `members`, `presence`, `area` and the page of the owner only the person appears. `presence` is on while any device is connected.
+
+### Lists
+
+- `{"t":"devs","list":[{"list":{...},"cards":[...]}],"seq":n}` after `members` and on every change. A list that stands without `seq` answers an old one. The app checks everything itself.
+- `{"t":"devs.get","id":hex64}` asks for the list of one person. The answer is `devs` with that `id` and without `seq`. Its `list` is empty if the server has none, or if the person is hidden.
+- `{"t":"devs.put","list":{...},"cards":[...]}` publishes a list, or newer cards with the same list. Only a device in the list may send it. The answer is `{"t":"devs.ok","n":n}` or an error:
+
+| Code | Meaning |
+|---|---|
+| `bad_devs` | Malformed or wrongly signed, a card that does not belong to the list, or a list older than 35 days |
+| `old_devs` | The server has a newer list. It sends it right after this error. |
+| `is_account` | A device in the list is a person of its own on this server, and there is no statement that joins the two accounts. Send the statement first. This does not apply to a device that is in the saved list already. |
+| `slow_down` | More than 10 changes of a list in a day, or 20 new cards |
+
+- `device_removed` closes the connection of a device that is no longer in the list. The mail that waited for it is erased. The app must not try again by itself with this identity.
+- A device sends its new card with `devs.put` or by logging in again.
+- With several devices a connection may send 600 envelopes at once and then 5 a second. The other limits are charged to the device and to the person.
+
+### Hidden mode
+
+The person is hidden while any device asks for it, with `"hide":true` in `auth` or by `hide`. The server remembers this for each device, so every device has to turn it off. The list of a hidden person stays on this server and goes only to their own devices.
+
+### The meeting place
+
+A new device sends `"link":1` in `auth` with its own identity and needs no code. The server answers `{"t":"ready","id":...,"name":...,"link":1}` and stores nothing. Any frame other than those below ends the connection.
+
+- `{"t":"link.open","r":"8 characters","w":"new"}` from it, and `"w":"has"` from the first device of the person, on its ordinary connection. The characters are `ABCDEFGHJKMNPQRSTUVWXYZ23456789`.
+- Answer: `{"t":"link.open","r":"...","met":false}`. When the second one comes, both get it with `"met":true`.
+- `{"t":"link","data":b64}`, at most 64 KiB, and 4 MiB in one place.
+- `{"t":"link.end","why":"..."}` from either side, and from the server with `time`, `left`, `closed`, `too_much` or `bad_request`. `why` is up to 40 letters a to z and `_`.
+- Errors: `link_busy`, `link_full`, `not_primary` (only the first device can link), `slow_down`, `bad_request`. After an error the server closes a connection with `"link":1`.
+- One address can have 5 connections with `"link":1` at a time.
+- A place closes after 2 minutes without a second device and 10 minutes after it came. A connection with `"link":1` has 30 seconds to name its place.
+
+### Joining two accounts
+
+- `{"t":"merge.put","merge":{"from","to","ts","sigFrom","sigTo"}}` from a device of either account. Both must have published a list before, which may be empty. **First the statement, then the list of `to` that names `from`.** The consent of `from` in that list has the `ts` of the statement: if the statement is stopped, consents up to that time do not count. Stopping: `{"t":"merge.stop","stop":{"from","to","ts","by","sig"}}`.
+- The answer is `{"t":"merge.ok"}` or an error: `bad_merge`, `no_devs`, `merge_circle` (`from` or `to` already belongs to another account), `is_merged` (it was carried out), `merge_stopped` (this statement was stopped long ago; sign a new one), `hidden` (one of the two asks not to be found; the statement would go to everyone, so both have to be visible when it is made), `unknown_merge` (a stop for a statement that this server does not have), `slow_down` (10 statements in a day from one person, 5 open ones for one account). Stops have no limit of their own.
+- Apps get statements and stops in `"merges":[{"merge":{...}},{"stop":{...}}]`, next to `list` and `cards` in `devs`, for both accounts.
+- A server waits 72 hours after it first saw the statement. It counts only the time during which it is running, by a clock that nobody can set, and looks every 10 minutes. On a computer that is switched off at night it takes more days, and two servers can finish at different times. Then it joins the accounts when exactly one statement for `from` stands and the list of `to` names it. Before that nothing changes: `from` stays a person and logs in as one.
+- From then on `from` is a device of `to` for limits, blocks and the join rule, for good. If either was blocked, both are. Mail for `from` still arrives. Its card and its presence stay visible under the old id to apps without `"dev":1`, and its presence to all.
+- If `from` leaves the list later, it can no longer log in, and does not become a person again. Limits then count for it alone, and blocks still for both.
+
+### Between servers
+
+An entry of kind `devs` has `d` = `{"list":{...},"cards":[...]}` as text, at most 32 KiB. It counts only if the card of the account is known. For two lists the newer one counts, and for each device the card with the larger `ts`. If two accounts name one device, the later consent counts. The entry is written again after 3 days when a device logs in. The card of a linked device is written as `member` only when the device writes in the public room.
+
+An entry of kind `merge` has `d` = `{"merge":{...}}` or `{"stop":{...}}`. It is written again together with the list.

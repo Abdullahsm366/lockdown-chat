@@ -30,12 +30,12 @@ class AppRelease private constructor(val version: String, val code: Long, val ed
 
         /** Null unless one of [keys] signed it and it describes this app. */
         fun open(json: String, keys: List<String> = KEYS): AppRelease? = try {
-            val o = JSONObject(json.takeIf { it.length <= MAX_TEXT } ?: "")
+            val o = Outside.obj(json.takeIf { it.length <= MAX_TEXT } ?: "")
             val raw = o.getString("release").unb64() ?: return null
             val sig = o.getString("sig").unb64() ?: return null
             val signed = "LDC1-release\n".toByteArray() + raw
             if (keys.none { Crypto.verify(Bytes.unhex(it), signed, sig) }) null else {
-                val r = JSONObject(raw.toString(Charsets.UTF_8)); val files = r.getJSONArray("files"); val f = files.getJSONObject(0)
+                val r = Outside.obj(raw.toString(Charsets.UTF_8)); val files = r.getJSONArray("files"); val f = files.getJSONObject(0)
                 AppRelease(r.getString("version"), r.getLong("code"), r.getString("edition"), r.optString("notes"), f.getLong("size"), f.getString("sha256"), json)
                     .takeIf { r.getString("product") == "android" && files.length() == 1 && VERSION.matches(it.version) && it.code > 0 && it.size in 1..MAX_SIZE && ServerInfo.isHex64(it.sha256) }
             }
@@ -66,7 +66,7 @@ class ReleaseHttp(client: OkHttpClient, private val base: HttpUrl) {
     fun offer(a: AppRelease): Long? = http.newCall(Request.Builder().url(url("v1/release")).post(a.json.toRequestBody("application/json".toMediaType())).build()).execute().use { r ->
         if (r.code == 409 || r.code == 404 || r.code == 405) return null
         if (!r.isSuccessful) throw BlobHttp.Refused(r.code)
-        try { JSONObject(text(r)).getJSONArray("need").let { n -> if (n.length() == 0) null else n.getJSONObject(0).getLong("have").coerceIn(0, a.size - 1) } }
+        try { Outside.obj(text(r)).getJSONArray("need").let { n -> if (n.length() == 0) null else n.getJSONObject(0).getLong("have").coerceIn(0, a.size - 1) } }
         catch (e: JSONException) { throw IOException(e) }
     }
     private companion object {

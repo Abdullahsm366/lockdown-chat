@@ -18,8 +18,8 @@ import (
 
 // Updates of a computer that is only for messages. The server that it is connected to offers the signed release that
 // it holds, as it does to phones. What arrives is trusted for its signature, not for the server. Nothing is fetched
-// or installed until the person asks. Where the server runs on this computer too, only the server replaces the
-// program, and the messages move to the new one after the server's trial is over.
+// or installed until the person asks. Up to version 0.11 one program did both jobs. Where it still does, only the
+// server replaces it, and the messages move to the new one after the server's trial is over.
 
 var (
 	afterTrial  = trialTime + 15*time.Second
@@ -36,7 +36,7 @@ type userUpdates struct {
 
 // ask gets the signed description of the newest release that the server has.
 func (n *userUpdates) ask(ctx context.Context, hc *http.Client, base string) (*releases.Item, error) {
-	r, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/release/"+releases.Server, nil)
+	r, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/release/"+n.up.self, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (n *userUpdates) ask(ctx context.Context, hc *http.Client, base string) (*r
 	if err != nil {
 		return nil, err
 	}
-	if rel.Product != releases.Server {
+	if rel.Product != n.up.self {
 		return nil, releases.ErrFormat
 	}
 	if rel.Edition != n.up.edition {
@@ -108,7 +108,7 @@ func (n *userUpdates) get(ctx context.Context, hc *http.Client, base string, it 
 		}
 	}
 	n.up.mu.Lock()
-	n.up.held = map[string]releases.Item{releases.Server: it}
+	n.up.held = map[string]releases.Item{n.up.self: it}
 	n.up.clean()
 	n.up.mu.Unlock()
 	return nil
@@ -171,7 +171,7 @@ func (a *UserApp) look(at time.Time) bool {
 	a.mu.Unlock()
 	if move {
 		log.Print("updates: moving to the version that the server installed")
-		userNext = func() error { return a.spawn("-mode", "user", "-no-browser") }
+		userNext = func() error { return a.spawn(userArgs("-no-browser")...) }
 		go a.stop()
 	}
 	return move
@@ -228,7 +228,7 @@ func init() {
 			return nil, errors.New(updateErr(err))
 		}
 		next = s
-		userNext = func() error { return a.spawn("-mode", "user") } // opens the page of whichever version runs then
+		userNext = func() error { return a.spawn(userArgs()...) } // opens the page of whichever version runs then
 		go a.stop()
 		return nil, nil
 	}

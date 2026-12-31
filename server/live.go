@@ -395,8 +395,8 @@ func (h *Hub) trace(from, to string, data []byte) {
 		if !ok {
 			return nil
 		}
-		m, _ := h.st.Member(id)
-		return &Line{ID: id, Name: m.Name}
+		m, _ := h.st.Person(id)
+		return &Line{ID: c.person(), Name: m.Name}
 	})
 }
 

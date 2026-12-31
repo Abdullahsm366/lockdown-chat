@@ -413,7 +413,7 @@ class WifiAwareCarrier(ctx: Context, loop: HandlerLoop, private val hub: StreamH
         if (!LanPeers.near(a)) return
         kotlin.concurrent.thread(isDaemon = true) {
             val s = try { n.socketFactory.createSocket(a, port) } catch (_: IOException) { null }
-            loop.post { if (s != null) try { if (running) hub.adopt(via, s.getInputStream(), s.getOutputStream(), s, true) else s.close() } catch (_: IOException) {} }
+            loop.post { if (s != null) try { if (running) { s.tcpNoDelay = true; s.sendBufferSize = 64 * 1024; hub.adopt(via, s.getInputStream(), s.getOutputStream(), s, true) } else s.close() } catch (_: IOException) {} }
         }
     }
 

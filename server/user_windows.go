@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"os/exec"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -27,7 +28,7 @@ func setUserStart(on bool, exe string) error {
 	}
 	defer k.Close()
 	if on {
-		return k.SetStringValue(userRunName, syscall.EscapeArg(exe)+" -mode user -no-browser")
+		return k.SetStringValue(userRunName, strings.Join(append([]string{syscall.EscapeArg(exe)}, userArgs("-no-browser")...), " "))
 	}
 	if err := k.DeleteValue(userRunName); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return err
@@ -60,3 +61,8 @@ func listenLocal(port int) ([]net.Listener, int, error) {
 		return alone.Listen(context.Background(), "tcp", addr)
 	}, func(p int) bool { return answers(p) })
 }
+
+var messageBeep = syscall.NewLazyDLL("user32.dll").NewProc("MessageBeep")
+
+// systemSound plays the sound that the person chose for notices. It does not wait for its end.
+func systemSound() { messageBeep.Call(0x40) }

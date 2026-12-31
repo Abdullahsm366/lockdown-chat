@@ -42,6 +42,7 @@ data class LinksView(
     val lora: Attached? = null, val radio: Attached? = null, val radioFailed: Boolean = false, val found: List<Found> = emptyList(),
     /** Who is connected directly, and over what. Bluetooth Low Energy is not in here. */
     val peers: Map<String, List<String>> = emptyMap(),
+    /** Of those, the ones whose app takes calls and files this way. */ val able: Set<String> = emptySet(),
     /** The radios that carry only text and work now. */ val slow: List<String> = emptyList(),
 )
 
@@ -56,7 +57,7 @@ class Links(
 ) {
     private val loop = HandlerLoop(handler)
     private val fast = FastGlue(engine, db, myCard, loop, now, mayJoin, ::met)
-    private val hub = StreamHub(loop, fast)
+    private val hub = StreamHub(loop, fast, seal = LinkSeal)
     private val hotspot = HotspotCarrier(ctx, loop, hub, changed)
     private val nfc = NfcCarrier(ctx, loop, hub, changed)
     private val classic = ClassicCarrier(ctx, loop, hub, changed)
@@ -76,11 +77,20 @@ class Links(
 
     // ---- those that run by themselves ----
 
-    private fun wanted(via: String) = db["link.$via"] == "1"
+    /** Phones on one router find each other from the start, as long as this one shows itself, because many homes have a router and no computer. The others wait until they are asked for. */
+    private fun wanted(via: String) = db["link.$via"].let { if (via == Via.LAN && it.isNullOrEmpty()) db["lan.auto"] == "1" && db["hidden"] != "1" else it == "1" }
+    /** After the person began or stopped to show this phone to others nearby. */
+    fun follow() = background.filter { it.via == Via.LAN && db["link.${it.via}"].isNullOrEmpty() }.forEach { c -> if (!wanted(c.via)) c.stop() else if (on && !barred && c.state != CarrierState.ON && c.state != CarrierState.STARTING) c.start(); changed() }
     fun set(via: String, want: Boolean) {
         db["link.$via"] = if (want) "1" else "0"
         background.firstOrNull { it.via == via }?.let { it.stop(); if (want && on && !barred) it.start() }
         changed()
+    }
+
+    /** Leaves only [via] on. Null: as on a new phone. Radios and the hotspot that the person started by hand end too. */
+    fun only(via: String?) {
+        closeHotspot(); soundOff(); if (lora != null || !db["link.lora"].isNullOrEmpty()) dropLora(); if (Via.RADIO in slow || !db["link.radio"].isNullOrEmpty()) dropRadio()
+        background.forEach { c -> if (via == null && c.via == Via.LAN) { val was = db["link.${c.via}"]; if (was != "0") { c.stop(); db["link.${c.via}"] = "" } } else if (wanted(c.via) != (c.via == via)) { set(c.via, c.via == via); if (c.via != via) db["link.${c.via}"] = SET_ASIDE } }
     }
 
     private val switched = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { loop.later(500) { if (on) again() } } }
@@ -263,6 +273,11 @@ class Links(
 
     // ---- for the screens ----
 
+    /** Calls and files without a server. */
+    val near: Near get() = fast
+    fun able() = fast.able()
+    fun drop(id: String) = fast.drop(id)
+    fun direct(d: FastGlue.Direct) { fast.direct = d }
     fun peers(): Map<String, List<String>> = fast.peers().entries.associate { it.key.id to it.value }
     fun view(): LinksView {
         val p = peers()
@@ -270,11 +285,13 @@ class Links(
             classic.seen.map { (a, n) -> Found(a, n ?: a, 0, when (a) { in classic.linked -> Found.Call.LINKED; in classic.calling -> Found.Call.TRYING; in classic.refused -> Found.Call.REFUSED; else -> Found.Call.NONE }) }, classic.searching, hotspot.state, hotspot.opened?.let { WifiShare(it.name, it.password, WifiShare.WPA) }, joining, p.values.count { Via.HOTSPOT in it },
             if (!nfc.supported()) CarrierState.NO_HARDWARE else if (NfcAdapter.getDefaultAdapter(ctx)?.isEnabled != true) CarrierState.RADIO_OFF else nfc.state, touching, touched,
             quiet.takeIf { Via.SOUND in slow }, soundFailed, slow[Via.LORA]?.let { Attached(it.name, it.how, it.ready, lora?.state == Meshtastic.State.NO_REGION) }, slow[Via.RADIO]?.let { Attached(it.name, it.how, it.ready) }, radioFailed,
-            found.values.sortedByDescending { it.rssi }, p, slow.filter { it.value.ready }.keys.toList())
+            found.values.sortedByDescending { it.rssi }, p, fast.able(), slow.filter { it.value.ready }.keys.toList())
     }
     private fun radioState(c: Carrier) = if (c.state == CarrierState.OFF || c.state == CarrierState.FAILED) (if (c.via.startsWith("bt")) ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled else if (c.via == Via.LAN) true else ctx.getSystemService(WifiManager::class.java)?.isWifiEnabled).let { if (it == false) CarrierState.RADIO_OFF else c.state } else c.state
 
     companion object {
+        /** Off because another way was chosen alone, and not turned off by itself. */
+        private const val SET_ASIDE = "x"
         const val CABLE = "cable"; const val BY_HAND = "hand"
         /** The permissions a technology needs, for the button that asks. */
         fun permissions(via: String): List<String> = when (via) {

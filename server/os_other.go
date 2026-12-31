@@ -17,4 +17,6 @@ func openBrowser(url string) {
 	exec.Command(cmd, url).Start()
 }
 
+func systemLang() string { return "en" }
+
 func showError(string) {} // already printed to the terminal

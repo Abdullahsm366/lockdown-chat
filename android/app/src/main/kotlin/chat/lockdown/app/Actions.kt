@@ -4,10 +4,15 @@ import android.content.Intent
 import android.net.wifi.WifiNetworkSuggestion
 import android.os.Build
 import android.provider.Settings
+import chat.lockdown.core.HelpKind
+import chat.lockdown.core.HelpState
 import chat.lockdown.core.Level
 import chat.lockdown.core.OpenTo
 import chat.lockdown.core.ServerInfo
 import chat.lockdown.core.WifiShare
+
+/** [NO_LOCK]: this phone has no screen lock to ask for. */
+enum class OwnerAnswer { YES, NO, NO_LOCK }
 
 /** What the UI can ask for. Separate from the implementation so tests can show screens without a device. */
 interface Actions {
@@ -17,6 +22,26 @@ interface Actions {
     fun askAll() {}
     fun radar(on: Boolean) {}
     fun visible(on: Boolean) {}
+    /** Stops or starts all sending and receiving. */
+    fun pause(on: Boolean) {}
+    fun serverWay(on: Boolean) {}
+    /** The app's lock, see [Gate]. A null number turns it off. */
+    fun unlock(pin: String, done: (chat.lockdown.core.AppLock.Tried) -> Unit) {}
+    fun lockWait(): Long = 0
+    /** Whether the phone itself is locked. A call shows over that, and nothing else may. */
+    fun phoneLocked() = false
+    fun overPhoneLock(on: Boolean) {}
+    /** Asks for the phone's own lock first, if it is locked. */
+    fun pastPhoneLock(go: () -> Unit) = go()
+    fun askTouch() {}
+    fun setLock(pin: String?, done: () -> Unit) {}
+    fun lockAfter(ms: Long) {}
+    fun lockUsed(u: Used?) {}
+    fun lockTalk(on: Boolean) {}
+    fun answerLan(yes: Boolean) {}
+    fun lockTouch(on: Boolean) {}
+    /** Leaves one way on, see [Node.onlyWay]. */
+    fun onlyWay(via: String?) {}
     fun relay(on: Boolean) {}
     fun language(l: String) {}
     fun openTo(v: OpenTo) {}
@@ -29,6 +54,30 @@ interface Actions {
     fun forgetCalls(id: String?) {}
     fun answerServer(yes: Boolean) {}
     fun startOver() {}
+    /** My devices, see [DeviceDesk]. */
+    fun devices(what: DeviceDesk.() -> Unit) {}
+    fun removeDevice(id: String) {}
+    fun closeNews() {}
+    fun stopJoining(from: String) {}
+    /** Looks for servers before this phone has an account. */
+    fun seekServers() {}
+    /** Asks for the phone's own screen lock. */
+    fun askOwner(done: (OwnerAnswer) -> Unit) {}
+    fun recoveryCode(done: (String?) -> Unit) {}
+    fun recover(text: String, done: (Boolean) -> Unit) {}
+    /** What is on the screen must not end up in a picture. */
+    fun secret(on: Boolean) {}
+    fun publishHelp(kind: HelpKind, people: Int?, place: String, details: String, position: String?, done: (String?) -> Unit) {}
+    fun changeHelp(key: String, state: HelpState, eta: Int? = null) {}
+    fun offerHelp(key: String, on: Boolean, eta: Int?, text: String) {}
+    fun hideHelp(key: String) {}
+    fun keepHelpers(key: String, ids: Set<String>) {}
+    fun helpSound(k: HelpKind, on: Boolean) {}
+    fun helpSeen() {}
+    fun setTime(ms: Long) {}
+    /** Where this phone is, asked for one request. Null if it could not be found. */
+    fun position(done: (String?) -> Unit) {}
+    fun stopPosition() {}
     fun send(chat: String, text: String) {}
     fun resend(key: String) {}
     fun opened(chat: String?) {}
@@ -80,6 +129,22 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun askAll() = a.askAll()
     override fun radar(on: Boolean) = node.setRadar(on)
     override fun visible(on: Boolean) = node.setVisible(on)
+    override fun pause(on: Boolean) = node.setPaused(on)
+    override fun serverWay(on: Boolean) = node.setServerWay(on)
+    override fun unlock(pin: String, done: (chat.lockdown.core.AppLock.Tried) -> Unit) { node.gate?.open(pin, done) }
+    override fun lockWait() = node.gate?.waitMs() ?: 0
+    private val guard get() = a.getSystemService(android.app.KeyguardManager::class.java)
+    override fun overPhoneLock(on: Boolean) = a.overLock(on)
+    override fun phoneLocked() = guard?.isKeyguardLocked == true
+    override fun pastPhoneLock(go: () -> Unit) { if (!phoneLocked()) go() else guard?.requestDismissKeyguard(a, object : android.app.KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = go() }) }
+    override fun askTouch() { node.gate?.ask(a) }
+    override fun setLock(pin: String?, done: () -> Unit) { node.gate?.set(pin) { if (pin != null) Notices.forgetNames(a); done() } }
+    override fun lockUsed(u: Used?) { node.gate?.used(u) }
+    override fun lockTalk(on: Boolean) { node.gate?.talk(on) }
+    override fun answerLan(yes: Boolean) = if (yes) a.withPermissions(Links.permissions(chat.lockdown.links.Via.LAN)) { node.answerLan(true) } else node.answerLan(false)
+    override fun lockAfter(ms: Long) { node.gate?.after(ms) }
+    override fun lockTouch(on: Boolean) { node.gate?.touch(on) }
+    override fun onlyWay(via: String?) = if (via == null || via == Node.BLE || via == chat.lockdown.core.ServerClient.VIA) node.onlyWay(via) else a.withPermissions(Links.permissions(via)) { node.onlyWay(via) }
     override fun relay(on: Boolean) = node.setRelay(on)
     override fun openTo(v: OpenTo) = node.setOpenTo(v)
     override fun hidden(on: Boolean) = node.setHidden(on)
@@ -90,7 +155,26 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun forgetCalls(id: String?) = node.forgetCalls(id)
     override fun answerServer(yes: Boolean) = node.answerServer(yes)
     override fun startOver() = node.startOver()
+    override fun devices(what: DeviceDesk.() -> Unit) = node.onDevices(what)
+    override fun removeDevice(id: String) = node.removeDevice(id)
+    override fun closeNews() = node.closeNews()
+    override fun stopJoining(from: String) = node.stopJoining(from)
+    override fun seekServers() = a.withPermissions(if (Build.VERSION.SDK_INT >= 37) listOf(android.Manifest.permission.ACCESS_LOCAL_NETWORK) else emptyList()) { node.seek() }
+    override fun askOwner(done: (OwnerAnswer) -> Unit) = a.askOwner(done)
+    override fun recoveryCode(done: (String?) -> Unit) = node.recoveryCode { c -> a.runOnUiThread { done(c) } }
+    override fun recover(text: String, done: (Boolean) -> Unit) = node.recover(text) { ok -> a.runOnUiThread { done(ok) } }
+    override fun secret(on: Boolean) = a.secret(on)
     override fun language(l: String) = a.setLanguage(l)
+    override fun publishHelp(kind: HelpKind, people: Int?, place: String, details: String, position: String?, done: (String?) -> Unit) = node.publishHelp(kind, people, place, details, position) { a.runOnUiThread { done(it) } }
+    override fun changeHelp(key: String, state: HelpState, eta: Int?) = node.changeHelp(key, state, eta)
+    override fun offerHelp(key: String, on: Boolean, eta: Int?, text: String) = node.offerHelp(key, on, eta, text)
+    override fun hideHelp(key: String) = node.hideHelp(key)
+    override fun keepHelpers(key: String, ids: Set<String>) = node.keepHelpers(key, ids)
+    override fun helpSound(k: HelpKind, on: Boolean) = node.helpSound(k, on)
+    override fun helpSeen() = Notices.helpSeen(a)
+    override fun setTime(ms: Long) = node.setTime(ms)
+    override fun position(done: (String?) -> Unit) = a.withPermissions(listOf(android.Manifest.permission.ACCESS_FINE_LOCATION)) { Place.find(a, done) }
+    override fun stopPosition() = Place.stop()
     override fun send(chat: String, text: String) = node.send(chat, text)
     override fun resend(key: String) = node.resend(key)
     override fun opened(chat: String?) { node.openChat = chat }

@@ -124,10 +124,18 @@ func (u *User) sweepNeeds() {
 	}
 }
 
+// person is the account of somebody's device. A request belongs to the device that published it.
+func (u *User) person(id string) string {
+	if a := u.devOf[id]; a != "" {
+		return a
+	}
+	return id
+}
+
 // decided is called when I say myself what somebody is to me. The end of their request does not change that any more.
 func (u *User) decided(id string) {
 	for _, q := range u.needs {
-		if q.From == id && q.Lent != "" {
+		if u.person(q.From) == id && q.Lent != "" {
 			q.Lent = ""
 			u.saveNeed(q)
 		}
@@ -141,23 +149,23 @@ func (u *User) needOver(q *need) {
 		return
 	}
 	for _, o := range u.needs {
-		if o != q && o.From == q.From && o.My != nil && o.My.On && !o.ended() {
+		if o != q && u.person(o.From) == u.person(q.From) && o.My != nil && o.My.On && !o.ended() {
 			o.Lent = cmp.Or(o.Lent, was)
 			u.saveNeed(o)
 			return
 		}
 	}
-	p := u.who(q.From)
+	p := u.who(u.person(q.From))
 	p.OK = false
 	if was != "new" {
 		p.Bar = was
 	}
-	u.savePerson(q.From)
+	u.savePerson(u.person(q.From))
 }
 
 func (u *User) takeNeed(env *Envelope, n Need, place, details string) bool {
 	q := &need{Need: n, From: hex.EncodeToString(env.From[:]), ID: hex.EncodeToString(env.ID[:]), Created: int64(env.Created), Came: now(), Place: place, Details: details}
-	key, self := q.key(), q.From == u.id
+	key, self, own := q.key(), q.From == u.id, u.isMe(q.From)
 	old := u.needs[key]
 	if self {
 		q.St, q.Reach = "stored", 1
@@ -181,14 +189,14 @@ func (u *User) takeNeed(env *Envelope, n Need, place, details string) bool {
 	if u.needs[key] == nil {
 		return true
 	}
-	if old == nil && !q.ended() && u.bar(q.From) != "blocked" {
-		u.add(&message{ID: q.ID, Chat: "room", From: q.From, At: min(q.Created, now()), Mine: self, Text: cmp.Or(place, details), Need: key}, nil)
+	if old == nil && !q.ended() && u.bar(u.person(q.From)) != "blocked" {
+		u.add(&message{ID: q.ID, Chat: "room", From: q.From, At: min(q.Created, now()), Mine: own, Text: cmp.Or(place, details), Need: key}, nil)
 	}
 	if q.ended() && q.Lent != "" {
 		u.needOver(q)
 		u.saveNeed(q)
 	}
-	if !self && !q.ended() && !q.stale() && u.bar(q.From) != "blocked" && !q.Hid && (old == nil || q.urgent() && !q.Rang) {
+	if !own && !q.ended() && !q.stale() && u.bar(u.person(q.From)) != "blocked" && !q.Hid && (old == nil || q.urgent() && !q.Rang) {
 		u.alarm(q)
 	}
 	u.changed("needs")
@@ -202,7 +210,7 @@ func (u *User) needRoom(q *need) {
 		if x.urgent() && !x.ended() {
 			n = 2
 		}
-		if u.known(x.From) {
+		if u.known(u.person(x.From)) {
 			n++
 		}
 		return
@@ -234,7 +242,8 @@ func (u *User) needRoom(q *need) {
 
 // alarm decides whether a request makes a sound: false calls must not silence real ones.
 func (u *User) alarm(q *need) {
-	at, known, friend := now(), u.known(q.From), u.isOK(q.From)
+	who := u.person(q.From)
+	at, known, friend := now(), u.known(who), u.isOK(who)
 	if q.urgent() {
 		q.Rang = true
 		u.saveNeed(q)
@@ -242,7 +251,7 @@ func (u *User) alarm(q *need) {
 	u.rings = slices.DeleteFunc(u.rings, func(r ring) bool { return at-r.at > hourMS })
 	same, burst := 0, 0
 	for _, r := range u.rings {
-		if r.from == q.From {
+		if r.from == who {
 			same++
 		}
 		if at-r.at < 600_000 && r.known == known && !r.friend {
@@ -257,13 +266,13 @@ func (u *User) alarm(q *need) {
 		u.changed("quiet:" + q.key())
 		return
 	}
-	u.rings = append(u.rings, ring{at, q.From, known, friend})
+	u.rings = append(u.rings, ring{at, who, known, friend})
 	u.changed("alarm:" + q.key())
 }
 
 func (u *User) takeOffer(env *Envelope, from string, p *payload) bool {
 	if u.isOK(from) {
-		u.receipt(from, hex.EncodeToString(env.ID[:])) // nobody else learns that it was read
+		u.receipt(hex.EncodeToString(env.From[:]), from, hex.EncodeToString(env.ID[:]), 0) // nobody else learns that it was read
 	}
 	q := u.needs[u.id+"|"+p.R]
 	if q == nil || q.over() {
@@ -441,8 +450,12 @@ func (u *User) metBy(id string) {
 
 func (u *User) offerHelp(key string, on bool, eta int, text string) error {
 	q := u.needs[key]
-	if q == nil || q.From == u.id {
+	if q == nil || u.isMe(q.From) {
 		return errors.New("bad_request")
+	}
+	who, n := u.person(q.From), uint64(0)
+	if l := u.theirs(who); l != nil {
+		n = l.N
 	}
 	body := obj{"k": "offer", "r": q.R, "s": "off"}
 	if on {
@@ -455,15 +468,15 @@ func (u *User) offerHelp(key string, on bool, eta int, text string) error {
 		}
 	}
 	id := hex16()
-	raw, err := u.seal(envPrivate, q.From, body, id, now())
+	raw, err := u.seal(envPrivate, q.From, u.as(body, q.From, "", n), id, now())
 	if err != nil {
 		return err
 	}
-	if on && !u.isOK(q.From) && q.Lent == "" { // they may answer until their request ends
-		q.Lent = cmp.Or(u.bar(q.From), "new")
+	if on && !u.isOK(who) && q.Lent == "" { // they may answer until their request ends
+		q.Lent = cmp.Or(u.bar(who), "new")
 	}
 	if on {
-		u.accept(q.From)
+		u.accept(who)
 	}
 	q.My = &myOffer{On: on, ID: hex.EncodeToString(id[:]), St: "wait"}
 	if !on {

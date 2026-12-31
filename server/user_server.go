@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -36,6 +37,7 @@ type place struct {
 	Code    string   `json:"code,omitempty"`
 	Room    uint64   `json:"room"`
 	Members uint64   `json:"members"`
+	Devs    uint64   `json:"devs,omitempty"`
 	LogV    int      `json:"logV,omitempty"` // the terms of its record that I agreed to
 	LogDays int      `json:"logDays,omitempty"`
 }
@@ -55,6 +57,7 @@ type server struct {
 	ready  bool
 	skew   int64 // its clock minus mine
 	log    *logTerms
+	dev    bool // it knows several devices of one account
 	online map[string]bool
 	area   map[string]bool
 	others int
@@ -66,30 +69,43 @@ type server struct {
 	hold   time.Time
 	ticket map[string]chan serverMsg
 	stop   context.CancelCauseFunc
+
+	vSent, vGot atomic.Int64 // bytes of video
+	vHere       int64        // that came, counted by the reader alone
 }
 
 type serverMsg struct {
-	T        string    `json:"t"`
-	V        int       `json:"v"`
-	ServerID string    `json:"serverId"`
-	Name     string    `json:"name"`
-	Nonce    string    `json:"nonce"`
-	Join     string    `json:"join"`
-	Now      int64     `json:"now"`
-	Auth     int       `json:"auth"`
-	Hide     int       `json:"hide"`
-	Req      any       `json:"req"`
-	Log      *logTerms `json:"log"`
-	Seq      uint64    `json:"seq"`
-	Env      string    `json:"env"`
-	List     []Card    `json:"list"`
-	Online   []string  `json:"online"`
-	ID       string    `json:"id"`
-	On       any       `json:"on"`
-	Off      []string  `json:"off"`
-	Servers  any       `json:"servers"`
-	Code     string    `json:"code"`
-	Error    string    `json:"error"`
+	T        string          `json:"t"`
+	V        int             `json:"v"`
+	ServerID string          `json:"serverId"`
+	Name     string          `json:"name"`
+	Nonce    string          `json:"nonce"`
+	Join     string          `json:"join"`
+	Now      int64           `json:"now"`
+	Auth     int             `json:"auth"`
+	Hide     int             `json:"hide"`
+	Req      any             `json:"req"`
+	Log      *logTerms       `json:"log"`
+	Seq      uint64          `json:"seq"`
+	Env      string          `json:"env"`
+	List     json.RawMessage `json:"list"`
+	Dev      int             `json:"dev"`
+	Online   []string        `json:"online"`
+	ID       string          `json:"id"`
+	On       any             `json:"on"`
+	Off      []string        `json:"off"`
+	Servers  any             `json:"servers"`
+	Code     string          `json:"code"`
+	Error    string          `json:"error"`
+	Link     int             `json:"link"`
+	R        string          `json:"r"`
+	Met      bool            `json:"met"`
+	Data     string          `json:"data"`
+	Why      string          `json:"why"`
+	N        uint64          `json:"n"`
+	P        int             `json:"p"`
+	From     string          `json:"from"`
+	To       string          `json:"to"`
 }
 
 func text64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
@@ -126,7 +142,30 @@ func (s *server) submit(c *cargo) {
 	signal1(s.wake)
 }
 
-func (u *User) on(way string) bool { return !u.set.Stopped && !u.set.Off[way] }
+func (u *User) on(way string) bool {
+	return !u.set.Stopped && !u.set.Off[way] && !u.own.Gone && (!u.set.Linking || way == "server")
+}
+
+// addrsOf lists where a server may be, and its certificate. What it signed itself goes first. The caller holds mu.
+func (u *User) addrsOf(id string) (addrs []string, fp string) {
+	p := u.places[id]
+	if p == nil {
+		return nil, ""
+	}
+	if f := u.found[id]; f != nil && time.Since(f.at) < 2*time.Minute {
+		addrs = f.addrs()
+		if f.FP != p.FP {
+			p.FP = f.FP
+			u.put(bPlaces, []byte(p.ID), p)
+		}
+	}
+	for _, a := range p.Addrs {
+		if !slices.Contains(addrs, a) {
+			addrs = append(addrs, a)
+		}
+	}
+	return addrs, p.FP
+}
 
 // reconnect closes the connection, so that the loop starts again with what changed. The caller holds mu.
 func (u *User) reconnect() {
@@ -139,7 +178,7 @@ func (u *User) reconnect() {
 var errAgain = errors.New("again")
 
 // stay errors are not cured by trying again.
-var stay = []string{"bad_code", "join_closed", "blocked", "replaced", "bad_card", "bad_version", "bad_request", "bad_signature", "log", "old_server", "old_login", "other_server"}
+var stay = []string{"bad_code", "join_closed", "blocked", "replaced", "bad_card", "bad_version", "bad_request", "bad_signature", "log", "old_server", "old_login", "other_server", "device_removed", "bad_devs"}
 
 // RunServer keeps the connection to the chosen server.
 func (u *User) RunServer(ctx context.Context) {
@@ -149,20 +188,8 @@ func (u *User) RunServer(ctx context.Context) {
 		p := u.places[u.set.Server]
 		var addrs []string
 		fp := ""
-		if p != nil && u.on("server") {
-			if f := u.found[p.ID]; f != nil && time.Since(f.at) < 2*time.Minute { // signed by the server itself
-				addrs, fp = f.addrs(), f.FP
-				if fp != p.FP {
-					p.FP = fp
-					u.put(bPlaces, []byte(p.ID), p)
-				}
-			}
-			for _, a := range p.Addrs {
-				if !slices.Contains(addrs, a) {
-					addrs = append(addrs, a)
-				}
-			}
-			fp = p.FP
+		if p != nil && u.on("server") && !u.set.Linking {
+			addrs, fp = u.addrsOf(p.ID)
 		}
 		u.mu.Unlock()
 		err := errors.New("off")
@@ -189,6 +216,9 @@ func (u *User) RunServer(ctx context.Context) {
 		sleep := wait
 		if len(addrs) == 0 || slices.Contains(stay, u.srvErr) {
 			sleep = time.Hour
+			if r := u.merges[u.id]; r != nil && u.srvErr == "bad_devs" && r.Done != "" { // the server has not joined the accounts yet
+				sleep = 10 * time.Minute
+			}
 		} else if err == errAgain {
 			sleep = 0
 		}
@@ -222,17 +252,43 @@ func pinned(fp string) *http.Client {
 		}}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+// greet opens a connection and reads the first word of the server.
+func greet(ctx context.Context, id, addr, fp string) (_ *websocket.Conn, hello serverMsg, err error) {
+	ws, _, err := websocket.Dial(ctx, "wss://"+addr+"/v1/ws", &websocket.DialOptions{HTTPClient: pinned(fp)})
+	if err != nil {
+		return nil, hello, err
+	}
+	ws.SetReadLimit(4 << 20)
+	_, raw, err := ws.Read(ctx)
+	if err == nil {
+		err = json.Unmarshal(raw, &hello)
+	}
+	switch {
+	case err != nil:
+	case hello.T == "error":
+		err = errors.New(hello.Code)
+	case hello.T != "hello" || hello.ServerID != id:
+		err = errors.New("other_server")
+	case hello.Auth < 2: // my signature has to name its certificate, or somebody in between could use it; every server since 0.4.3 can
+		err = errors.New("old_login")
+	}
+	if err != nil {
+		ws.CloseNow()
+		return nil, hello, err
+	}
+	return ws, hello, nil
+}
+
 func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	hctx, hcancel := context.WithTimeout(ctx, 20*time.Second)
 	defer hcancel()
-	ws, _, err := websocket.Dial(hctx, "wss://"+addr+"/v1/ws", &websocket.DialOptions{HTTPClient: pinned(fp)})
+	ws, hello, err := greet(hctx, id, addr, fp)
 	if err != nil {
 		return err
 	}
 	defer ws.CloseNow()
-	ws.SetReadLimit(4 << 20)
 	read := func(ctx context.Context) (m serverMsg, err error) {
 		_, raw, err := ws.Read(ctx)
 		if err == nil {
@@ -240,24 +296,14 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 		}
 		return
 	}
-	hello, err := read(hctx)
-	if err != nil {
-		return err
+	if u.oldOnly {
+		hello.Dev = 0
 	}
-	if hello.T == "error" {
-		return errors.New(hello.Code)
-	}
-	if hello.T != "hello" || hello.ServerID != id {
-		return errors.New("other_server")
-	}
-	if hello.Auth < 2 { // my signature has to name its certificate, or somebody in between could use it; every server since 0.4.3 can
-		return errors.New("old_login")
-	}
-	s := &server{u: u, id: id, fp: fp, addr: addr, online: map[string]bool{}, area: map[string]bool{}, out: make(chan any, 2000), wake: make(chan struct{}, 1), ticket: map[string]chan serverMsg{}, stop: cancel, log: hello.Log, skew: hello.Now - now()}
+	s := &server{u: u, id: id, fp: fp, addr: addr, online: map[string]bool{}, area: map[string]bool{}, out: make(chan any, 2000), wake: make(chan struct{}, 1), ticket: map[string]chan serverMsg{}, stop: cancel, log: hello.Log, dev: hello.Dev > 0, skew: hello.Now - now()}
 
 	u.mu.Lock()
 	p := u.places[id]
-	if p == nil || u.set.Server != id || !u.on("server") {
+	if p == nil || u.set.Server != id || !u.on("server") || u.set.Linking {
 		u.mu.Unlock()
 		return errAgain
 	}
@@ -274,6 +320,12 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	auth["fp"], auth["sig"] = fp, text64(ed25519.Sign(u.sign, authPayloadTLS(id, hello.Nonce, fp)))
 	if hello.Req != nil {
 		auth["req"] = 1
+	}
+	if hello.Dev > 0 {
+		auth["dev"], auth["devsAfter"] = 1, p.Devs
+		if u.own.List != nil {
+			auth["devs"] = obj{"list": u.own.List, "cards": u.myCards()}
+		}
 	}
 	if hello.Join == "code" && p.Code != "" {
 		auth["joinProof"] = joinProof(hello.Nonce, p.Code, u.card.SignKey)
@@ -302,6 +354,7 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	u.mu.Lock()
 	s.ready, s.name = true, plainLine(cutUTF8(cmpOr(first.Name, hello.Name), 200))
 	u.srv, u.srvErr, u.logAsk = s, "", nil
+	u.calls.srv.Store(s)
 	p.Name = s.name
 	p.Addrs = append([]string{addr}, slices.DeleteFunc(p.Addrs, func(a string) bool { return a == addr })...)
 	p.Addrs = p.Addrs[:min(len(p.Addrs), 8)]
@@ -324,12 +377,35 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 		}
 	}
 	s.proxy()
+	u.tellMerges()
+	if err := u.dropStopped(); err != nil {
+		log.Print("devices: ", err)
+	}
+	u.publish1()
+	u.fetchOwn()
+	if id := u.histAsk; id != "" { // the two sides give each other what they have
+		u.histAsk = ""
+		time.AfterFunc(5*time.Second, func() { u.mu.Lock(); u.sendHist(context.Background(), id, 0); u.mu.Unlock() })
+	}
+	if was := u.set.Seen; was > 0 && now()-was > gapAfter {
+		u.askGap(was)
+	}
+	u.set.Seen = now()
+	u.saveSet()
+	signal1(u.histIn)
 	u.changed("state")
 	u.mu.Unlock()
 	defer func() {
 		u.mu.Lock()
+		if u.link != nil && !u.link.new {
+			u.link.send = nil
+			u.endLink("away")
+		}
+		u.set.Seen = now()
+		u.saveSet()
 		if u.srv == s {
 			u.srv = nil
+			u.calls.srv.CompareAndSwap(s, nil)
 		}
 		for _, c := range s.ticket {
 			close(c)
@@ -348,6 +424,10 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 			if err != nil {
 				cancel(err)
 				return
+			}
+			if m.T == "live" || m.T == "got" || m.T == "error" && m.Code == "not_online" && m.ID == "" {
+				u.calls.live(s, m)
+				continue
 			}
 			select {
 			case in <- m:
@@ -429,6 +509,11 @@ func (s *server) write(ctx context.Context, ws *websocket.Conn) {
 			continue
 		case <-s.wake:
 		case <-tick.C:
+			s.u.mu.Lock()
+			if s.u.srv == s && s.ready {
+				s.u.putList()
+			}
+			s.u.mu.Unlock()
 		}
 		for len(s.out) == 0 {
 			s.u.mu.Lock()
@@ -490,8 +575,10 @@ func (s *server) take(m serverMsg, acks *[]any) {
 			u.receive(raw, linkHops, "relay", nil)
 		}
 	case "members":
-		for i := range m.List {
-			u.learn(&m.List[i], "")
+		var list []Card
+		json.Unmarshal(m.List, &list)
+		for i := range list {
+			u.learn(&list[i], "")
 		}
 		if p := u.places[s.id]; m.Seq > 0 && p != nil {
 			p.Members = m.Seq
@@ -504,6 +591,41 @@ func (s *server) take(m serverMsg, acks *[]any) {
 			}
 		}
 		u.changed("people")
+	case "devs":
+		var list []struct {
+			List   *devList    `json:"list"`
+			Cards  []Card      `json:"cards"`
+			Merges []mergeItem `json:"merges"`
+		}
+		json.Unmarshal(m.List, &list)
+		for _, x := range list {
+			for i := range x.Merges { // before the list, which may already name the account that goes
+				u.takeMerge(&x.Merges[i])
+			}
+			u.learnDevices(x.List, x.Cards)
+		}
+		if err := u.dropStopped(); err != nil {
+			log.Print("devices: ", err)
+		}
+		u.carryOut()
+		if p := u.places[s.id]; m.Seq > 0 && p != nil {
+			p.Devs = m.Seq
+			u.put(bPlaces, []byte(p.ID), p)
+		}
+		if m.ID == u.id && len(list) == 0 && u.own.List == nil {
+			if u.noList = true; !u.set.Back { // an empty list says that this app understands devices
+				if err := u.signList(nil); err != nil {
+					log.Print("devices: ", err)
+				}
+			}
+			u.changed("devices")
+		}
+	case "devs.ok":
+		u.listTold(m.N, true)
+	case "link", "link.open", "link.end":
+		if u.link != nil && !u.link.new {
+			u.takeLink(m, "")
+		}
 	case "presence":
 		for _, id := range m.Online {
 			note(s.online, id)
@@ -527,6 +649,16 @@ func (s *server) take(m serverMsg, acks *[]any) {
 	case "stored":
 		s.answer(m.ID, "")
 	case "error":
+		if m.ID == "" && u.link != nil && !u.link.new && u.link.step == "open" && slices.Contains(linkErrors, m.Code) {
+			u.takeLink(m, "")
+			return
+		}
+		if m.Code == "is_account" || m.Code == "bad_merge" || m.Code == "no_devs" || m.Code == "merge_circle" || m.Code == "is_merged" || m.Code == "hidden" && m.ID == "" || m.Code == "unknown_merge" || m.Code == "merge_stopped" || m.Code == "bad_devs" || m.Code == "old_devs" {
+			log.Print("devices: ", m.Code)
+			if m.Code == "is_account" || m.Code == "bad_devs" || m.Code == "old_devs" { // the answers to a list
+				u.listTold(0, false)
+			}
+		}
 		s.answer(m.ID, m.Code)
 	case "reach":
 		n, _ := m.Servers.(float64)
@@ -830,24 +962,85 @@ func (u *User) join(v invite) error {
 
 // ---- files ----
 
-const fileMax = 25<<20 - 16
+const (
+	fileMax   = 25<<20 - 16
+	voiceEach = 8 << 10 // a longer sound goes to further devices as a file
+)
 
 func (u *User) sendFile(ctx context.Context, chat, name, mime string, data []byte) error {
+	blob, key, err := u.upload(ctx, data)
+	if err != nil {
+		return err
+	}
+	f := &fileRef{Name: cutUTF8(plainLine(name), 200), Mime: cutUTF8(mime, 100), Size: int64(len(data)), Blob: blob, Key: key}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.say(chat, obj{"k": "file", "name": f.Name, "mime": f.Mime, "size": f.Size, "blob": f.Blob, "key": f.Key}, message{File: f})
+}
+
+// sendVoice sends a recording: Opus packets, each after its length in two bytes.
+func (u *User) sendVoice(ctx context.Context, chat string, data []byte) error {
+	ms := voiceTime(data)
+	if ms == 0 || chat == "room" || isPerson(u, chat) != nil {
+		return errIn
+	}
+	body := obj{"k": "voice", "id": randomHex(16), "ms": ms, "data": text64(data)}
+	m := message{Voice: int64(len(data)), MS: ms, clip: data}
+	u.mu.Lock()
+	many := len(u.others()) > 0
+	if l := u.theirs(chat); l != nil {
+		many = many || len(u.devsOf(l)) > 0
+	}
+	many = many && len(data) > voiceEach && !(u.linked() && u.theirs(chat) == nil)
+	u.mu.Unlock()
+	if many { // one file for all further devices, instead of the whole sound for each
+		if blob, key, err := u.upload(ctx, data); err == nil {
+			m.other = obj{"k": "voice", "id": body["id"], "ms": ms, "blob": blob, "key": key, "size": len(data)}
+		}
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.say(chat, body, m)
+}
+
+// voiceTime checks a recording and gives its length. Zero means that it is not one.
+func voiceTime(data []byte) (ms int64) {
+	if len(data) == 0 || len(data) > voiceMax {
+		return 0
+	}
+	for len(data) > 0 {
+		if len(data) < 3 {
+			return 0
+		}
+		n := int(data[0])<<8 | int(data[1])
+		if n == 0 || len(data) < 2+n {
+			return 0
+		}
+		if ms += 20; ms > 31_000 {
+			return 0
+		}
+		data = data[2+n:]
+	}
+	return
+}
+
+// upload gives the server a file that only the holder of the key can read.
+func (u *User) upload(ctx context.Context, data []byte) (blob, key64 string, err error) {
 	if len(data) == 0 || len(data) > fileMax {
-		return errors.New("too_large")
+		return "", "", errors.New("too_large")
 	}
 	u.mu.Lock()
 	s := u.srv
 	if s == nil || !s.ready {
 		u.mu.Unlock()
-		return errors.New("no_server_now")
+		return "", "", errors.New("no_server_now")
 	}
 	req, got := randomHex(8), make(chan serverMsg, 1)
 	key := randomBytes(32)
 	aead, err := chacha20poly1305.New(key)
 	if err != nil {
 		u.mu.Unlock()
-		return err
+		return "", "", err
 	}
 	s.ticket[req] = got
 	s.tell(obj{"t": "blob.new", "req": req, "size": len(data) + 16})
@@ -860,13 +1053,13 @@ func (u *User) sendFile(ctx context.Context, chat, name, mime string, data []byt
 	case <-ctx.Done():
 	}
 	if t.ID == "" || !hexID(t.ID, 16) {
-		return errors.New(cmpOr(t.Error, "upload"))
+		return "", "", errors.New(cmpOr(t.Error, "upload"))
 	}
 	hc, base := pinned(s.fp), "https://"+s.addr+"/v1/blob/"+t.ID
 	for from, tries := 0, 0; ; tries++ {
 		r, err := http.NewRequestWithContext(ctx, "PUT", fmt.Sprintf("%s?from=%d", base, from), bytes.NewReader(sealed[from:]))
 		if err != nil {
-			return err
+			return "", "", err
 		}
 		if res, err := hc.Do(r); err == nil {
 			res.Body.Close()
@@ -875,11 +1068,11 @@ func (u *User) sendFile(ctx context.Context, chat, name, mime string, data []byt
 			}
 		}
 		if tries == 6 || ctx.Err() != nil {
-			return errors.New("upload")
+			return "", "", errors.New("upload")
 		}
 		time.Sleep(time.Duration(tries+1) * time.Second)
 		if r, err = http.NewRequestWithContext(ctx, "GET", base+"/have", nil); err != nil {
-			return err
+			return "", "", err
 		}
 		res, err := hc.Do(r)
 		if err != nil {
@@ -892,17 +1085,14 @@ func (u *User) sendFile(ctx context.Context, chat, name, mime string, data []byt
 		err = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&h)
 		res.Body.Close()
 		if err != nil || res.StatusCode != http.StatusOK || h.Have < 0 || h.Have > len(sealed) {
-			return errors.New("upload")
+			return "", "", errors.New("upload")
 		}
 		if h.Done {
 			break
 		}
 		from = h.Have
 	}
-	f := &fileRef{Name: cutUTF8(plainLine(name), 200), Mime: cutUTF8(mime, 100), Size: int64(len(data)), Blob: t.ID, Key: text64(key)}
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.say(chat, obj{"k": "file", "name": f.Name, "mime": f.Mime, "size": f.Size, "blob": f.Blob, "key": f.Key}, message{File: f})
+	return t.ID, text64(key), nil
 }
 
 func (u *User) getFile(ctx context.Context, f *fileRef) ([]byte, error) {

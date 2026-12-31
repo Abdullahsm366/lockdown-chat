@@ -21,7 +21,7 @@ const (
 // needAllowed counts a state of a request, whichever way it came. Beyond the allowance it is an ordinary message.
 func (h *Hub) needAllowed(q *request, src string) bool {
 	starts := !q.ended() && !h.st.HasNeed(q.From, q.R)
-	young := h.st.Newcomer(q.From)
+	young, acct := h.st.Newcomer(q.From), h.st.Account(q.From)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.needs) > 30000 {
@@ -43,7 +43,7 @@ func (h *Hub) needAllowed(q *request, src string) bool {
 	if !q.ended() {
 		left = needSpare
 	}
-	if !fits("all "+q.From, needStates, left) || starts && !fits("new "+q.From, needNew, 0) || young && !fits("at "+src, needAddr, 0) {
+	if !fits("all "+q.From, needStates, left) || starts && !fits("new "+q.From, needNew, 0) || acct != q.From && (!fits("all "+acct, needStates, left) || starts && !fits("new "+acct, needNew, 0)) || young && !fits("at "+src, needAddr, 0) {
 		return false
 	}
 	for _, b := range take {

@@ -124,6 +124,8 @@ func partOf(kind string) string {
 		return "joins"
 	case "bad_code", "join_closed", "rate_limited", "bad_signature", "blocked_try", "peer_refused", "lock_wrong":
 		return "refused"
+	case "devs_changed", "merge_waits", "merge_stopped", "merged":
+		return "devs" // so that these cannot push out the rest
 	case "call", "missed":
 		return "calls"
 	case "device":

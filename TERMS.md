@@ -1,6 +1,6 @@
 # Terms of Use
 
-These terms cover the use of the official versions of the Lockdown Chat app and the local server program. Publisher: Abdullah sm. Effective date: the day this version is published. If you do not agree to them, do not use the official versions.
+These terms cover the use of the official versions of the Lockdown Chat apps for phones and Windows and the local server program Lockdown Server. Publisher: Abdullah sm. Effective date: the day this version is published. If you do not agree to them, do not use the official versions.
 
 ## What the program is
 
@@ -34,9 +34,11 @@ The publisher does not review messages. Anyone can block another person on their
 
 Your phone passes on other people's messages automatically, which uses some battery. You can turn this off in Settings. Messages from others that pass through your phone are the responsibility of the people who wrote them.
 
-The messaging part of the program on a computer does the same. This version has no separate switch for it there: to stop it, turn on hidden mode, stop all sending and receiving, or close the program.
+Lockdown Chat on a computer does the same. This version has no separate switch for it there: to stop it, turn on hidden mode, stop all sending and receiving, or close the program.
 
-If you use messaging on a computer, keep its recovery code in a safe place. Nobody, including the publisher, can bring your account back without it.
+If you use messaging on a computer, the Android app from version 0.8 or the iPhone app from version 0.4.6, keep the recovery code in a safe place, and give it to nobody. Nobody, including the publisher, can bring a lost account back without it.
+
+Link only devices that belong to you, and join only accounts that are both yours. A linked device can read your messages and write in your name. When two accounts have been joined, nobody can separate them again.
 
 ## Where to download the program
 

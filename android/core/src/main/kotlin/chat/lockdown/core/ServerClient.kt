@@ -66,6 +66,7 @@ class ServerClient(
     private val later: (Long, () -> Unit) -> Unit, private val listener: Listener, socketFactory: SocketFactory? = null,
     hidden: Boolean = false, /** Told only to a server whose record I agreed to. */ private val device: JSONObject = JSONObject(),
     /** A call is waiting for this connection. */ private val hurry: Boolean = false,
+    /** This connection is only for linking this phone to an account. It logs nobody in. */ private val link: LinkFlow? = null,
 ) : Link {
     interface Listener {
         fun onReady(serverId: String, name: String, fp: String, keepDays: Int)
@@ -78,6 +79,10 @@ class ServerClient(
         fun onPath(to: String, links: List<PathLink>) {}
         fun onLive(from: String, data: ByteArray) {}
         fun onNotOnline(to: String?) {}
+        /** So many computers have this request of mine. A neighbour could claim it falsely. */
+        fun onReach(envKey: String, servers: Int) {}
+        /** A request of mine went to this server under the server's time, because it refused mine. */
+        fun onRedated(ms: Long) {}
         /** Did the person agree to this server's record already? If not, the session ends and [onClosed] says "record". */
         fun agreed(serverId: String, name: String, r: Record): Boolean = false
         /** The owner turned the record on, changed it or turned it off while I am connected. Answer with [agree] or [close]. */
@@ -104,7 +109,7 @@ class ServerClient(
     val videoBacklog get() = videoOut - videoConfirmed
     private val unsent = LinkedHashMap<String, Carried>()
     private val refused = HashSet<String>()
-    private var tokens = BURST
+    private var tokens = BURST; private var most = BURST; private var step = 1
     private var pumping = false
     private var ws: WebSocket? = null
     private var hiding = hidden
@@ -152,6 +157,7 @@ class ServerClient(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = post { finish("unreachable") }
         })
         later(HANDSHAKE_MS) { if (!ready) finish("timeout") }
+        if (link != null) later(LINK_MS) { finish("closed_by_app") }
     }
 
     fun close() = finish("closed_by_app")
@@ -166,6 +172,7 @@ class ServerClient(
         http.dispatcher.executorService.shutdown()
         http.connectionPool.evictAll()
         val code = fatal ?: reason
+        link?.lost(code); flow?.lost("away"); flow = null
         listener.onClosed(code, code !in NO_RETRY)
     }
 
@@ -174,10 +181,13 @@ class ServerClient(
     private fun handle(text: String) {
         if (text.length > MAX_FRAME) return finish("bad_server")
         try {
-            val o = JSONObject(text)
+            val o = Outside.obj(text)
             when (o.getString("t")) {
                 "hello" -> hello(o)
-                "ready" -> { o.optString("name").take(60).let { if (it.isNotEmpty()) serverName = it }; maxBlob = o.optLong("maxBlob", maxBlob); ready(o.optInt("keepDays", 7)) }
+                "link", "link.open", "link.end" -> (link ?: flow)?.take(o)
+                "devs" -> if (ready) devices(o)
+                "devs.ok" -> if (ready) engine.family.taken(o.getLong("n"), true)
+                "ready" -> if (link != null) { if (ready || o.optInt("link") != 1) finish("bad_server") else { ready = true; link.opened(::tx) } } else { o.optString("name").take(60).let { if (it.isNotEmpty()) serverName = it }; maxBlob = o.optLong("maxBlob", maxBlob); ready(o.optInt("keepDays", 7)) }
                 "members" -> if (ready) {
                     val a = o.getJSONArray("list")
                     store.atomically {
@@ -217,12 +227,19 @@ class ServerClient(
                     o.getString("env").unb64()?.let { engine.receive(it, Engine.MAX_HOPS, VIA, this); Envelope.keyOf(it)?.let(::uploaded) }
                     cursors.setCursor(serverId, ROOM, o.getLong("seq"))
                 }
+                // Ahead of everything else. It has no number, and comes again as a room message
+                "urgent" -> if (ready) o.getString("env").unb64()?.let { Envelope.keyOf(it)?.let(::uploaded); engine.receive(it, Engine.MAX_HOPS, VIA, this) }
+                "reach" -> if (ready) { val key = "${engine.me.id}:${o.getString("id")}"; listener.onReach(dated.entries.firstOrNull { it.value == key }?.key ?: key, o.getInt("servers").coerceIn(0, 100_000)) }
                 "relay" -> if (ready) o.getString("env").unb64()?.let {
                     // Already stored on this server, so it is not sent back
                     Envelope.keyOf(it)?.let(::uploaded)
                     engine.receive(it, Engine.MAX_HOPS, VIA, this)
                 }
-                "stored" -> envFor(o)?.let { unsent.remove(it); uploaded(it); engine.handedOver(it, VIA) }
+                "stored" -> envFor(o)?.let { k ->
+                    unsent.remove(k); uploaded(k); inFlight -= k
+                    val own = dated.entries.firstOrNull { it.value == k }?.key?.also(::uploaded) ?: k
+                    engine.handedOver(own, VIA)
+                }
                 "blob.ticket" -> tickets.remove(o.getString("req"))?.invoke(o.optString("id").ifEmpty { null }, o.optString("error").ifEmpty { null })
                 "error" -> error(o)
             }
@@ -232,6 +249,29 @@ class ServerClient(
     /** A neighbour's fingerprint counts only if that neighbour signed it with its own identity. */
     private fun vouched(id: String, fp: String, sig: String): String? =
         fp.takeIf { ServerInfo.isHex64(it) && ServerInfo.isHex64(id) && Crypto.verify(Bytes.unhex(id), "LDC1-fp\n$fp".toByteArray(), sig.unb64() ?: ByteArray(0)) }
+
+    /** Does this server know that a person can have several devices? */
+    var knowsDevices = false; private set
+    private fun devices(o: JSONObject) {
+        val f = engine.family; val a = o.optJSONArray("list") ?: return
+        store.atomically {
+            a.objects().forEach { x ->
+                // Before the list, which may already name the account that goes
+                x.optJSONArray("merges")?.objects()?.take(60)?.forEach { m -> Merge.from(m.optJSONObject("merge"))?.let(f::learn); MergeStop.from(m.optJSONObject("stop"))?.let(f::learn) }
+                DeviceList.from(x.optJSONObject("list"))?.let { l -> f.learn(l, x.optJSONArray("cards")?.objects()?.take(DeviceList.MOST + 1)?.mapNotNull(::cardFrom).orEmpty()) }
+            }
+            if (o.has("seq")) cursors.setCursor(serverId, DEVICES, o.getLong("seq"))
+        }
+        f.dropStopped(); f.carryOut()
+        if (o.optString("id") == engine.me.id && a.length() == 0) f.unknown()
+    }
+    fun askList(account: String) { if (ready && !closed && knowsDevices) tx(JSONObject().put("t", "devs.get").put("id", account)) }
+    fun putList(l: DeviceList, cards: List<Card>) { if (ready && !closed && knowsDevices) tx(JSONObject().put("t", "devs.put").put("list", l.toJson()).put("cards", org.json.JSONArray(cards.map { it.toJson() }))) }
+    fun putMerge(m: Merge) { if (ready && !closed && knowsDevices) tx(JSONObject().put("t", "merge.put").put("merge", m.toJson())) }
+    fun putStop(s: MergeStop) { if (ready && !closed && knowsDevices) tx(JSONObject().put("t", "merge.stop").put("stop", s.toJson())) }
+    /** An attempt to link another device to this account. */
+    private var flow: LinkFlow? = null
+    fun link(f: LinkFlow) { if (ready && !closed && knowsDevices) { flow = f; f.opened(::tx) } else f.lost(if (knowsDevices) "away" else "old_server_link") }
 
     private fun present() = listener.onPresence(online + away - engine.me.id)
 
@@ -261,6 +301,7 @@ class ServerClient(
     /** The record as the server announced it, or null without one. */
     var record: Record? = null; private set
     var canHide = false; private set
+    var knowsRequests = false; private set
     fun agree(r: Record) { if (ready && !closed) tx(JSONObject().put("t", "log.ok").put("log", r.toJson()).put("device", device)) }
     /** Before the session is ready this is only remembered, and told as soon as it is. */
     fun hide(on: Boolean) { hiding = on; tellHiding(); if (!on) pump() }
@@ -276,20 +317,30 @@ class ServerClient(
         if (cursors.keptFp(id).let { it != null && it != seen } && !(info.trusted && info.fp == seen)) { fatal = "fingerprint_changed"; return finish(null) }
         // Older servers take a signature that someone in the middle could use, so only when the certificate is known to be theirs
         if (o.optInt("auth") < 2 && !(info.trusted && info.fp != null)) { fatal = "old_server"; return finish(null) }
-        o.optLong("now").takeIf { it > 0 }?.let(listener::onServerTime)
+        o.optLong("now").takeIf { it > 0 }?.let { serverNow = it; helloAt = System.nanoTime(); listener.onServerTime(it) }
         val name = o.optString("name").take(60)
         val r = Record.from(o.optJSONObject("log"))
         if (r != null && r.v != Record.KNOWN) { fatal = "bad_version"; return finish(null) }
         if (r != null && !listener.agreed(id, name, r)) { fatal = "record"; return finish(null) }
+        knowsDevices = o.optInt("dev") >= 1
+        if (link != null) {
+            if (!knowsDevices || o.optInt("auth") < 2) { fatal = "old_server_link"; return finish(null) }
+            serverId = id; serverName = name
+            return tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("link", 1).put("fp", seen).put("sig", engine.me.authSignature(id, nonce, seen)))
+        }
         val hides = o.optInt("hide") >= 1; canHide = hides
         if (hiding && !hides && !listener.mayShow(id, name)) { fatal = "no_hide"; return finish(null) }
         serverId = id
         serverName = name
+        knowsRequests = o.optInt("req") >= 1
         record = r
         tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("fp", seen).put("sig", if (o.optInt("auth") >= 2) engine.me.authSignature(id, nonce, seen) else engine.me.authSignature(id, nonce))
             .put("joinProof", info.code?.let { engine.me.joinProof(it, nonce) } ?: "")
             .put("roomAfter", cursors.cursor(id, ROOM)).put("membersAfter", cursors.cursor(id, MEMBERS))
-            .apply { if (r != null) put("log", r.toJson()).put("device", device); if (hiding && hides) { put("hide", true); toldHiding = true } })
+            .apply { if (r != null) put("log", r.toJson()).put("device", device); if (hiding && hides) { put("hide", true); toldHiding = true }
+                // Servers before 0.8.0 use this name for a text and refuse the login
+                if (knowsRequests) put("req", 1)
+                if (knowsDevices) { put("dev", 1).put("devsAfter", cursors.cursor(id, DEVICES)); engine.family.forLogin()?.let { put("devs", it) } } })
     }
 
     private fun ready(keepDays: Int) {
@@ -297,7 +348,9 @@ class ServerClient(
         ready = true
         tellHiding()
         engine.attach(this)
+        if (knowsDevices && engine.family.rest().isNotEmpty()) { most = BURST_MANY; tokens = most; step = 4 }
         listener.onReady(serverId, serverName, seenFp ?: info.fp ?: "", keepDays)
+        if (knowsDevices) engine.family.connected()
         engine.live().filter { cursors.cursor(serverId, UP + it.env.dedupeKey) == 0L }.forEach { unsent[it.env.dedupeKey] = it }
         store.acks().filter { cursors.cursor(serverId, UP + it.key) == 0L }.forEach(::offerAck)
         grantsChanged()
@@ -324,19 +377,31 @@ class ServerClient(
 
     /** Sends slower than the server's limit; an envelope waits here until its stored reply. */
     private val inFlight = HashSet<String>()
+    /** My requests this server refused because of their time, and the copies it got instead under its own time. */
+    private val dated = HashMap<String, String>()
+    private var serverNow = 0L; private var helloAt = 0L
+    private fun redate(key: String): Boolean {
+        if (serverNow <= 0 || key in dated || key in dated.values) return false
+        val ms = serverNow + (System.nanoTime() - helloAt) / 1_000_000
+        val e = engine.redate(key, ms) ?: return false
+        dated[key] = e.dedupeKey; unsent.remove(key); listener.onRedated(ms)
+        offer(Carried(e, Engine.MAX_HOPS, true, Long.MAX_VALUE, true)); return true
+    }
+    override fun drop(e: Envelope) { unsent.remove(e.dedupeKey); dated[e.dedupeKey]?.let(unsent::remove) }
+
     private fun pump() {
         if (!ready || closed) return
-        for ((k, c) in unsent.entries.toList()) {
+        for ((k, c) in unsent.entries.sortedByDescending { it.value.first }) {
             if (tokens <= 0) return
-            // What I wrote to the public room carries my name, so it waits until I am visible again
-            if (hiding && c.mine && c.env.type == Envelope.ROOM) continue
+            // What I wrote to the public room carries my name, so it waits until I am visible again. The end of a request that everyone saw takes my name away
+            if (hiding && c.mine && c.env.type == Envelope.ROOM && engine.help.ofEnvelope(k)?.ended != true) continue
             if (k in refused || !inFlight.add(k)) continue
             tokens--
             tx(JSONObject().put("t", "send").put("env", c.env.bytes.b64()))
         }
     }
 
-    private fun refill() { later(REFILL_MS) { if (!closed) { if (tokens < BURST) tokens++; pump(); refill() } } }
+    private fun refill() { later(REFILL_MS) { if (!closed) { tokens = minOf(most, tokens + step); pump(); refill() } } }
 
     private fun uploaded(key: String) = cursors.setCursor(serverId, UP + key, now())
 
@@ -351,25 +416,34 @@ class ServerClient(
         val key = envFor(o)
         // An error about someone I relay for, not about my own connection
         if (o.has("who")) return listener.onNotice("proxy_$code")
+        if (link != null) { link.take(o); return finish(code) }
+        if (code in LISTS) { engine.family.taken(0, false); return listener.onNotice(code) }
+        flow?.takeIf { key == null && it.step == LinkFlow.Step.OPEN && code in LinkFlow.ERRORS }?.let { flow = null; return it.take(o) }
         if (code == "not_online") return listener.onNotOnline(o.optString("to").ifEmpty { null })
         if (code in FATAL) { fatal = code; return finish(null) }
         if (key != null) when (code) {
+            "expired", "bad_time" -> if (!redate(key)) { if (code == "bad_time") refused += key else { unsent.remove(key); uploaded(key); engine.expired(key) } }
             "slow_down", "queue_full" -> later(RETRY_MS) { inFlight -= key; pump() }
-            "expired", "bad_envelope" -> { unsent.remove(key); uploaded(key); if (code == "expired") engine.expired(key) }
-            else -> refused += key // stays saved, to arrive another way
+            "bad_envelope" -> { unsent.remove(key); uploaded(key) }
+            else -> { refused += key; engine.refused(key) } // stays saved, to arrive another way
         }
         listener.onNotice(code)
     }
 
     companion object {
         const val VIA = "server"
-        const val ROOM = "room"; const val MEMBERS = "members"; const val UP = "up:"
-        private const val MAX_FRAME = 256 * 1024
+        const val ROOM = "room"; const val MEMBERS = "members"; const val DEVICES = "devs"; const val UP = "up:"
+        /** A page of device lists is the longest thing a server says. */
+        private const val MAX_FRAME = 4 * 1024 * 1024
         private const val BURST = 60
+        /** Every message goes to several devices then, and the server allows as much more. */
+        private const val BURST_MANY = 500
         private const val REFILL_MS = 1200L
         private const val RETRY_MS = 5000L
+        private const val LINK_MS = 15 * 60_000L
         private const val HANDSHAKE_MS = 20_000L
-        val FATAL = setOf("bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced")
-        val NO_RETRY = setOf("record", "no_hide", "old_server", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
+        val FATAL = setOf("bad_request", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "rate_limited", "server_full", "server_error", "replaced", "device_removed")
+        private val LISTS = setOf("is_account", "bad_devs", "old_devs")
+        val NO_RETRY = setOf("device_removed", "old_server_link", "record", "no_hide", "old_server", "bad_version", "bad_card", "bad_signature", "bad_code", "join_closed", "blocked", "replaced", "fingerprint_changed", "server_changed", "closed_by_app")
     }
 }

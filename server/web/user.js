@@ -2,7 +2,7 @@
 // The page of a person on this computer. It only shows what the program keeps and passes on what is pressed:
 // keys and messages are never stored in the browser.
 const $ = (id) => document.getElementById(id);
-const PATHS = { radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/>', chats: '<path d="M4 5h16v11H9l-5 4z"/>', help: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>', ways: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', stop: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', clip: '<path d="M20 11l-8.500 8.500a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700L9.500 17a1.600 1.600 0 0 1-2.300-2.300L14.500 7.500"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>', both: '<path d="M3 11l6-5 6 5v8H3z"/><path d="M18 8a6 6 0 0 1 0 8M20.500 5.500a10 10 0 0 1 0 13"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>', plus: '<path d="M12 5v14M5 12h14"/>', room: '<path d="M4 20v-7l4-3 4 3v7M12 13l4-3 4 3v7M2 20h20"/>', pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>' };
+const PATHS = { radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/>', phone: '<path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a1.500 1.500 0 0 1-1.500 1.500A16 16 0 0 1 3.500 5.500 1.500 1.500 0 0 1 5 4z"/>', cam: '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 11l6-4v10l-6-4"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', chats: '<path d="M4 5h16v11H9l-5 4z"/>', help: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>', ways: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', stop: '<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', clip: '<path d="M20 11l-8.500 8.500a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700L9.500 17a1.600 1.600 0 0 1-2.300-2.300L14.500 7.500"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>', both: '<path d="M3 11l6-5 6 5v8H3z"/><path d="M18 8a6 6 0 0 1 0 8M20.500 5.500a10 10 0 0 1 0 13"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>', plus: '<path d="M12 5v14M5 12h14"/>', room: '<path d="M4 20v-7l4-3 4 3v7M12 13l4-3 4 3v7M2 20h20"/>', pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>' };
 
 // h builds markup. Everything put into it is escaped unless h or raw made it.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -21,7 +21,7 @@ const size = (n) => n > 1048576 ? t("{0} MB", (n / 1048576).toFixed(1)) : t("{0}
 
 const ERR = {
   bad_code: t("The join code is wrong."), join_closed: t("The server owner has closed joining."), blocked: t("The owner of this server has blocked you."), rate_limited: t("Too many attempts. Wait a minute, then try again."),
-  server_full: t("The server is full."), replaced: t("Your account is open on another device. An account works on one device at a time for now."), bad_card: t("This name is not accepted. Change it and try again."), bad_name: t("This name is not accepted. Change it and try again."),
+  server_full: t("The server is full."), replaced: t("Your account was opened on another device with the recovery code or the account text, and only one of the two can be connected. To use both, link them in “My account”."), bad_card: t("This name is not accepted. Change it and try again."), bad_name: t("This name is not accepted. Change it and try again."),
   old_login: t("This server is too old to connect to safely. Update it."), bad_version: t("This program and the server do not fit together. Update both."), other_server: t("Another server answers at this address."), old_server: t("This server is too old for hidden mode, so you are not connected to it."),
   unknown_recipient: t("This person is not known on the network right now."), not_online: t("This person is not known on the network right now."), queue_full: t("This person has too many messages waiting. Try later."), too_long: t("The message is too long. Split it."),
   bad_time: t("Your device clock is wrong. Set it, then try again."), expired: t("The message expired before it was sent."), too_large: t("The file is larger than 25 MB."), storage_full: t("File storage is full, or you reached your daily limit."),
@@ -34,6 +34,7 @@ const ERR = {
 };
 Object.assign(ERR, { not_update: t("This is not a Lockdown Chat update file, or it is damaged."), bad_signature: t("This update was changed or is not from the makers of Lockdown Chat. It was refused."), old_update: t("This computer already has this version or a newer one."), other_edition: t("This update is for another edition of Lockdown Chat."),
   no_program: t("This update has nothing for this kind of computer."), does_not_run: t("The new version does not run on this computer. The present one stays."), update_failed: t("The update did not work. The present version stays.") });
+Object.assign(ERR, LINK_ERR, { no_mic_allowed: t("The browser does not let this page use the microphone. Allow it next to the address, then try again."), no_mic: t("No microphone was found on this computer."), mic_busy: t("Another program is using the microphone."), no_record: t("This browser cannot record. Open the page in Chrome or Edge.") });
 const explain = (code) => ERR[code] || t("That did not work ({0}).", code);
 
 // ---- the program ----
@@ -113,6 +114,7 @@ let dueTimer = 0;
 function news(x) {
   const [kind, ...rest] = x.split(":"), key = rest.join(":");
   if (kind === "alarm") { if (key) showAlarm(key); else { beep(2); notify(t("Help request"), t("Open the page to read it.")); } }
+  if (kind === "ring" && lockShown) { beep(2); toast(t("Someone is calling. Unlock the page to answer.")); notify(t("Someone is calling"), t("Unlock the page to answer.")); }
   if (kind === "quiet") showAlarm(key, true);
   if (kind === "offer") { beep(1); notify(t("You have an offer of help"), ""); }
   due.add(kind);
@@ -125,6 +127,7 @@ async function refresh() {
   try {
     const before = S && S.unread;
     S = await api("state");
+    Call.see(S.call || null);
     if (S.account && before && total(S.unread) > total(before) && document.hidden) { beep(1); notify(t("New message"), ""); }
     const kinds = new Set(due); due.clear();
     await draw(kinds);
@@ -136,28 +139,16 @@ const total = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 // ---- first run ----
 let firstAt = "";
 async function first() {
-  if (!S.role) return chooseRole();
   if (!S.account) return chooseAccount();
-}
-function chooseRole() {
-  firstAt = "role";
-  step(t("How do you use this computer?"), h`<div class="pick">
-<button data-r="user">${icon("chats")}<b>${t("For messages")}</b><span>${t("See the devices near you, write and ask for help. Like the phone app, on a larger screen.")}</span></button>
-<button data-r="server">${icon("home")}<b>${t("Server for the house")}</b><span>${t("Everyone connects to it, and it delivers their messages. The computer has to stay on.")}</span></button>
-<button data-r="both">${icon("both")}<b>${t("Both together")}</b><span>${t("Write from this computer while it is also the server of your house.")}</span></button></div>
-<p class="top"><small>${t("You can change this later, and nothing gets lost.")}</small></p>`);
-  for (const b of $("step").querySelectorAll("[data-r]")) b.onclick = async () => {
-    if (!await act("role", { role: b.dataset.r })) return;
-    if (b.dataset.r === "server") { gone = true; step(t("The server is starting"), h`<p class="mid">${t("Its control page opens in a new tab. You can close this one.")}</p>`); return; }
-    S = await api("state"); first();
-  };
 }
 function chooseAccount() {
   firstAt = "account";
   step(t("Do you have an account in Lockdown Chat?"), h`<div class="pick">
 <button id="new">${icon("plus")}<b>${t("No, I am new")}</b><span>${t("This computer is enough: no phone, no number and no email.")}</span></button>
-<button id="rec">${icon("key")}<b>${t("Yes, bring it back here")}</b><span>${t("With the recovery code, or with the account text of the browser page.")}</span></button></div>
-<p class="top"><small>${t("An account in the phone app cannot be opened here yet. Until then, this computer has an account of its own.")}</small></p>`);
+<button id="rec">${icon("key")}<b>${t("Yes, bring it back here")}</b><span>${t("With the recovery code, or with the account text of the browser page.")}</span></button>
+<button id="lnk">${icon("pc")}<b>${t("Yes, on another device")}</b><span>${t("Link the two, with the same name and messages here and there. A phone can be linked when its app offers it.")}</span></button></div>
+${S.wiped ? h`<p class="top note w">${t("This computer was removed from its account, and the messages here were erased.")}</p>` : ""}`);
+  $("lnk").onclick = async () => { if (await act("make.link")) enter("join"); };
   $("new").onclick = () => {
     firstAt = "name";
     step(t("What is your name?"), h`<form class="stack narrow" id="nf"><label for="nm">${t("The name that people see")}</label><input type="text" id="nm" maxlength="40" autocomplete="nickname"><small>${t("Those near you who have the app see it, also on the same network and by Bluetooth. Hidden mode in “My account” stops that.")}</small><small>${t("Someone else may use the same name. The safety number tells for sure whom you are writing to.")}</small><button class="main">${t("Start")}</button><button type="button" class="txt" id="bk">${t("Back")}</button></form>`);
@@ -167,7 +158,7 @@ function chooseAccount() {
   $("rec").onclick = () => {
     firstAt = "restore";
     step(t("Bring back your account"), h`<form class="stack narrow" id="rf"><label for="rc">${t("Recovery code or account text")}</label><textarea id="rc" class="ltr" rows="3" autocomplete="off" spellcheck="false"></textarea><label for="rn">${t("Your name")} <small>${t("empty: the old one returns from the server")}</small></label><input type="text" id="rn" maxlength="40">
-<small>${t("With the recovery code you are the same person to everyone again. Old messages and the list of those who may write to you do not come back.")}</small><small>${t("Use an account on one device at a time.")}</small><button class="main">${t("Bring it back")}</button><button type="button" class="txt" id="bk">${t("Back")}</button></form>`);
+<small>${t("With the recovery code you are the same person to everyone again. Old messages and the list of those who may write to you do not come back.")}</small><small>${t("Do not bring it back on two devices. Link the second one instead.")}</small><button class="main">${t("Bring it back")}</button><button type="button" class="txt" id="bk">${t("Back")}</button></form>`);
     $("rc").focus(); $("bk").onclick = chooseAccount;
     $("rf").onsubmit = async (e) => { e.preventDefault(); if (await act("restore", { code: $("rc").value, name: $("rn").value })) enter("join"); };
   };
@@ -180,12 +171,12 @@ async function loadNear() { near = await api("look"); }
 const joinCards = () => h`${near.length ? near.map((s) => h`<div class="req"><span class="ic">${icon("home")}</span><div class="grow"><b>${s.name || t("A server without a name")}</b><small>${s.id === S.server.id && S.server.on ? t("Connected") : s.known ? t("You joined it before") : s.join === "code" ? t("On your network. Its owner gives a join code") : s.join === "closed" ? t("On your network. It takes nobody new") : t("On your network")}</small>${s.twin ? h`<small class="bad">${t("Another server that you know has the same name. Compare the number.")}</small>` : ""}</div>${s.id === S.server.id && S.server.on ? "" : h`<button class="main" data-join="${s.id}">${s.known ? t("Connect") : t("Join network")}</button>`}</div>`) : h`<p>${S.stopped || S.off.server ? t("The search is off. Turn it on in “Ways to connect”.") : t("Looking for servers on your network… None has answered yet.")}</p>`}`;
 function joinPage() {
   step(t("Servers near you"), h`<div class="stack"><div class="stack" id="srvs">${joinCards()}</div><div class="row"><button id="ad">${t("Type the address of a server")}</button><button class="${S.server.on ? "main" : "txt"}" id="no">${S.server.on ? t("Go on") : t("Go on without a server")}</button></div><small>${t("Without a server you reach people near you by Bluetooth or on the same network. You can join a server at any time.")}</small></div>`);
-  $("no").onclick = () => go("radar"); $("ad").onclick = typeAddress; $("srvs").onclick = joinClick;
+  $("no").onclick = () => go(S.linking ? "link" : "radar"); if (S.linking) { $("no").textContent = t("Back"); $("no").onclick = () => linkPress("leave"); } $("ad").onclick = typeAddress; $("srvs").onclick = joinClick;
 }
 const joinClick = (e) => { const b = e.target.closest("[data-join]"); if (b) joinOne(near.find((s) => s.id === b.dataset.join)); };
 async function joinOne(s) {
   if (s.known) { if (await act("join", { id: s.id, s: s.check })) toast(t("Connecting…")); return refresh(); }
-  await ask(t("Join {0}?", iso(s.name || t("this server"))), h`<p>${t("Compare this number with the one on the server's screen. If they match, it is the right server.")}</p><div class="nums small">${s.check}</div>${s.join === "code" ? h`<label for="jc">${t("Join code")} <small>${t("from the server owner")}</small></label><input type="text" id="jc" class="ltr" autocomplete="off">` : ""}<small>${t("Everyone on its network will see your name.")}</small>`, t("The numbers match, join"),
+  await ask(t("Join {0}?", iso(s.name || t("this server"))), h`<p>${t("Compare this number with the one on the server's screen. If they match, it is the right server.")}</p><div class="nums small">${s.check}</div>${s.join === "code" && !S.linking ? h`<label for="jc">${t("Join code")} <small>${t("from the server owner")}</small></label><input type="text" id="jc" class="ltr" autocomplete="off">` : ""}<small>${t("Everyone on its network will see your name.")}</small>`, t("The numbers match, join"),
     () => api("join", { id: s.id, s: s.check, code: $("jc")?.value || "" }));
   refresh();
 }
@@ -194,7 +185,7 @@ async function typeAddress() {
   const text = {};
   await ask(t("Address of the server"), h`<label for="ip">${t("As the server's screen shows it, or its whole invitation link")}</label><input type="text" id="ip" class="ltr" autocomplete="off" placeholder="192.168.1.20:7480">`, t("Find it"), async () => { text.t = $("ip").value; v = await api("peek", { text: text.t }); });
   if (!v) return;
-  await ask(v.name ? t("Join {0}?", iso(v.name)) : t("Join this server?"), h`<p>${v.sure ? t("The link names one exact server. If you got it from someone you trust, go on.") : t("Compare this number with the one on the server's screen. If they match, it is the right server.")}</p><div class="nums small">${v.check}</div>${v.code || v.known ? "" : h`<label for="jc">${t("Join code")} <small>${t("if it asks for one")}</small></label><input type="text" id="jc" class="ltr" autocomplete="off">`}<small>${t("Everyone on its network will see your name.")}</small>`, v.sure ? t("Join") : t("The numbers match, join"),
+  await ask(v.name ? t("Join {0}?", iso(v.name)) : t("Join this server?"), h`<p>${v.sure ? t("The link names one exact server. If you got it from someone you trust, go on.") : t("Compare this number with the one on the server's screen. If they match, it is the right server.")}</p><div class="nums small">${v.check}</div>${v.code || v.known || S.linking ? "" : h`<label for="jc">${t("Join code")} <small>${t("if it asks for one")}</small></label><input type="text" id="jc" class="ltr" autocomplete="off">`}<small>${t("Everyone on its network will see your name.")}</small>`, v.sure ? t("Join") : t("The numbers match, join"),
     () => api("join", { text: text.t, s: v.check, code: $("jc")?.value || "" }));
   refresh();
 }
@@ -235,7 +226,7 @@ function ask(title, body, yes, then, no) { // gives true once "then" worked
 // ---- the frame ----
 const PAGES = ["radar", "chats", "help", "ways", "account"];
 const go = (v) => { if (location.hash === "#" + v) draw(new Set()); else location.hash = v; };
-const place = () => { const [v, ...x] = location.hash.slice(1).split("/"); return [PAGES.includes(v) || v === "join" ? v : "radar", x.join("/")]; };
+const place = () => { const [v, ...x] = location.hash.slice(1).split("/"); return [PAGES.includes(v) || v === "join" || v === "link" ? v : "radar", x.join("/")]; };
 function connected() {
   if (S.stopped) return t("Stopped");
   if (S.server.on) return t("Connected to {0}", iso(S.server.name));
@@ -253,12 +244,14 @@ function nav(v) {
 }
 function banner() {
   const s = S.server, out = [];
+  if (S.old) out.push(h`<div class="halt"><span class="grow">${t("The messages have a program of their own now, Lockdown Chat, in the file lockdown-chat-windows.zip. Extract it and start it once on this computer, and it takes over your account and your messages.")}</span></div>`);
   if (S.newer) out.push(h`<div class="halt"><span class="grow">${t("A new version is on this computer.")}</span><button data-do="restart">${t("Start it now")}</button></div>`);
   const up = S.update || {};
   if (up.version && !S.newer) out.push(h`<div class="halt"><span class="grow">${up.failed === up.version ? t("Version {0} did not start on this computer, so the earlier version was put back.", up.failed) : t("Version {0} is ready to install. This computer runs {1}.", up.version, S.version)}</span><button data-do="update" ${up.busy ? "disabled" : ""}>${up.busy ? t("Updating…") : up.failed === up.version ? t("Try again") : t("Update")}</button></div>`);
   if (S.stopped) out.push(h`<div class="halt">${t("Sending and receiving are stopped. What you write waits.")}</div>`);
   else if (s.id && !s.on && s.err && s.err !== "away") out.push(h`<div class="halt"><span class="grow">${s.err === "log" ? t("You did not agree to the record that this server keeps, so you are not connected.") : explain(s.err)}</span><button data-do="retry">${s.err === "replaced" ? t("Use it here") : t("Try again")}</button></div>`);
-  if (!S.me.saved) out.push(h`<div class="halt"><span class="grow">${t("Save your recovery code. Without it, your account is lost with this computer.")}</span><button data-do="code">${t("Show the code")}</button></div>`);
+  out.push(...mergeNotice(), ...devicesNotice());
+  if (!S.me.saved && S.devices.primary) out.push(h`<div class="halt"><span class="grow">${t("Save your recovery code. Without it, your account is lost with this computer.")}</span><button data-do="code">${t("Show the code")}</button></div>`);
   if (S.me.noName) out.push(h`<div class="halt"><span class="grow">${t("Your old name has not come back yet. People see “{0}”.", S.me.name)}</span><button data-do="name">${t("Write your name")}</button></div>`);
   return out;
 }
@@ -268,7 +261,10 @@ async function draw(kinds) {
   if (!S.account) { if (!firstAt) await first(); return; }
   if (!listening) { listening = true; listen(); }
   const [v, x] = place();
-  if (v === "join") { await loadNear(); if (shownPage !== "join" || !$("srvs")) joinPage(); else { put($("srvs"), joinCards()); if (S.server.on) { go("radar"); return; } } shownPage = "join"; return serverQuestions(); }
+  if (S.devices.removed || S.server.err === "device_removed") { shownPage = "removed"; return removedPage(); }
+  if (S.linking && S.server.id && v !== "join") { shownPage = "link"; return linkDraw(step); }
+  if (S.linking && v !== "join") return go("join");
+  if (v === "join") { await loadNear(); if (shownPage !== "join" || !$("srvs")) joinPage(); else { put($("srvs"), joinCards()); if (S.server.on) { go("radar"); return; } if (S.linking && S.server.id) { go("link"); return; } } shownPage = "join"; return serverQuestions(); }
   $("first").hidden = true; $("app").hidden = false;
   const focus = document.activeElement?.id || document.activeElement?.dataset?.f;
   nav(v);
@@ -333,8 +329,8 @@ async function joinWifi(ssid) {
 let P = { people: [], asks: [], room: null }, C = null, find = "", drafts = {};
 const media = new Map(); // seq -> what was opened
 const STATE = { wait: t("Waiting for a way"), near: t("With a device near you"), stored: t("Stored on the server"), got: t("Received"), fail: t("Not sent") };
-const VIA = { bt: t("by Bluetooth"), lan: t("on the same network"), server: "" };
-const lastLine = (m) => !m ? t("No messages yet.") : m.need ? t("Help request") : m.text || (m.file ? m.file.name : m.voice ? t("Voice message") : m.wifi ? t("A Wi-Fi password") : m.kind === "missed" ? t("Missed call") : t("Message"));
+const VIA = { bt: t("by Bluetooth"), lan: t("on the same network"), device: t("from a linked device"), server: "" };
+const lastLine = (m) => !m ? t("No messages yet.") : m.need ? t("Help request") : m.text || (m.file ? m.file.name : m.voice ? t("Voice message") : m.wifi ? t("A Wi-Fi password") : m.kind === "missed" || m.kind === "call" ? callLine(m) : m.kind === "joined" ? t("Joined two accounts") : t("Message"));
 const here = (p) => p.near?.length || p.on || p.area;
 function people() {
   const q = find.trim().toLowerCase(), dup = {};
@@ -349,10 +345,11 @@ function body(m, seq) {
   const f = media.get(seq);
   if (m.need) return h`<button class="needline" data-need="${m.need}">${icon("help")}<b>${t("Help request")}</b> ${m.text}</button>`;
   if (m.kind === "broken") return h`<span class="bad">${t("This message could not be opened. Ask for it again.")}</span>`;
-  if (m.kind === "missed") return t("Missed call");
+  if (m.kind === "joined") return h`<b>${t("{0} joined two accounts into this one.", iso(nameOf(m.from, C.person?.name)))}</b>`;
+  if (m.kind === "missed" || m.kind === "call") return callLine(m);
   if (m.kind) return t("This page does not support this kind of message.");
   if (m.wifi) return h`<small>${t("Wi-Fi network name")}</small><b>${m.wifi.ssid}</b><small>${m.wifi.sec === "open" ? t("No password") : t("Wi-Fi password")}</small><b class="ltr">${m.wifi.pass}</b>`;
-  if (m.voice) return f ? h`<span data-media="${seq}"></span>` : h`<button data-play="${seq}">${t("Play voice message ({0})", size(m.voice))}</button>`;
+  if (m.voice) return f ? h`<span data-media="${seq}"></span>` : h`<button data-play="${seq}">${t("Play voice message ({0})", m.ms ? clock(m.ms) : size(m.voice))}</button>`;
   if (m.file) return h`${f ? h`<span data-media="${seq}"></span><a href="${f.url}" download="${m.file.name}">${t("Save {0}", m.file.name)}</a>` : h`<button data-file="${seq}">${t("Open {0} ({1})", m.file.name, size(m.file.size))}</button>`}`;
   return h`<p dir="auto">${m.text}</p>`;
 }
@@ -388,8 +385,8 @@ async function chatsView(id, fresh) {
   const title = room ? t("Public room") : nameOf(id, p.name), sub = room ? t("Everyone on the network can read this.") : presence(p);
   if (!fresh && $("ms")) { $("ti").textContent = title; $("su").textContent = sub; put($("ppl"), people()); if (!playing()) drawMsgs(); put($("bn"), banner()); return; }
   put($("main"), h`<div id="bn">${banner()}</div><div class="chat"><aside class="list"><div class="find"><input type="text" id="find" placeholder="${t("Search names")}" aria-label="${t("Search names")}"></div><div id="ppl">${people()}</div></aside>
-<section class="talk" id="talk"><div class="head"><button class="txt back" data-do="chats" aria-label="${t("Back")}">${icon("chats")}</button><span class="av">${room ? icon("room") : letter(p.name)}</span><div class="grow"><h2 id="ti">${title}</h2><small id="su">${sub}</small></div>${room ? "" : h`<button class="txt" data-do="verify">${t("Verify")}</button><button class="txt" data-do="block">${t("Block")}</button>`}</div>
-<div class="msgs" id="ms" tabindex="0" aria-label="${t("Conversation")}"></div>${room && S.me.hidden ? h`<p class="note w">${explain("hidden")}</p>` : h`<form class="write" id="wr"><button type="button" class="txt" id="fl" aria-label="${t("Send a file")}">${icon("clip")}</button><textarea id="tx" rows="1" aria-label="${t("Message text")}" placeholder="${t("Write a message")}"></textarea><button class="main">${t("Send")}</button></form>`}</section></div>`);
+<section class="talk" id="talk"><div class="head"><button class="txt back" data-do="chats" aria-label="${t("Back")}">${icon("chats")}</button><span class="av">${room ? icon("room") : letter(p.name)}</span><div class="grow"><h2 id="ti">${title}</h2><small id="su">${sub}</small></div>${room ? "" : h`<button class="txt" data-do="call">${icon("phone")} ${t("Call")}</button><button class="txt" data-do="video">${icon("cam")} ${t("Video call")}</button><button class="txt" data-do="verify">${t("Verify")}</button><button class="txt" data-do="block">${t("Block")}</button>`}</div>
+<div class="msgs" id="ms" tabindex="0" aria-label="${t("Conversation")}"></div>${room && S.me.hidden ? h`<p class="note w">${explain("hidden")}</p>` : h`<form class="write" id="wr"><button type="button" class="txt" id="fl" aria-label="${t("Send a file")}">${icon("clip")}</button><textarea id="tx" rows="1" aria-label="${t("Message text")}" placeholder="${t("Write a message")}"></textarea>${room ? "" : h`<button type="button" class="txt" id="mi" aria-label="${t("Record a voice message")}">${icon("mic")}</button>`}<button class="main">${t("Send")}</button></form><div class="write rec" id="rec" hidden><span class="grow row" role="status"><b class="bad">${t("Recording")}</b><span id="rt" class="ltr">0:00</span><meter id="rl" min="0" max="1" aria-hidden="true"></meter></span><button type="button" class="txt" id="rx">${t("Cancel")}</button><button type="button" class="main" id="rs">${t("Send")}</button></div>`}</section></div>`);
   drawMsgs(true); bindFind();
   if (!$("wr")) return;
   const tx = $("tx");
@@ -405,6 +402,7 @@ async function chatsView(id, fresh) {
     tx.readOnly = false; tx.focus();
   };
   $("fl").onclick = () => { $("pick").value = ""; $("pick").onchange = () => sendFile(id, $("pick").files[0]); $("pick").click(); };
+  if ($("mi")) { $("mi").onclick = recStart; $("rx").onclick = recStop; $("rs").onclick = recSend; recView(); }
   const box = $("talk");
   box.ondragover = (e) => { e.preventDefault(); box.classList.add("drop"); };
   box.ondragleave = () => box.classList.remove("drop");
@@ -479,15 +477,15 @@ function status(q) { // what is known, its colour, and what it means
 }
 function reqCard(q) {
   const [text, cls, sub] = status(q), done = NEED.ended(q.s), k = q.key;
-  const by = q.mine ? t("Your request") : t("By {0}", iso(nameOf(q.from, q.name)));
-  return h`<div class="req open" id="q${k.slice(-16)}">${needIcon(q.c)}<div class="grow"><b>${NEED.title(q.c, q.n)}${q.place ? t(", ") + iso(q.place) : ""}</b>${q.details ? h`<p dir="auto">${q.details}</p>` : ""}${q.g ? h`<small class="ltr">${q.g.split(",").slice(0, 2).join(", ")}</small>` : ""}<small>${by} · ${ago(q.at)}${q.mine ? "" : q.blocked ? " · " + t("You blocked this person") : q.known ? "" : " · " + t("New on the network")}</small>
-<p class="st ${cls}">${text}</p><small>${sub}</small></div><div class="stack s">${done ? "" : q.mine ? h`${q.again ? h`<button class="main" data-n="open" data-k="${k}" data-f="a${k}">${t("Yes, I still need it")}</button>` : ""}${q.s === "helped" ? h`<button data-n="open" data-k="${k}" data-f="o${k}">${t("Nobody came")}</button>` : ""}<button data-n="done" data-k="${k}" data-f="d${k}">${t("Finish request")}</button>` : h`${q.my?.on ? h`<button data-chat="${q.from}">${t("Message")}</button><button data-n="off" data-k="${k}">${t("I cannot help any more")}</button>` : h`<button class="main" data-n="offer" data-k="${k}" data-f="h${k}">${t("I can help")}</button>`}<button class="txt" data-n="hide" data-k="${k}">${t("Hide")}</button>`}</div>
+  const by = q.mine ? t("Your request") : q.own ? t("Yours, from another device. Change it there") : t("By {0}", iso(nameOf(q.from, q.name)));
+  return h`<div class="req open" id="q${k.slice(-16)}">${needIcon(q.c)}<div class="grow"><b>${NEED.title(q.c, q.n)}${q.place ? t(", ") + iso(q.place) : ""}</b>${q.details ? h`<p dir="auto">${q.details}</p>` : ""}${q.g ? h`<small class="ltr">${q.g.split(",").slice(0, 2).join(", ")}</small>` : ""}<small>${by} · ${ago(q.at)}${q.mine || q.own ? "" : q.blocked ? " · " + t("You blocked this person") : q.known ? "" : " · " + t("New on the network")}</small>
+<p class="st ${cls}">${text}</p><small>${sub}</small></div><div class="stack s">${done || q.own ? "" : q.mine ? h`${q.again ? h`<button class="main" data-n="open" data-k="${k}" data-f="a${k}">${t("Yes, I still need it")}</button>` : ""}${q.s === "helped" ? h`<button data-n="open" data-k="${k}" data-f="o${k}">${t("Nobody came")}</button>` : ""}<button data-n="done" data-k="${k}" data-f="d${k}">${t("Finish request")}</button>` : h`${q.my?.on ? h`<button data-chat="${q.from}">${t("Message")}</button><button data-n="off" data-k="${k}">${t("I cannot help any more")}</button>` : h`<button class="main" data-n="offer" data-k="${k}" data-f="h${k}">${t("I can help")}</button>`}<button class="txt" data-n="hide" data-k="${k}">${t("Hide")}</button>`}</div>
 ${q.mine && !done ? q.offers.map((o) => h`<div class="offer"><span class="av">${letter(o.name)}</span><div class="grow"><b>${nameOf(o.id, o.name)}</b><small>${o.off ? t("Cannot help any more") : etaText(o.eta)}${o.known ? "" : " · " + t("New on the network")}</small>${o.text ? h`<p dir="auto">${o.text}</p>` : ""}</div><button data-chat="${o.id}">${t("Message")}</button>${o.off || q.s === "helped" && !q.late ? "" : h`<button class="main" data-n="helped" data-k="${k}" data-e="${o.eta || 30}">${t("They are coming")}</button>`}</div>`) : ""}</div>`;
 }
 async function helpView() {
   N = await api("needs");
   const live = N.filter((q) => !q.hid && !NEED.ended(q.s)), rank = (q) => NEED.order.indexOf(q.c) + (q.s === "helped" && !q.late ? NEED.urgent(q.c) ? 0.5 : 10 : 0);
-  const mine = live.filter((q) => q.mine), others = live.filter((q) => !q.mine && !q.stale).sort((a, b) => rank(a) - rank(b) || b.known - a.known || b.at - a.at), old = live.filter((q) => !q.mine && q.stale), done = N.filter((q) => NEED.ended(q.s) && !q.hid).sort((a, b) => b.at - a.at).slice(0, 30), hid = N.filter((q) => q.hid).length;
+  const my = (q) => q.mine || q.own, mine = live.filter(my), others = live.filter((q) => !my(q) && !q.stale).sort((a, b) => rank(a) - rank(b) || b.known - a.known || b.at - a.at), old = live.filter((q) => !my(q) && q.stale), done = N.filter((q) => NEED.ended(q.s) && !q.hid).sort((a, b) => b.at - a.at).slice(0, 30), hid = N.filter((q) => q.hid).length;
   const part = (name, l) => l.length ? h`<section class="stack"><h2>${name}</h2>${l.map(reqCard)}</section>` : "";
   inPage(h`<div class="page"><h1>${t("Help requests")}</h1><section class="stack"><h2>${t("Ask for help")}</h2><div class="cats">${NEED.order.map((c) => h`<button class="${c}" data-c="${c}">${needIcon(c)}${NEED.name[c]}</button>`)}</div><small>${t("If you can call an ambulance or the fire service, call first. The app does not reach them.")}</small></section>
 ${part(t("Your requests"), mine)}${part(t("Most urgent first"), others)}${live.length ? "" : h`<p>${t("No one is asking for help now.")}</p>`}${part(t("No news"), old)}${part(t("Finished requests"), done)}
@@ -563,7 +561,7 @@ async function waysView() {
 <section class="stack">${rows.map(([k, n, d, s, ok, no]) => h`<div class="way"><div class="grow"><b id="w${k}">${n}</b><small>${d}</small></div><span class="st ${!stop && !off[k] && ok ? "ok" : ""}">${off[k] ? t("Off") : stop ? t("Paused") : s}</span>${sw("way", k, !off[k], "w" + k, no)}</div>`)}
 <div class="way"><div class="grow"><b id="whot">${t("A network that this computer broadcasts")}</b><small>${t("For those around you when there is no router. This may take the computer off its Wi-Fi.")}</small>${hot.state === "on" ? h`<small>${t("Wi-Fi network name")}: <b class="ltr">${hot.ssid}</b></small><small>${t("Wi-Fi password")}: <b class="ltr">${hot.pass}</b></small>` : ""}</div><span class="st ${hot.state === "on" ? "ok" : ""}">${S.beside ? t("With the server") : S.can.host ? hotText : t("This system does not allow that.")}</span>${sw("hot", "", hot.state === "on" || hot.state === "starting", "whot", S.beside || !S.can.host)}</div></section>
 <section class="stack"><h2>${t("Servers")}</h2>${S.places.map((p) => h`<div class="way"><div class="grow"><b>${p.name || t("A server without a name")}</b><small>${p.id === S.server.id ? S.server.on ? t("Connected") : t("Chosen. Not connected") : p.near ? t("Near now") : t("You joined it before")}</small></div>${p.id === S.server.id ? "" : h`<button data-use="${p.id}">${t("Connect")}</button>`}<button class="txt" data-forget="${p.id}">${t("Forget")}</button></div>`)}<div class="row"><button class="main" data-do="servers">${t("Find a server")}</button></div>${S.server.log ? h`<small>${t("The owner of the connected server keeps a record of connections and calls for {0} days, as it told you before you joined.", S.server.log)}</small>` : ""}</section>
-<section class="stack"><h2>${t("Not on this computer")}</h2><div class="way no"><div class="grow"><b>Wi-Fi Aware</b><small>${t("Windows does not offer it to programs.")}</small></div></div><div class="way no"><div class="grow"><b>NFC</b><small>${t("Most computers do not have it.")}</small></div></div><div class="way no"><div class="grow"><b>${t("LoRa and two-way radio")}</b><small>${t("They plug into the server. When this computer is also a server, open its page.")}</small></div></div><div class="way no"><div class="grow"><b>${t("Calls and recording")}</b><small>${t("Not in this version of the program. They work in the phone app.")}</small></div></div></section></div>`);
+<section class="stack"><h2>${t("Not on this computer")}</h2><div class="way no"><div class="grow"><b>Wi-Fi Aware</b><small>${t("Windows does not offer it to programs.")}</small></div></div><div class="way no"><div class="grow"><b>NFC</b><small>${t("Most computers do not have it.")}</small></div></div><div class="way no"><div class="grow"><b>${t("LoRa and two-way radio")}</b><small>${t("They plug into the server. When this computer is also a server, open its page.")}</small></div></div></section></div>`);
 }
 async function hotspot(on) {
   if (!on) return act("hotspot", { on });
@@ -577,13 +575,14 @@ async function accountView() {
   barred = (await api("people")).people.filter((p) => p.bar);
   const l = S.lock, row = (id, name, text, what, on, off) => h`<div class="way"><div class="grow"><b id="${id}">${name}</b><small>${text}</small></div>${sw(what, "", on, id, off)}</div>`;
   inPage(h`<div class="page"><h1>${t("My account")}</h1><section class="req"><span class="av">${letter(S.me.name)}</span><div class="grow"><b>${S.me.name}</b><small>${t("People around you see this name")}</small></div><button data-do="name">${t("Change the name")}</button></section>
-<section class="stack"><h2>${t("Security")}</h2><div class="way"><div class="grow"><b>${t("Recovery code")}</b><small>${t("Brings your account back if this computer is lost.")}</small></div><button data-do="code">${t("Show the code")}</button></div>
+${devicesPart()}
+<section class="stack"><h2>${t("Security")}</h2><div class="way"><div class="grow"><b>${S.devices.primary ? t("Recovery code") : t("Code for the lock")}</b><small>${S.devices.primary ? t("Brings your account back if this computer is lost.") : t("Opens this program if you forget the PIN. It does not bring the account back: the code of the main device does that.")}</small></div><button data-do="code">${t("Show the code")}</button></div>
 ${row("lk", t("Lock of this program"), l.on ? l.word ? t("On: password") : t("On: PIN") : t("A PIN or a password, and your face or fingerprint if you like."), "lock", l.on)}
 ${l.on ? h`${row("lb", t("Face or fingerprint"), t("The check of this computer itself, such as Windows Hello."), "bio", l.bio)}<div class="way"><div class="grow"><b id="la">${t("Lock by itself")}</b></div><select id="after" class="short" aria-labelledby="la">${[5, 15, 60].map((m) => h`<option value="${m}" ${l.minutes === m ? raw("selected") : ""}>${t("After {0} minutes without use", m)}</option>`)}</select><button data-do="locknow">${t("Lock now")}</button></div>` : ""}
 ${row("hd", t("Hidden mode"), t("Your name is not on the radar or in the list of members. Those you write to still know you, and the server's owner sees you."), "hidden", S.me.hidden)}
 <div class="way"><div class="grow"><b id="wh">${t("Who may write to me?")}</b><small>${t("Help requests always arrive.")}</small></div><select id="whos" class="short" aria-labelledby="wh">${[["ask", t("New people ask first")], ["everyone", t("Everyone")], ["nobody", t("Only those I know")]].map(([v, n]) => h`<option value="${v}" ${S.me.who === v ? raw("selected") : ""}>${n}</option>`)}</select></div></section>
 ${barred.length ? h`<section class="stack"><h2>${t("Blocked and refused")}</h2>${barred.map((p) => h`<div class="way"><div class="grow"><b>${nameOf(p.id, p.name)}</b><small>${p.bar === "blocked" ? t("blocked") : t("refused")}</small></div><button data-ask="unbar" data-id="${p.id}">${t("Undo")}</button></div>`)}</section>` : ""}
-<section class="stack"><h2>${t("This computer")}</h2>${row("sv", t("Also a server for the house"), t("Everyone connects to it, and it delivers their messages."), "server", S.role === "both")}${S.system === "Windows" ? row("au", t("Start with Windows"), t("So that messages arrive while the browser is closed."), "start", S.start) : ""}
+<section class="stack"><h2>${t("This computer")}</h2>${S.old && !S.both ? h`<div class="way"><div class="grow"><b>${t("Also a server for the house")}</b><small>${t("Everyone connects to it, and it delivers their messages.")}</small></div><button data-do="server">${t("Start the server")}</button></div>` : ""}${S.system === "Windows" ? row("au", t("Start with Windows"), t("So that messages arrive while the browser is closed."), "start", S.start) : ""}
 ${window.Notification && Notification.permission !== "granted" ? h`<div class="way"><div class="grow"><b>${t("Notices from the browser")}</b><small>${Notification.permission === "denied" ? t("The browser blocks them. Allow them in its settings for this page.") : t("They show messages and calls for help while this page is in the background.")}</small></div>${Notification.permission === "denied" ? "" : h`<button data-do="notices">${t("Allow")}</button>`}</div>` : ""}
 <div class="way"><div class="grow"><b>${t("Close the program")}</b><small>${t("Nothing arrives until you open it again.")}</small></div><button class="del" data-do="quit">${t("Close it")}</button></div>
 <div class="way"><div class="grow"><b id="lg">${t("Language")}</b></div><select class="lang short" aria-labelledby="lg" id="lang2"></select></div></section><small>${t("Version {0}", S.version)}</small></div>`);
@@ -598,7 +597,7 @@ ${window.Notification && Notification.permission !== "granted" ? h`<div class="w
 async function showCode() {
   let code = "";
   try { await sure(async () => { code = (await api("code")).code; }); } catch (e) { return fail(e); }
-  if (code && await ask(t("Recovery code"), h`<div class="nums small">${code}</div><p>${t("Write it on paper. Whoever has it can use your account and open your messages on this computer.")}</p><p>${t("It brings back your account and your name. Old messages do not come back on another computer.")}</p>`, t("I wrote it down"), () => api("code.seen"), t("Later"))) refresh();
+  if (code && await ask(t("Recovery code"), h`<div class="nums small">${code}</div><p>${t("Write it on paper. Whoever has it can use your account and open your messages on this computer.")}</p><p>${S.devices.primary ? t("It brings back your account and your name. Old messages do not come back on another computer.") : t("It opens the lock of this program. It does not bring the account back: the code of the main device does that.")}</p>`, t("I wrote it down"), () => api("code.seen"), t("Later"))) refresh();
 }
 const askName = async () => { await ask(t("Change the name"), h`<label for="nn">${t("Your name")}</label><input type="text" id="nn" maxlength="40" value="${S.me.name}">`, t("Save"), () => api("name", { name: $("nn").value })); refresh(); };
 
@@ -619,7 +618,7 @@ async function sure(run) { // runs it, and asks for the PIN when it was given to
 let lockShown = false;
 async function showLock() {
   if (lockShown) return;
-  lockShown = true; closeAsk(); $("alarm").hidden = true; media.forEach((x) => URL.revokeObjectURL(x.url)); media.clear(); C = null; N = []; P = { people: [], asks: [], room: null }; put($("main"), "");
+  lockShown = true; closeAsk(); $("alarm").hidden = true; Call.see(null); media.forEach((x) => URL.revokeObjectURL(x.url)); media.clear(); C = null; N = []; P = { people: [], asks: [], room: null }; put($("main"), "");
   try { await check(); } catch { lockShown = false; return; }
   const v = await (await fetch("/u/lock", { headers: { "X-LDC-User": session, "X-LDC-Key": lockKey } })).json();
   if (v.open) { lockShown = false; return refresh(); }
@@ -663,16 +662,18 @@ const lockNow = async () => { await lock("leave").catch(() => {}); keepKey(""); 
 setInterval(() => { if (S?.lock?.on && !lockShown && !gone && Date.now() - usedAt > S.lock.minutes * 60000) lockNow(); }, 5000);
 
 // ---- what is pressed ----
-const VIEWS = { radar: radarView, chats: chatsView, help: helpView, ways: waysView, account: accountView };
+const VIEWS = { link: () => linkDraw((title, body) => inPage(h`<div class="page"><h1>${title}</h1>${body}</div>`)), radar: radarView, chats: chatsView, help: helpView, ways: waysView, account: accountView };
 const DO = {
   update: async () => {
     const up = S.update;
     if (await ask(t("Update to version {0}", up.version), h`${up.notes ? h`<p class="lines">${up.notes}</p>` : ""}<p>${t("The program fetches it from the server, checks its signature, closes and opens again in a new tab. Your messages stay. If the new version does not start, the present one comes back.")}</p>`, t("Update"), () => api("update"))) { gone = true; step(t("Updating…"), h`<p class="mid">${t("The program opens again in a new tab. You can close this one.")}</p>`); }
   },
-  restart: () => act("restart"), code: showCode, name: askName, chats: () => go("chats"), servers: () => go("join"), locknow: lockNow,
+  server: () => ask(t("Also a server for the house?"), h`<p>${t("The control page of the server opens in a new tab. The computer has to stay on for the others.")}</p>`, t("Start the server"), () => api("server", { on: true })).then(refresh),
+  restart: () => act("restart"), code: showCode, name: askName, chats: () => go("chats"), servers: () => go("join"), link: () => { linkUse = "link"; linkShown = ""; go("link"); }, merge: () => { linkUse = "merge"; linkGoes = null; linkShown = ""; go("link"); }, locknow: lockNow,
   retry: async () => { asked = ""; await act("use", { id: S.server.id }); if (S.server.err === "bad_code") { const c = near.find((s) => s.id === S.server.id); if (!c) await loadNear(); const s = near.find((x) => x.id === S.server.id); if (s) return joinOne({ ...s, known: false, join: "code" }); return typeAddress(); } refresh(); },
   dropped: async () => { await act("dropped"); refresh(); }, unhide: async () => { await act("need.hide", { on: false }); refresh(); },
   notices: async () => { await Notification.requestPermission(); refresh(); },
+  call: () => Call.dial(C.id, false), video: () => Call.dial(C.id, true),
   quit: async () => { if (await ask(t("Close the program?"), h`<p>${t("Messages and calls for help will not reach you until you open it again.")}</p>`, t("Close it"), () => api("quit"))) { gone = true; step(t("The program is closed"), h`<p class="mid">${t("To start it again, open Lockdown Chat on this computer.")}</p>`); } },
   verify: () => ask(t("Safety number"), h`<div class="nums small">${C.safety}</div><p>${t("Compare it face to face with the number on {0}'s device. If they match, no one is impersonating them.", iso(nameOf(C.id, C.person?.name)))}</p>`, t("Close")),
   block: async () => { const id = C.id; if (await ask(t("Block {0}?", iso(nameOf(id, C.person?.name))), h`<p>${t("Nothing they write reaches you any more. They are not told.")}</p>`, t("Block"), () => api("block", { id }))) go("chats"); },
@@ -680,7 +681,6 @@ const DO = {
 const SW = {
   way: (x, on) => act("way", { way: x, on }), quiet: async (c, on) => { await act("quiet", { c, on: !on }); if (on) { loudAt = 0; beep(NEED.urgent(c) ? 2 : 1); } }, hot: (_, on) => hotspot(on), start: (_, on) => act("start", { on }),
   hidden: (_, on) => on ? ask(t("Turn on hidden mode?"), h`<p>${t("You leave the radar and the list of members. Direct links by Bluetooth and on the same network stop, so without a server nothing arrives.")}</p>`, t("Turn it on"), () => api("hidden", { on })) : act("hidden", { on }),
-  server: (_, on) => on ? ask(t("Also a server for the house?"), h`<p>${t("The control page of the server opens in a new tab. The computer has to stay on for the others.")}</p>`, t("Start the server"), () => api("server", { on })) : ask(t("No longer a server?"), h`<p>${t("From the next start on, only your messages open. To stop the server that is running now, use its own page.")}</p>`, t("Yes"), () => api("server", { on })),
   lock: async (_, on) => { if (on) return lockOn(); if (await ask(t("Turn off the lock?"), h`<p>${t("The PIN or password and the fingerprint are erased.")}</p>`, t("Turn it off"), () => {})) { try { await sure(() => lock("off")); keepKey(""); } catch (e) { fail(e); } } },
   bio: async (_, on) => { try { await sure(() => on ? passkey(true) : lock("bio.off")); } catch (e) { fail(e); } },
 };
@@ -693,6 +693,10 @@ $("main").onclick = async (e) => {
   if (d.p) { sel = d.p; return refresh(); }
   if (d.chat) return go("chats/" + d.chat);
   if (d.need) return go("help");
+  if (d.hist) return sendOld(d.hist);
+  if (d.unmerge) return unmerge(d.unmerge);
+  if (d.unlink) return unlink(d.unlink);
+  if (d.seen) { await act("device.seen", { id: d.seen }); return refresh(); }
   if (d.play || d.file) return openMedia(+(d.play || d.file), b);
   if (d.ask) { if (await act(d.ask, { id: d.id }) && d.ask === "accept") go("chats/" + d.id); return refresh(); }
   if (d.c) return newNeed(d.c);

@@ -1,5 +1,6 @@
 package chat.lockdown.app
 
+import androidx.compose.ui.text.style.TextAlign
 import java.util.Locale
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -36,6 +37,7 @@ enum class Icon(val d: String, val mirror: Boolean = false) {
     FILE("M7 3h7l4 4v14H7zM14 3v4h4"), CAMERA("M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4zM12 10a3.200 3.200 0 1 0 0 6.400a3.200 3.200 0 1 0 0-6.400"), PICTURE("M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.500 9h.01"),
     PLUS("M12 5v14M5 12h14"), PLAY("M8 5l11 7-11 7z"), PAUSE("M8 5v14M16 5v14"), CLOSE("M6 6l12 12M18 6L6 18"),
     SPEAKER("M4 10h3.500L12 6v12l-4.500-4H4zM15.500 9.500a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"), FLIP("M4 12a8 8 0 0 1 13.500-5.700L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.500 5.700L4 15.500M4 20v-4.500h4.500"),
+    RESCUE("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M5.700 5.700l3.800 3.800M14.500 14.500l3.800 3.800M18.300 5.700l-3.800 3.800M9.500 14.500l-3.800 3.800"), MEDICAL("M12 20.500C6 16 3 12.800 3 9a4.700 4.700 0 0 1 9-2a4.700 4.700 0 0 1 9 2c0 3.800-3 7-9 11.500M3.700 12.500H8l2-3.500l3 6l1.800-2.500h5.500"), WATER("M12 3.500s6.500 6.800 6.500 11a6.500 6.500 0 0 1 -13 0c0-4.200 6.500-11 6.500-11M9 15a3 3 0 0 0 3 3"), FOOD("M3.500 11.500h17a8.500 8.500 0 0 1 -5 7.700v1.300h-7v-1.300a8.500 8.500 0 0 1 -5-7.700M9.500 8c-1-1.500 1-2.500 0-4.500M14.500 8c-1-1.500 1-2.500 0-4.500"), HAND("M7.500 12V6.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a6.500 6.500 0 0 1 -6.500 6.500c-2.500 0-3.900-1.200-5-3.300L3.300 14a1.500 1.500 0 0 1 2.600-1.500L7.500 14.500V12"), HORN("M4 10v4h3.500L17 18.500v-13L7.500 10H4M7.500 14l1.500 5.500h2.500l-1.200-4.200M20 9.500a4 4 0 0 1 0 5", true),
 }
 
 @Composable
@@ -54,11 +56,11 @@ fun RoundButton(i: Icon, label: String, color: Color = LocalContentColor.current
 
 @Composable
 fun Primary(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, shape = RoundedCornerShape(12.dp)) { Text(text) }
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled, shape = RoundedCornerShape(12.dp)) { Text(text, textAlign = TextAlign.Center) }
 
 @Composable
 fun Quiet(text: String, modifier: Modifier = Modifier.fillMaxWidth(), color: Color = LocalBrand.current.ink, onClick: () -> Unit) =
-    Button(onClick, modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(LocalBrand.current.surfaceRaised, color)) { Text(text) }
+    Button(onClick, modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(LocalBrand.current.surfaceRaised, color)) { Text(text, textAlign = TextAlign.Center) }
 
 @Composable
 fun Header(title: String, back: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit = {}) =

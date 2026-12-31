@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -69,7 +70,7 @@ fun TechPages(page: String, s: NodeState, act: Actions, db: Db, back: () -> Unit
     SOUND -> SoundScreen(s, act, back)
     LORA -> LoraScreen(s, act, back)
     RADIO -> RadioScreen(s, act, back)
-    else -> WaysScreen(s, act, back) { open(MORE) }
+    else -> WaysScreen(s, act, db, back) { open(MORE) }
 }
 
 /** Before Android 10 an app cannot join a network by itself, so the person does it in the phone's settings. */
@@ -89,30 +90,45 @@ private fun stateText(via: String, st: CarrierState) = str(when (st) {
 })
 
 @Composable
-private fun WaysScreen(s: NodeState, act: Actions, back: () -> Unit, more: () -> Unit) {
+private fun WaysScreen(s: NodeState, act: Actions, db: Db, back: () -> Unit, more: () -> Unit) {
     val b = LocalBrand.current
+    val names by dbState(emptyMap<String, String>(), s.revision, s.nearby) { s.nearby.mapNotNull { id -> db.card(id)?.let { id to it.name } }.toMap() }
+    val count = s.links.ways.count { it.wanted } + (if (s.serverOn) 1 else 0) + if (s.visible) 1 else 0
+    @Composable fun way(via: String, title: String, sub: String, state: String, color: androidx.compose.ui.graphics.Color, on: Boolean, can: Boolean, people: List<String>?, set: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(b.surfaceRaised)) {
+        Row(Modifier.fillMaxWidth().clickable(can, role = Role.Switch) { set(!on) }.padding(16.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(sub, style = MaterialTheme.typography.bodyMedium, color = b.inkSoft)
+                Text(state, style = MaterialTheme.typography.bodyMedium, color = color)
+                // Working is not the same as connected, so say with whom
+                if (people != null) Text(if (people.isEmpty()) str(R.string.way_alone) else str(R.string.way_with, people.map { names[it] ?: str(R.string.unknown_person) }.sorted().joinToString(" · ") { "\u2068$it\u2069" }), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = if (people.isEmpty()) null else androidx.compose.ui.text.font.FontWeight.Bold, color = if (people.isEmpty()) b.inkSoft else b.accent)
+            }
+            if (can) Switch(on, set)
+        }
+        val only = str(R.string.way_only)
+        if (can && !(on && count == 1)) TextButton({ act.onlyWay(via) }, Modifier.padding(start = 4.dp).heightIn(min = 48.dp).semantics { contentDescription = "$only: $title" }) { Text(only, color = b.accent) }
+    }
     Page(str(R.string.your_tech), back) {
-        Text(str(R.string.always_on), style = MaterialTheme.typography.titleMedium)
-        Fact(Icon.WIFI, str(R.string.ways_server), phaseText(s))
-        Fact(Icon.BLUETOOTH, str(R.string.t_ble), str(if (!s.bluetoothOn) R.string.cs_bt else if (!s.bluetoothAllowed) R.string.cs_ask else R.string.ble_does))
+        Text(str(R.string.ways_how))
+        Text(str(R.string.ways_less), color = b.inkSoft, style = MaterialTheme.typography.bodyMedium)
         if (s.hidden) Alert(str(R.string.hide_mode), str(R.string.hidden_ways), null) {}
-        Text(str(R.string.ways_pick), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
+        way(ServerClient.VIA, str(R.string.ways_server), str(R.string.ways_server_b), if (s.serverOn) phaseText(s) else str(R.string.cs_off), if (s.phase == ServerPhase.ONLINE) b.accent else b.inkSoft, s.serverOn, true, null, act::serverWay)
+        val warn = LocalTints.current.warnText
+        val ble = if (!s.visible) R.string.cs_off else if (s.paused || s.hidden) R.string.stopped else if (!s.bluetoothAllowed) R.string.cs_ask else if (!s.bluetoothOn) R.string.cs_bt else R.string.cs_on
+        way(Node.BLE, str(R.string.t_ble), str(R.string.ble_does), str(ble), when (ble) { R.string.cs_ask, R.string.cs_bt -> warn; R.string.cs_on -> b.accent; else -> b.inkSoft }, s.visible, true, if (ble == R.string.cs_on) s.overBle.toList() else null) { if (it && !s.bluetoothAllowed) act.askConnection(); act.visible(it) }
         s.links.ways.forEach { w ->
             val st = stateText(w.via, w.state)
             val sub = when (w.via) { Via.LAN -> R.string.w_lan_b; Via.WIFI_DIRECT -> R.string.w_android_b; Via.BT_CLASSIC -> R.string.w_classic_b; else -> R.string.w_both_b }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(b.surfaceRaised).clickable(w.state != CarrierState.NO_HARDWARE, role = if (w.state == CarrierState.NO_PERMISSION) Role.Button else Role.Switch) {
+            val color = when (w.state) { CarrierState.NO_PERMISSION, CarrierState.RADIO_OFF -> warn; CarrierState.FAILED -> b.danger; CarrierState.ON -> b.accent; else -> b.inkSoft }
+            way(w.via, str(viaName(w.via)), str(sub), if (s.paused && w.wanted) str(R.string.stopped) else st, color, w.wanted, w.state != CarrierState.NO_HARDWARE, if (w.state == CarrierState.ON) s.links.peers.filterValues { w.via in it }.keys.toList() else null) { on ->
                 // While a permission is missing, a tap asks for it again
-                act.link(if (!w.wanted || w.state == CarrierState.NO_PERMISSION) Links.permissions(w.via) else emptyList()) { it.set(w.via, !w.wanted || w.state == CarrierState.NO_PERMISSION) }
-            }.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(str(viaName(w.via)), style = MaterialTheme.typography.titleSmall)
-                    Text(str(sub), style = MaterialTheme.typography.bodyMedium, color = b.inkSoft)
-                    Text(st, style = MaterialTheme.typography.bodyMedium, color = when (w.state) { CarrierState.NO_PERMISSION, CarrierState.RADIO_OFF -> LocalTints.current.warnText; CarrierState.FAILED -> b.danger; CarrierState.ON -> b.accent; else -> b.inkSoft })
-                }
-                if (w.state != CarrierState.NO_HARDWARE) Switch(w.wanted, { on -> act.link(if (on) Links.permissions(w.via) else emptyList()) { it.set(w.via, on) } })
+                val want = on || w.state == CarrierState.NO_PERMISSION
+                act.link(if (want) Links.permissions(w.via) else emptyList()) { it.set(w.via, want) }
             }
             if (w.via == Via.BT_CLASSIC && w.state == CarrierState.ON) ClassicPart(s.links, act)
         }
+        if (!(s.serverOn && s.visible)) Quiet(str(R.string.ways_usual)) { act.onlyWay(null) }
         Quiet(str(R.string.more_ways), onClick = more)
         Text(str(R.string.more_ways_b), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
     }
@@ -246,7 +262,7 @@ private fun readLimited(c: android.content.Context, u: Uri): ByteArray? = try {
 
 @Composable
 private fun ShowCodesScreen(s: NodeState, act: Actions, db: Db, back: () -> Unit) {
-    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && !db.isBlocked(it.id) } }
+    val people by dbState(emptyList<Card>(), s.revision) { db.cards().filter { it.id != s.myId && it.id != s.device && !db.isBlocked(it.id) } }
     val main = androidx.core.content.ContextCompat.getMainExecutor(LocalContext.current)
     var to by rememberSaveable { mutableStateOf<String?>(null) }
     var codes by remember { mutableStateOf<List<String>?>(null) }; var many by remember { mutableStateOf(false) }

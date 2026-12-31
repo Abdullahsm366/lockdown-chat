@@ -65,7 +65,7 @@ data class PttView(/** Who I am talking to. */ val to: String? = null, /** My wo
  * Knows nothing about microphones or loudspeakers. One voice sounds at a time: others wait their turn.
  * Call from the engine thread. [now] should follow the server's clock closely, see [START_AGE].
  */
-class Ptt(private val me: Identity, private val store: Store, private val now: () -> Long, private val later: (Long, () -> Unit) -> Unit, private val host: Host) {
+class Ptt(private val me: Identity, private val store: Store, private val now: () -> Long, private val later: (Long, () -> Unit) -> Unit, private val host: Host, private val family: Family? = null) {
     interface Host {
         /** @return false when no server is connected. */
         fun live(to: String, priority: Int, data: ByteArray): Boolean
@@ -85,7 +85,7 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
 
     // ---- Talking ----
 
-    private class Out(val id: String, val card: Card, val key: ByteArray, val born: Long) { val sealer = FrameSealer(key); var live = true }
+    private class Out(val id: String, val who: String, /** The devices that may be listening. */ val to: MutableList<Card>, val key: ByteArray, val born: Long) { val sealer = FrameSealer(key); var live = true }
     private var out: Out? = null
     private var holding = false
 
@@ -97,9 +97,9 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
     /** Sound is being captured. @return the id the recording must be sent with, or null if this person's card is unknown or a call is on. */
     fun begin(to: String): String? {
         if (host.inCall() || out != null) return null
-        val o = Out(Bytes.hex(Crypto.randomBytes(16)), store.card(to) ?: return null, Crypto.randomBytes(32), now())
+        val o = Out(Bytes.hex(Crypto.randomBytes(16)), to, listeners(to).also { if (it.isEmpty() && family?.linked != true) return null }, Crypto.randomBytes(32), now())
         out = o
-        start(o)
+        if (o.to.isEmpty()) o.live = false else start(o)
         // Live traffic can be lost, and without the key nothing is heard
         for (ms in START_AGAIN) later(ms) { if (out === o && o.live) start(o) }
         host.changed()
@@ -108,27 +108,33 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
 
     fun frame(opus: ByteArray) {
         val o = out?.takeIf { it.live } ?: return
-        if (!host.live(o.card.id, 1, o.sealer.seal(FrameOpener.AUDIO, now() - o.born, opus))) quiet(o)
+        val f = o.sealer.seal(FrameOpener.AUDIO, now() - o.born, opus)
+        if (o.to.none { host.live(it.id, 1, f) }) quiet(o)
     }
 
     /** Nothing more will be said in this press. */
     fun end() {
         val o = out ?: return
         out = null
-        if (o.live) signal(o.card, JSONObject().put("k", "ptt").put("op", "end").put("id", o.id))
+        if (o.live) signal(o.to, JSONObject().put("k", "ptt").put("op", "end").put("id", o.id))
         host.changed()
     }
 
     /** The person is not connected, so the recording alone will reach them. */
-    fun onNotOnline(to: String?) { out?.takeIf { to == null || it.card.id == to }?.let(::quiet) }
+    fun onNotOnline(to: String?) { val o = out ?: return; if (to != null && o.to.none { it.id == to }) return; if (to != null) o.to.removeAll { it.id == to }; if (to == null || o.to.isEmpty()) quiet(o) }
 
     private fun quiet(o: Out) { if (o.live) { o.live = false; host.changed() } }
-    private fun start(o: Out) { if (!signal(o.card, JSONObject().put("k", "ptt").put("op", "start").put("id", o.id).put("key", o.key.b64()))) quiet(o) }
-    private fun signal(to: Card, o: JSONObject) = host.live(to.id, 0, byteArrayOf(FrameOpener.SIGNAL.toByte()) + Envelope.private(me, to, o.toString().toByteArray(), now(), 60).bytes)
+    private fun start(o: Out) { if (!signal(o.to, JSONObject().put("k", "ptt").put("op", "start").put("id", o.id).put("key", o.key.b64()))) quiet(o) }
+    private fun signal(to: List<Card>, o: JSONObject) = to.count { c ->
+        val body = family?.let { f -> f.mark(o, c.id, f.theirs(f.person(c.id))?.n ?: 0) } ?: o
+        host.live(c.id, 0, byteArrayOf(FrameOpener.SIGNAL.toByte()) + Envelope.private(me, c, body.toString().toByteArray(), now(), 60).bytes)
+    } > 0
+    /** Nobody, if their app would take this phone for a stranger. My main device then brings them the recording. */
+    private fun listeners(who: String): MutableList<Card> = (if (family == null) listOfNotNull(store.card(who)) else if (family.linked && family.theirs(who) == null) emptyList() else listOfNotNull(family.card(who)) + family.targets(who).first).toMutableList()
 
     // ---- Listening ----
 
-    private class In(val q: PttQueue, val opener: FrameOpener?, val born: Long) { var last = born; var open = true }
+    private class In(val q: PttQueue, val opener: FrameOpener?, val born: Long, val device: String = "") { var last = born; var open = true }
     /** In the order they began. The first one plays. */
     private val coming = LinkedHashMap<String, In>()
     private var playing: PttQueue? = null
@@ -144,14 +150,17 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
         if (data.isEmpty()) return false
         if (data[0].toInt() == FrameOpener.SIGNAL) return onSignal(from, data.copyOfRange(1, data.size))
         if (data[0].toInt() != FrameOpener.AUDIO) return false
-        for (i in coming.values) if (i.open && i.q.from == from) i.opener?.open(data)?.let { i.last = now(); i.q.put(it.seq, it.payload); return true }
+        for (i in coming.values) if (i.open && i.device == from) i.opener?.open(data)?.let { i.last = now(); i.q.put(it.seq, it.payload); return true }
         return false
     }
 
-    private fun onSignal(from: String, bytes: ByteArray): Boolean {
-        val env = Envelope.parse(bytes)?.takeIf { it.type == Envelope.PRIVATE && it.senderId == from } ?: return false
-        val o = try { JSONObject(String(env.plaintext(me) ?: return false)) } catch (_: JSONException) { return false }
+    private fun onSignal(device: String, bytes: ByteArray): Boolean {
+        val env = Envelope.parse(bytes)?.takeIf { it.type == Envelope.PRIVATE && it.senderId == device } ?: return false
+        val o = try { Outside.obj(String(env.plaintext(me) ?: return false)) } catch (_: JSONException) { return false }
         if (o.optString("k") != "ptt") return false
+        val whose = family?.whose(device, o)
+        if (whose != null && (!whose.ok || whose.wait)) return true
+        val from = whose?.id ?: device
         val id = o.optString("id"); val name = name(from, id)
         when (o.optString("op")) {
             "start" -> {
@@ -160,12 +169,12 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
                 // Kept across restarts, so that a recorded press cannot be played to me again
                 val once = Bytes.hex(Crypto.sha256("ptt:$name".toByteArray()))
                 if (store.isSeen(once)) return true
-                if (store.reach(from) != Reach.OPEN || host.inCall() || !host.allowed(from)) return true
+                if (store.isBlocked(device) || store.reach(from) != Reach.OPEN || host.inCall() || !host.allowed(from)) return true
                 // A new press means the one before it is over, even if its end was lost
                 coming.values.filter { it.q.from == from }.forEach(::close)
                 if (coming.values.count { it.q.live } >= MAX_COMING) return true
                 store.markSeen(once, now() + 5 * Engine.DAY)
-                coming[name] = In(PttQueue(id, from), FrameOpener(key), now())
+                coming[name] = In(PttQueue(id, from), FrameOpener(key), now(), device)
                 tick(); playNext(); host.changed()
             }
             "end" -> coming[name]?.let(::close)
@@ -234,7 +243,7 @@ class Ptt(private val me: Identity, private val store: Store, private val now: (
     }
     private fun judge(p: Past, ms: Int) = when { p.heardMs == 0 -> Heard.NONE; !p.gap && p.heardMs >= ms -> Heard.ALL; else -> Heard.PART }
 
-    val view get() = PttView(out?.card?.id, out?.live == true, (playing ?: coming.values.firstOrNull()?.q)?.takeIf { it.live }?.from)
+    val view get() = PttView(out?.who, out?.live == true, (playing ?: coming.values.firstOrNull()?.q)?.takeIf { it.live }?.from)
     /** A live voice is playing or waits its turn. */
     val busy get() = coming.isNotEmpty()
 

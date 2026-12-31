@@ -26,7 +26,7 @@ func startUser(t testing.TB, dir, name string) *tuser {
 	var u *User
 	var err error
 	if isUser(dir) {
-		u, err = openUser(dir, nil)
+		u, err = openUser(dir, nil, nil)
 	} else {
 		u, err = makeUser(dir, name, nil, nil, 0)
 	}
@@ -36,6 +36,7 @@ func startUser(t testing.TB, dir, name string) *tuser {
 	u.db.DB.NoSync = true
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	go u.RunCalls(ctx)
 	go func() { u.RunServer(ctx); close(done) }()
 	n := &tuser{User: u, t: t}
 	stopped := false
@@ -214,7 +215,7 @@ func TestUserRecovers(t *testing.T) {
 	b.joins(n, "")
 	b.agrees()
 	b.is("Anna", func() bool { return b.nameOf(a.id) == "Anna" })
-	code := recoveryCode(a.db.v.key)
+	code := recoveryCode(a.sign.Seed())
 	a.cancel()
 	id := a.id
 	dir := t.TempDir()

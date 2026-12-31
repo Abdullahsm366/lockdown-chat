@@ -30,12 +30,37 @@ class MemStore : Store {
     override fun reach(id: String) = when { id in blocked || id in refused -> Reach.SHUT; id in accepted || openTo == OpenTo.EVERYONE -> Reach.OPEN; openTo == OpenTo.ASK -> Reach.ASK; else -> Reach.SHUT }
     override fun isAccepted(id: String) = id in accepted
     override fun accept(id: String) { accepted += id; refused -= id; requests -= id }
+    override fun isRefused(id: String) = id in refused
+    override fun unaccept(id: String) { accepted -= id }
+    val helpMap = LinkedHashMap<String, String>()
+    override fun helps() = helpMap.values.map { HelpRequest.from(org.json.JSONObject(it)) }
+    override fun putHelp(h: HelpRequest) { helpMap[h.key] = h.toJson().toString() }
+    override fun dropHelp(key: String) { helpMap -= key }
     val familiar = HashSet<String>()
     override fun isFamiliar(id: String) = id in familiar
     override fun requests() = requests.entries.mapIndexed { i, (id, b) -> Waiting(id, i.toLong(), msgs.values.count { it.chatId == id }, b.toLong(), id in familiar) }
     override fun dropRequest(id: String) { requests -= id; msgs.values.removeAll { it.chatId == id } }
     override fun release(id: String) { requests -= id }
     override fun ask(id: String, bytes: Int) { requests.merge(id, bytes, Int::plus) }
+    val fam = HashMap<String, LinkedHashMap<String, String>>()
+    override fun family(kind: String) = fam[kind].orEmpty().toMap()
+    override fun putFamily(kind: String, k: String, v: String?) { fam.getOrPut(kind) { LinkedHashMap() }.let { if (v == null) it -= k else it[k] = v } }
+    override fun isPersonal(id: String) = id in accepted || id in refused || id in blocked || msgs.values.any { it.chatId == id }
+    override fun dropCard(id: String) { cards -= id }
+    override fun decisions() = (accepted + refused + blocked).map(::decision)
+    override fun decide(d: Decision) { accepted -= d.id; refused -= d.id; blocked -= d.id; if (d.accepted) accepted += d.id; if (d.bar == "blocked") blocked += d.id; if (d.bar == "refused") refused += d.id }
+    override fun media(key: String) = media[key]
+    val read = HashSet<String>()
+    override fun markRead(chat: String) { read += chat }
+    override fun history(sinceMs: Long, chat: String?) = msgs.values.filter { it.chatId != ROOM_CHAT && it.timeMs >= sinceMs && if (chat == null) it.chatId !in requests else it.chatId == chat }.sortedBy { it.timeMs }
+    override fun dropChat(id: String) { msgs.values.removeAll { it.chatId == id } }
+    private fun change(f: (ChatMessage) -> ChatMessage) { val all = msgs.values.map { it.key to f(it) }; msgs.clear(); all.forEach { (k, m) -> msgs[m.key] = m; if (k != m.key) media.remove(k)?.let { media[m.key] = it } } }
+    override fun rename(from: String, to: String) = change { if (it.senderId == from) it.copy(key = to + it.key.removePrefix(from), senderId = to) else it }
+    override fun joinPeople(from: String, to: String, mine: Boolean) {
+        if (mine) dropChat(from) else if (from in blocked) { blocked += to; accepted -= to } else if (from in accepted && to !in blocked) { accepted += to; refused -= to }
+        rename(from, to); change { it.copy(chatId = if (it.chatId == from) to else it.chatId, mine = it.mine || mine && it.senderId == to) }
+        accepted -= from; refused -= from; blocked -= from; requests -= from; cards -= from
+    }
 }
 
 /** Simulated phones whose data goes through the real Bluetooth fragmenter. */

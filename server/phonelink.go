@@ -355,13 +355,13 @@ func (t *phoneTalk) deliver(k tag) {
 	if err != nil {
 		return
 	}
-	if m, ok := t.b.hub.st.Member(hex.EncodeToString(env.From[:])); ok && !m.Hidden {
+	if c, hidden, ok := t.b.hub.st.CardOf(hex.EncodeToString(env.From[:])); ok && !hidden {
 		t.mu.Lock()
-		first := !t.cards[m.Sig]
-		t.cards[m.Sig] = true
+		first := !t.cards[c.Sig]
+		t.cards[c.Sig] = true
 		t.mu.Unlock()
 		if first {
-			t.push(jsonFrame(linkCards, []Card{m.Card}))
+			t.push(jsonFrame(linkCards, []Card{c}))
 		}
 	}
 	t.push(append([]byte{linkEnv, linkHops}, raw...))
@@ -386,7 +386,7 @@ func (t *phoneTalk) login(p []byte) error {
 	if h.Online()[id] {
 		return errLinkOnline
 	}
-	m, _ := h.st.Member(id)
+	m, _ := h.st.Person(id)
 	if !m.Admitted && (h.st.Settings().Join != "open" || !h.take(h.news, "bluetooth", newPerHour, newPerHour/3600)) {
 		return errLinkRefused // a join code can be typed only over Wi-Fi
 	}
@@ -416,7 +416,7 @@ func (b *Bridge) learn(c Card, courier string) {
 		return
 	}
 	id := hex.EncodeToString(pub)
-	m, known := b.hub.st.Member(id)
+	m, _, known := b.hub.st.CardOf(id)
 	if id == b.hub.st.id || known && c.TS <= m.TS || b.hub.st.Blocked(id) {
 		return
 	}

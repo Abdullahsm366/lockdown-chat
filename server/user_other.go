@@ -16,3 +16,5 @@ func userStarts() bool                { return false }
 func listenLocal(port int) ([]net.Listener, int, error) {
 	return bothLocal(port, func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }, func(int) bool { return false })
 }
+
+func systemSound() {}

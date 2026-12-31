@@ -15,19 +15,16 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
-
-	bolt "go.etcd.io/bbolt"
 )
 
 // User is one person on this computer: the same part that a phone app plays. Their keys and messages stay in this
 // process, encrypted on the disk, and the page in the browser only shows them.
 
 const (
-	userFile = "user.db"
-
 	weekMS    = int64(7 * 24 * time.Hour / time.Millisecond)
 	dayMS     = weekMS / 7
 	hourMS    = dayMS / 24
@@ -62,7 +59,7 @@ var (
 	bNeeds  = []byte("needs")  // sender|r -> help request
 	bPlaces = []byte("places") // server id -> server
 	bProofs = []byte("proofs") // key -> signed acknowledgement
-	userAll = [][]byte{bMeta, bPeople, bMsgs, bClips, bCargo, bMarks, bAsks, bNeeds, bPlaces, bProofs}
+	userAll = [][]byte{bMeta, bPeople, bMsgs, bClips, bCargo, bMarks, bAsks, bNeeds, bPlaces, bProofs, bLists, bHeld, bMerges}
 )
 
 type boxSeed struct {
@@ -74,17 +71,23 @@ type boxSeed struct {
 // userSet is what the person chose, and their encryption keys. The signing key is the key of the data itself, so
 // that one recovery code brings back both.
 type userSet struct {
-	Name    string          `json:"name"`
-	TS      int64           `json:"ts"`
-	Keys    []boxSeed       `json:"keys"`
-	Who     string          `json:"who"` // everyone | ask | nobody
-	Hidden  bool            `json:"hidden"`
-	Stopped bool            `json:"stopped"`
-	Off     map[string]bool `json:"off"` // ways that are turned off: server, wifi, lan, bt
-	Server  string          `json:"server"`
-	Dropped int             `json:"dropped"`
-	Quiet   map[string]bool `json:"quiet"` // kinds of requests without a sound
-	Saved   bool            `json:"saved"` // the recovery code was shown
+	Name      string          `json:"name"`
+	TS        int64           `json:"ts"`
+	Keys      []boxSeed       `json:"keys"`
+	Who       string          `json:"who"` // everyone | ask | nobody
+	Hidden    bool            `json:"hidden"`
+	Stopped   bool            `json:"stopped"`
+	Off       map[string]bool `json:"off"` // ways that are turned off: server, wifi, lan, bt
+	Server    string          `json:"server"`
+	Dropped   int             `json:"dropped"`
+	Quiet     map[string]bool `json:"quiet"`             // kinds of requests without a sound
+	Saved     bool            `json:"saved"`             // the recovery code was shown
+	Linking   bool            `json:"linking,omitempty"` // no account yet: this device is going to be linked
+	Back      bool            `json:"back,omitempty"`    // the account was brought back, and its list of devices is not known yet
+	Seen      int64           `json:"seen,omitempty"`    // when a server was last connected
+	LinkFails int             `json:"linkFails,omitempty"`
+	LinkWait  int64           `json:"linkWait,omitempty"`
+	At        int64           `json:"at"` // when what my devices share was last changed
 }
 
 type person struct {
@@ -92,6 +95,7 @@ type person struct {
 	First int64  `json:"first"`         // when the card first came here
 	OK    bool   `json:"ok,omitempty"`  // may write to me
 	Bar   string `json:"bar,omitempty"` // refused | blocked
+	At    int64  `json:"at,omitempty"`  // when I decided that
 }
 
 type fileRef struct {
@@ -125,7 +129,12 @@ type message struct {
 	File  *fileRef  `json:"file,omitempty"`
 	Wifi  *wifiCard `json:"wifi,omitempty"`
 	Voice int64     `json:"voice,omitempty"` // length of the sound in bytes
+	MS    int64     `json:"ms,omitempty"`    // and in time
 	Need  string    `json:"need,omitempty"`
+	Old   bool      `json:"old,omitempty"`  // from before this device was linked
+	Also  []string  `json:"also,omitempty"` // the copies for the other devices of the person
+	clip  []byte    // the sound of one that is being sent
+	other obj       // what the further devices get instead: a file for a long sound
 }
 
 // cargo is an envelope on its way: mine until it is confirmed, or somebody else's that this computer passes on.
@@ -180,8 +189,30 @@ type User struct {
 	logAsk  *logTerms        // the record of a server that waits for my answer
 	changed func(what string)
 	radio   radioView
-	beside  bool // a server runs on this computer too, and has the radios
+	here    bool // a server runs on this computer too, and controls the Wi-Fi
+	beside  bool // and it has the Bluetooth
 	started int64
+
+	closed    atomic.Bool
+	own       ownDevices
+	lists     map[string]*otherDevices // by account
+	devOf     map[string]string        // the account of a device
+	later     map[tag]*heldMsg
+	listAsk   map[string]time.Time
+	gapOpen   map[string]gapAsk
+	knows     map[string]uint64    // the number of my list that a device of somebody has
+	merges    map[string]*mergeRec // by the account that goes
+	histAsk   string               // the account that this one was joined to, and that gets the old messages
+	link      *linking             // the attempt to link a device
+	noList    bool                 // a server said that it knows no list of mine
+	histOut   *histOut
+	oldOnly   bool      // for tests: take every server for one that knows no devices
+	goodbye   time.Time // until when a new list waits here
+	toldAt    time.Time // when my list was last given to the server
+	wasUntold bool
+	histIn    chan struct{}
+	calls     *calls
+	gotNow    map[string][]string // messages of mine that arrived, for my other devices
 }
 
 type proof struct {
@@ -195,8 +226,6 @@ type grant struct {
 	Sig   string `json:"sig"`
 }
 
-func isUser(dir string) bool { return isFile(filepath.Join(dir, userFile)) }
-
 // makeUser creates the account. seed is nil for a new one.
 func makeUser(dir, name string, seed []byte, keys []boxSeed, ts int64) (*User, error) {
 	if isUser(dir) {
@@ -205,31 +234,37 @@ func makeUser(dir, name string, seed []byte, keys []boxSeed, ts int64) (*User, e
 	if name = cleanName(name); name == "" {
 		return nil, errors.New("bad_name")
 	}
+	back := seed != nil
 	if seed == nil {
 		seed = randomBytes(32)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := saveKey(filepath.Join(dir, keyFile), seed); err != nil {
+	if err := saveKey(filepath.Join(dir, userKeyFile), randomBytes(32)); err != nil {
 		return nil, err
 	}
-	return openUser(dir, &userSet{Name: name, TS: ts, Keys: keys, Who: "ask", Off: map[string]bool{}, Quiet: map[string]bool{"water": true, "food": true, "help": true, "general": true}})
+	return openUser(dir, seed, &userSet{Back: back, Name: name, TS: ts, Keys: keys, Who: "ask", Off: map[string]bool{}, Quiet: map[string]bool{"water": true, "food": true, "help": true, "general": true}})
 }
 
-// openUser reads the account. first is what a new one starts with.
-func openUser(dir string, first *userSet) (*User, error) {
-	key, done, err := dataKey(dir, false)
+// openUser reads the account. A new one starts with seed, the key of the account, and first.
+func openUser(dir string, seed []byte, first *userSet) (*User, error) {
+	path, key, done := filepath.Join(dir, userFile), []byte(nil), func() error { return nil }
+	var err error
+	if first != nil {
+		key, err = readKey(filepath.Join(dir, userKeyFile))
+	} else {
+		path, key, seed, done, err = userData(dir)
+	}
 	if err != nil {
 		return nil, err
 	}
-	raw, err := bolt.Open(filepath.Join(dir, userFile), 0o600, &bolt.Options{Timeout: 2 * time.Second})
+	raw, err := openBolt(path)
 	if err != nil {
 		return nil, err
 	}
-	u := &User{dir: dir, db: &DB{raw, newVault(key)}, sign: ed25519.NewKeyFromSeed(key), people: map[string]*person{}, unread: map[string]int{}, cargo: map[tag]*cargo{}, seen: map[tag]int64{},
-		asks: map[string]*asking{}, needs: map[string]*need{}, places: map[string]*place{}, proofs: map[string]proof{}, links: map[*link]bool{}, grants: map[string]grant{}, found: map[string]*nearServer{}, kick: make(chan struct{}, 1), look: make(chan struct{}, 1), changed: func(string) {}, started: now()}
-	u.id = hex.EncodeToString(u.sign.Public().(ed25519.PublicKey))
+	u := &User{dir: dir, db: &DB{raw, newVault(key)}, people: map[string]*person{}, unread: map[string]int{}, cargo: map[tag]*cargo{}, seen: map[tag]int64{},
+		asks: map[string]*asking{}, needs: map[string]*need{}, places: map[string]*place{}, proofs: map[string]proof{}, links: map[*link]bool{}, grants: map[string]grant{}, found: map[string]*nearServer{}, merges: map[string]*mergeRec{}, lists: map[string]*otherDevices{}, devOf: map[string]string{}, later: map[tag]*heldMsg{}, listAsk: map[string]time.Time{}, gapOpen: map[string]gapAsk{}, knows: map[string]uint64{}, gotNow: map[string][]string{}, calls: newCalls(), histIn: make(chan struct{}, 1), kick: make(chan struct{}, 1), look: make(chan struct{}, 1), changed: func(string) {}, started: now()}
 	err = u.db.Update(func(tx *Tx) error {
 		fresh := tx.Tx.Bucket(bMeta) == nil
 		for _, b := range userAll {
@@ -242,10 +277,19 @@ func openUser(dir string, first *userSet) (*User, error) {
 				return errDataKey
 			}
 			u.set = *first
-			return put(tx.Bucket(bMeta), []byte("user"), u.set)
+			return errors.Join(putSeed(tx, seed), put(tx.Bucket(bMeta), []byte("user"), u.set))
+		}
+		if seed == nil {
+			if raw := tx.Bucket(bMeta).Get([]byte("seed")); raw == nil || json.Unmarshal(raw, &seed) != nil || len(seed) != 32 {
+				return errDataKey
+			}
 		}
 		return u.load(tx)
 	})
+	if err == nil {
+		u.sign = ed25519.NewKeyFromSeed(seed)
+		u.id = hex.EncodeToString(u.sign.Public().(ed25519.PublicKey))
+	}
 	if err == nil {
 		err = done()
 	}
@@ -301,10 +345,14 @@ func (u *User) load(tx *Tx) error {
 		each(tx.Bucket(bNeeds), func(k string, v need) { u.needs[v.From+"|"+v.R] = &v }),
 		each(tx.Bucket(bPlaces), func(k string, v place) { u.places[k] = &v }),
 		each(tx.Bucket(bProofs), func(k string, v proof) { u.proofs[k] = v }),
+		u.loadDevices(tx),
 	)
 }
 
-func (u *User) Close() { u.db.DB.Close() }
+func (u *User) Close() {
+	u.closed.Store(true)
+	u.db.DB.Close()
+}
 
 // write changes the data: at once, or together with others while a batch is open. The caller holds mu.
 func (u *User) write(f func(*Tx) error) error {
@@ -437,6 +485,7 @@ func (u *User) sweep() {
 		log.Print("sweep: ", err)
 	}
 	u.sweepNeeds()
+	u.sweepDevices()
 	if at-u.set.Keys[0].Since > weekMS {
 		if err := u.rotate(); err != nil {
 			log.Print("keys: ", err)
@@ -532,6 +581,12 @@ func (u *User) isNew(id string) bool {
 }
 func (u *User) known(id string) bool { return u.isOK(id) || !u.isNew(id) }
 func (u *User) nameOf(id string) string {
+	if u.isMe(id) {
+		return u.set.Name
+	}
+	if a := u.devOf[id]; a != "" {
+		id = a
+	}
 	if p := u.people[id]; p != nil && p.Card != nil {
 		return p.Card.Name
 	}
@@ -559,6 +614,14 @@ func (u *User) learn(c *Card, id string) bool {
 			u.saveSet()
 			u.reconnect()
 		}
+		return true
+	}
+	if a := u.devOf[id]; a != "" || u.own.List.has(id) { // a device of somebody is not a person of its own
+		l := u.own.List
+		if a != "" {
+			l = u.lists[a].List
+		}
+		u.learnDevices(l, []Card{*c})
 		return true
 	}
 	p := u.people[id]
@@ -644,11 +707,15 @@ func (u *User) refuse(id, how string) {
 // ---- sending ----
 
 func (u *User) seal(kind byte, to string, body any, id [16]byte, at int64) ([]byte, error) {
-	e := Envelope{Type: kind, ID: id, Created: uint64(at), TTL: userTTL}
+	return u.sealFor(userTTL, kind, to, body, id, at)
+}
+
+func (u *User) sealFor(ttl uint32, kind byte, to string, body any, id [16]byte, at int64) ([]byte, error) {
+	e := Envelope{Type: kind, ID: id, Created: uint64(at), TTL: ttl}
 	var box hpke.PublicKey
 	if kind != envRoom {
-		p := u.people[to]
-		if p == nil || p.Card == nil {
+		card := u.cardOf(to)
+		if card == nil {
 			return nil, errors.New("unknown_recipient")
 		}
 		pub, err := hex.DecodeString(to)
@@ -656,7 +723,7 @@ func (u *User) seal(kind byte, to string, body any, id [16]byte, at int64) ([]by
 			return nil, err
 		}
 		copy(e.To[:], pub)
-		if box, err = boxKEM.NewPublicKey(decodeKey(p.Card.BoxKey, boxKeySize)); err != nil {
+		if box, err = boxKEM.NewPublicKey(decodeKey(card.BoxKey, boxKeySize)); err != nil {
 			return nil, errors.New("unknown_recipient")
 		}
 		if m, ok := body.(obj); ok && u.set.Hidden { // no server hands it out
@@ -712,36 +779,47 @@ func hex16() (id [16]byte) { copy(id[:], randomBytes(16)); return }
 
 // say sends a message to a person or to the public room.
 func (u *User) say(chat string, body obj, m message) error {
-	kind, to := byte(envPrivate), chat
+	if u.own.Gone {
+		return errors.New("removed")
+	}
 	if chat == "room" {
-		if kind, to = envRoom, ""; u.set.Hidden {
+		if u.set.Hidden {
 			return errors.New("hidden")
 		}
-	} else if chat == u.id {
+	} else if u.isMe(chat) {
 		return errors.New("bad_request")
 	}
-	id := hex16()
-	raw, err := u.seal(kind, to, body, id, now())
-	if err != nil {
-		return err
-	}
 	if chat != "room" { // whoever I write to may answer
+		if u.cardOf(chat) == nil {
+			return errors.New("unknown_recipient")
+		}
 		if u.bar(chat) == "blocked" {
 			return errors.New("blocked_by_me")
 		}
-		u.metBy(chat)
-		u.accept(chat)
-		u.decided(chat)
 	}
-	m.ID, m.Chat, m.From, m.At, m.Mine, m.St = hex.EncodeToString(id[:]), chat, u.id, now(), true, "wait"
-	if err := u.add(&m, nil); err != nil {
+	id := hex16()
+	if err := u.sayAs(id, chat, body, m); err != nil || chat == "room" {
 		return err
 	}
-	return u.launch(raw)
+	u.metBy(chat)
+	if !u.isOK(chat) {
+		u.accept(chat)
+		u.shareWho(chat)
+	}
+	u.decided(chat)
+	return nil
 }
 
-func (u *User) receipt(to, id string) {
-	raw, err := u.seal(envReceipt, to, obj{"k": "receipt", "ids": []string{id}}, hex16(), now())
+// receipt confirms an envelope to the device that sent it. knows is the number of my list that it used.
+func (u *User) receipt(to, acct, id string, knows uint64) {
+	body := obj{"k": "receipt", "ids": []string{id}}
+	if l := u.own.List; l != nil && knows < l.N {
+		body["devs"], body["card"] = l, u.card
+	}
+	if l := u.theirs(acct); l != nil { // so that they need not send it again
+		body["as"] = obj{"to": l.N}
+	}
+	raw, err := u.seal(envReceipt, to, body, hex16(), now())
 	if err == nil {
 		err = u.launch(raw)
 	}
@@ -936,6 +1014,10 @@ func (u *User) proofRoom(from string) {
 
 type payload struct {
 	K     string   `json:"k"`
+	As    *asRef   `json:"as"`
+	Devs  *devList `json:"devs"`
+	Cards []Card   `json:"cards"`
+	raw   []byte
 	Text  *string  `json:"text"`
 	IDs   []string `json:"ids"`
 	Card  *Card    `json:"card"`
@@ -970,6 +1052,7 @@ func (u *User) unseal(env *Envelope, raw []byte) *payload {
 	if body == nil || json.Unmarshal(body, &p) != nil {
 		return nil
 	}
+	p.raw = body
 	return &p
 }
 
@@ -981,40 +1064,59 @@ func (u *User) private(env *Envelope, via string) bool {
 	}
 	raw := env.raw
 	p := u.unseal(env, raw)
+	if p != nil && p.K == "self" {
+		return env.Type != envPrivate || u.fromMine(from, p.raw)
+	}
+	if u.isMe(from) {
+		return true
+	}
 	if env.Type == envReceipt {
 		if p == nil || p.K != "receipt" {
 			return true
 		}
-		u.learn(p.Card, from)
-		for _, m := range u.msgs {
-			if m.Mine && m.Chat == from && m.St != "got" && slices.Contains(p.IDs, m.ID) {
-				if m.St = "got"; u.saveMsg(m) != nil {
-					return false
-				}
-				if b, err := hex.DecodeString(m.ID); err == nil && len(b) == 16 {
-					k := tagOf(u.id, m.ID)
-					delete(u.cargo, k)
-					u.put(bCargo, k[:], nil)
-				}
+		if p.Devs != nil && p.Devs.has(from) {
+			cards := p.Cards
+			if p.Card != nil {
+				cards = append(slices.Clone(cards), *p.Card)
 			}
+			u.learnDevices(p.Devs, cards)
 		}
-		u.changed("chat")
+		u.learn(p.Card, from)
+		u.knownBy(from, p)
+		who, _, _ := u.account(from, nil)
+		return u.arrived(who, p.IDs)
+	}
+	who, wait, ok := u.account(from, p)
+	if !ok || u.bar(who) != "" {
 		return true
 	}
-	if p != nil && p.K == "offer" && (u.isOK(from) || u.askedLately()) {
-		u.learn(p.Card, from)
-		return u.takeOffer(env, from, p)
+	if wait {
+		return u.hold(env, from, who)
 	}
-	if !u.isOK(from) && u.set.Who != "everyone" {
+	if p != nil && p.K == "offer" && (u.isOK(who) || u.askedLately()) {
+		u.learn(p.Card, from)
+		return u.takeOffer(env, who, p)
+	}
+	knows, name := uint64(0), hex.EncodeToString(env.ID[:])
+	if p != nil && p.As != nil {
+		if knows = p.As.To; p.As.M != "" {
+			name = p.As.M
+		}
+	}
+	if !u.isOK(who) && u.set.Who != "everyone" {
 		if u.set.Who == "nobody" || p == nil {
 			return true
 		}
-		return u.ask(from, raw)
+		return u.ask(who, raw)
 	}
-	if u.has(from, hex.EncodeToString(env.ID[:])) {
+	u.knownBy(from, p)
+	if u.has(who, name) {
+		if u.isOK(who) { // it came through another device of mine first
+			u.receipt(from, who, hex.EncodeToString(env.ID[:]), knows)
+		}
 		return true
 	}
-	m := &message{ID: hex.EncodeToString(env.ID[:]), Chat: from, From: from, At: min(int64(env.Created), now()), Via: via}
+	m := &message{ID: name, Chat: who, From: who, At: min(int64(env.Created), now()), Via: via}
 	var clip []byte
 	if p != nil {
 		u.learn(p.Card, from)
@@ -1025,10 +1127,59 @@ func (u *User) private(env *Envelope, via string) bool {
 	if u.add(m, clip) != nil {
 		return false
 	}
-	if m.Kind != "broken" && u.isOK(from) {
-		u.receipt(from, m.ID)
+	if m.Kind != "broken" && u.isOK(who) {
+		u.receipt(from, who, hex.EncodeToString(env.ID[:]), knows)
+	}
+	if l := u.own.List; l != nil && !u.linked() && knows != l.N && m.Kind == "" || l != nil && u.linked() && u.merges[u.id] != nil && knows == 0 && m.Kind == "" { // the sender did not write to all my devices
+		var body obj
+		if json.Unmarshal(p.raw, &body) == nil {
+			for _, k := range []string{"as", "devs", "card", "cards"} {
+				delete(body, k)
+			}
+			u.passOn(m, body)
+		}
 	}
 	return true
+}
+
+// arrived marks messages of mine as received.
+func (u *User) arrived(who string, ids []string) bool {
+	for _, m := range u.msgs {
+		if !m.Mine || m.Chat != who || !slices.ContainsFunc(ids, func(id string) bool { return id == m.ID || slices.Contains(m.Also, id) }) {
+			continue
+		}
+		if m.St != "got" {
+			if m.St, m.Why = "got", ""; u.saveMsg(m) != nil {
+				return false
+			}
+			if len(u.others()) > 0 {
+				if u.gotNow[who] == nil {
+					time.AfterFunc(3*time.Second, func() { u.tellGot(who) })
+				}
+				u.gotNow[who] = append(u.gotNow[who], m.ID)
+			}
+		}
+		for _, id := range ids {
+			if id == m.ID || slices.Contains(m.Also, id) {
+				k := tagOf(u.id, id)
+				delete(u.cargo, k)
+				u.put(bCargo, k[:], nil)
+			}
+		}
+	}
+	u.changed("chat")
+	return true
+}
+
+// tellGot tells my other devices together what arrived within a moment.
+func (u *User) tellGot(who string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	list := u.gotNow[who]
+	delete(u.gotNow, who)
+	if len(list) > 0 && !u.closed.Load() {
+		u.tellMine(obj{"op": "got", "to": who, "ids": list})
+	}
 }
 
 // fillMsg reads what a message says. It gives the sound of a voice message.
@@ -1050,6 +1201,11 @@ func fillMsg(m *message, p *payload) (clip []byte) {
 			m.File.Thumb = p.Thumb
 		}
 	case "voice":
+		m.MS = int64(max(0, min(p.MS, 60_000)))
+		if p.Data == "" && hexID(p.Blob, 16) && decodeKey(p.Key, 32) != nil && p.Size > 0 && p.Size <= voiceMax { // for further devices of a person
+			m.Voice, m.File = p.Size, &fileRef{Name: "voice", Blob: p.Blob, Key: p.Key, Size: p.Size}
+			return
+		}
 		b, err := base64.StdEncoding.DecodeString(p.Data)
 		if err != nil || len(b) == 0 || len(b) > voiceMax {
 			m.Kind = "broken"
@@ -1101,7 +1257,14 @@ func (u *User) room(env *Envelope, via string) bool {
 	if p != nil && p.K == "wifi" { // a password never belongs in the public room
 		return true
 	}
-	m := &message{ID: hex.EncodeToString(env.ID[:]), Chat: "room", From: from, At: min(int64(env.Created), now()), Via: via}
+	if p != nil && p.As != nil {
+		if who, wait, ok := u.account(from, p); ok && !wait {
+			if from = who; u.bar(from) == "blocked" {
+				return true
+			}
+		}
+	}
+	m := &message{ID: hex.EncodeToString(env.ID[:]), Chat: "room", From: from, Mine: u.isMe(from), At: min(int64(env.Created), now()), Via: via}
 	if p == nil || p.K == "voice" || p.K == "missed" {
 		m.Kind = "unknown"
 	} else {
@@ -1131,7 +1294,7 @@ func (u *User) add(m *message, clip []byte) error {
 				return err
 			}
 		}
-		if !m.Mine {
+		if !m.Mine && !m.Old {
 			u.unread[m.Chat]++
 			if err := put(tx.Bucket(bMeta), []byte("unread"), u.unread); err != nil {
 				return err

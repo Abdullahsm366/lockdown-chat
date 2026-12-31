@@ -23,12 +23,26 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 	berr "go.etcd.io/bbolt/errors"
+
+	"lockdownchat/server/releases"
 )
 
 const (
-	version = "0.10.1"
+	version = "0.12.0"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
+
+// product is which of the two programs this is: the server of a house, or the messages of the person at this computer.
+// build.sh sets it. Both are made from the same code, because the messages use most of what the server does.
+var product = releases.Server
+
+// about is what a program answers to -version. An update is installed only if the new program gives the expected answer.
+func about(product, version string) string {
+	if product == releases.Messages {
+		return version + " " + edition + " " + product
+	}
+	return version + " " + edition
+}
 
 // next is the program that takes over after everything here is closed: a new one that the owner chose, or an earlier one.
 var next interface{ Do() error }
@@ -44,7 +58,11 @@ func main() {
 	if err != nil {
 		log.Print(err)
 		if !helperMode() {
-			showError("The server could not start:\n" + err.Error())
+			what := "The server"
+			if product == releases.Messages {
+				what = "Lockdown Chat"
+			}
+			showError(what + " could not start:\n" + err.Error())
 		}
 		os.Exit(1)
 	}
@@ -64,13 +82,13 @@ func run() error {
 	mdns := flag.Bool("discovery", true, "announce and find servers on the local network")
 	keep := flag.Int("keep-days", 7, "days to keep undelivered messages")
 	noBrowser := flag.Bool("no-browser", false, "do not open the control page")
-	mode := flag.String("mode", "", "user: messages for the person at this computer; server: the server")
+	mode := flag.String("mode", "", "internal: user keeps the messages of version 0.11 going until Lockdown Chat takes them over")
 	userAt := flag.Int("user-port", userPort, "port of the page for messages, on this computer only")
 	helper := flag.String("helper", "", "internal: used by the program itself")
 	ver := flag.Bool("version", false, "print the version and stop")
 	flag.Parse()
 	if *ver {
-		fmt.Println(version, edition)
+		fmt.Println(about(product, version))
 		return nil
 	}
 	if *helper != "" {
@@ -81,16 +99,19 @@ func run() error {
 	}
 	own := false // started with an option of the server
 	flag.Visit(func(f *flag.Flag) { own = own || f.Name != "mode" && f.Name != "user-port" && f.Name != "no-browser" })
-	if user, also := chooseMode(*mode, userDir(base), *data, own, *noBrowser); user {
-		if also {
-			if err := spawnSelf("-mode", "server", "-no-browser"); err != nil {
-				log.Print("server: ", err)
-			}
-		}
+	if product == releases.Messages {
 		return runUser(userDir(base), *userAt, *noBrowser)
 	}
-	if !own { // the next start would not know this server's own options
-		openMessages = func() error { return alsoMessages(userDir(base)) }
+	if user, also := chooseMode(*mode, userDir(base), own, *noBrowser); user {
+		return runUser(userDir(base), *userAt, *noBrowser)
+	} else if also {
+		if err := spawnSelf("-mode", "user", "-no-browser"); err != nil {
+			log.Print("messages: ", err)
+		}
+	}
+	if !own {
+		oldMessages = func() bool { return readRole(userDir(base)) == "both" && isUser(userDir(base)) }
+		shortcut(*data, "Lockdown Server")
 	}
 	if err := os.MkdirAll(*data, 0o700); err != nil {
 		return err
@@ -216,10 +237,18 @@ func run() error {
 	go func() { errc <- srv.Serve(smallBuffer{l}) }()
 	go func() { errc <- ssrv.ServeTLS(smallBuffer{tl}, "", "") }()
 	go func() {
+		t, last := time.NewTicker(10*time.Minute), time.Now()
+		defer t.Stop()
+		for range t.C {
+			hub.carryOut(time.Since(last)) // not by the clock, which can be set
+			last = time.Now()
+		}
+	}()
+	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
 		for range t.C {
-			st.Seen(slices.Collect(maps.Keys(hub.Online()))...)
+			st.Seen(slices.Collect(maps.Keys(hub.People()))...)
 			if err := st.Sweep(time.Now()); err != nil {
 				log.Print("sweep: ", err)
 			}

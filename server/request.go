@@ -262,7 +262,7 @@ func loadReqs(tx *Tx) *reqTable {
 func (t *reqTable) newcomer(tx *Tx, id string) bool {
 	y, ok := t.young[id]
 	if !ok {
-		m, known := get[Member](tx.Bucket(bMembers), id)
+		m, known := get[Member](tx.Bucket(bMembers), acctOf(tx, id))
 		y = !known || newcomer(m)
 		t.young[id] = y
 	}
@@ -293,12 +293,13 @@ func (t *reqTable) leaveRoom(tx *Tx, q *request, replaced bool) error {
 func (t *reqTable) roomFor(tx *Tx, q *request) (bool, error) {
 	var mine, all []*request
 	via := map[string]int{}
+	acct := acctOf(tx, q.From)
 	for _, o := range t.all {
 		if o.ended() != q.ended() {
 			continue
 		}
 		all = append(all, o)
-		if o.From == q.From {
+		if o.From == q.From || acctOf(tx, o.From) == acct {
 			mine = append(mine, o)
 		}
 		if t.newcomer(tx, o.From) {
@@ -634,6 +635,11 @@ type jump struct {
 func leap(tx *Tx) error {
 	t := uint64(max(now(), 0))
 	if b := tx.Bucket(bMemSeq); b.Sequence() < t {
+		if err := b.SetSequence(t); err != nil {
+			return err
+		}
+	}
+	if b := tx.Bucket(bDevSeq); b.Sequence() < t {
 		if err := b.SetSequence(t); err != nil {
 			return err
 		}

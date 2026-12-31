@@ -59,7 +59,8 @@ class ServerFinder(private val prepare: (DatagramSocket) -> Unit, private val po
         }
     }
 
-    fun close() { closed = true; sender.shutdownNow(); socket.close() }
+    /** The sender sees [closed] before its next question. Interrupting its pause would end the whole app. */
+    fun close() { closed = true; sender.shutdown(); socket.close() }
 
     companion object {
         /** The server refuses shorter questions, so that it cannot be used to flood others. */

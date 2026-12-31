@@ -66,7 +66,7 @@ var (
 type Entry struct {
 	O   string `json:"o"`
 	S   uint64 `json:"s"`
-	K   string `json:"k"` // env | ack | member | blob
+	K   string `json:"k"` // env | ack | member | blob | devs | merge
 	At  int64  `json:"at"`
 	D   string `json:"d"`
 	Sig string `json:"sig"`
@@ -114,6 +114,7 @@ type blobMeta struct {
 	Size  int64  `json:"size"`
 	At    int64  `json:"at"`
 	Owner string `json:"owner"`
+	Dev   string `json:"dev,omitempty"`
 	Done  bool   `json:"done"`
 }
 
@@ -177,7 +178,9 @@ type Effects struct {
 	Inbox   map[string]bool
 	Room    bool
 	Members bool
-	Filled  bool // something missing has arrived
+	Devs    bool     // someone's list of devices changed
+	Gone    []string // devices that left their account
+	Filled  bool     // something missing has arrived
 	people  *roster
 	Reqs    bool       // the list of help requests changed
 	Urgent  []*request // urgent requests in a state that is new here
@@ -452,6 +455,24 @@ func (s *Store) act(tx *Tx, e Entry, fx *Effects) (int64, error) {
 				return 0, err
 			}
 		}
+	case "devs":
+		l := parseDevs([]byte(e.D))
+		if l == nil {
+			return 0, errBadEntry
+		}
+		if err := s.saveDevs(tx, l, e.O == s.id, fx); err != nil {
+			return 0, err
+		}
+		exp = now() + memberKeep.Milliseconds()
+	case "merge":
+		i := parseMerge([]byte(e.D))
+		if i == nil {
+			return 0, errBadEntry
+		}
+		if err := s.saveMerge(tx, i, e.O == s.id, fx); err != nil {
+			return 0, err
+		}
+		exp = now() + memberKeep.Milliseconds()
 	default:
 		return 0, errBadEntry
 	}
@@ -499,14 +520,16 @@ func saveCard(tx *Tx, c Card, via string, own bool, fx *Effects) error {
 func newcomer(m Member) bool { return m.Joined <= now() && now()-m.Joined < settled.Milliseconds() }
 
 // Newcomer tells whether this server has known the person for less than a day, or not at all.
-func (s *Store) Newcomer(id string) bool { m, ok := s.Member(id); return !ok || newcomer(m) }
+func (s *Store) Newcomer(id string) bool { m, ok := s.Person(id); return !ok || newcomer(m) }
 
-// rank orders senders for a full inbox: people the recipient writes to, people known for a while, others.
+// rank orders senders for a full inbox: the recipient's own devices, people the recipient writes to, people known for a while, others.
 func rank(tx *Tx, to, from string) int {
-	if tx.Bucket(bMsg).Has(from + "|" + to + "|") {
+	if a, b := acctOf(tx, from), acctOf(tx, to); a == b {
+		return 3
+	} else if tx.Bucket(bMsg).Has(from+"|"+to+"|") || tx.Bucket(bMsg).Has(a+"|"+to+"|") || tx.Bucket(bMsg).Has(from+"|"+b+"|") || tx.Bucket(bMsg).Has(a+"|"+b+"|") {
 		return 2
 	}
-	if m, ok := get[Member](tx.Bucket(bMembers), from); ok && !newcomer(m) {
+	if m, ok := get[Member](tx.Bucket(bMembers), acctOf(tx, from)); ok && !newcomer(m) {
 		return 1
 	}
 	return 0
@@ -519,17 +542,31 @@ func makeRoom(tx *Tx, to, from string) (bool, error) {
 	if b == nil {
 		return true, nil
 	}
-	total := 0
-	by := map[string][][]byte{}
+	total, who := 0, map[string]string{}
+	owner := func(id string) string {
+		a, ok := who[id]
+		if !ok {
+			a = acctOf(tx, id)
+			who[id] = a
+		}
+		return a
+	}
+	by := map[string][][]byte{} // by account
 	b.ForEach(func(k, v []byte) error {
 		total++
 		var r msgRef
 		if json.Unmarshal(v, &r) == nil && len(r.Key) > 130 {
-			by[r.Key[65:129]] = append(by[r.Key[65:129]], append([]byte(nil), k...))
+			a := owner(r.Key[65:129])
+			by[a] = append(by[a], append([]byte(nil), k...))
 		}
 		return nil
 	})
-	if len(by[from]) >= maxPerSender {
+	from = owner(from)
+	most := maxPerSender
+	if from == owner(to) {
+		most = maxOwnQueue
+	}
+	if len(by[from]) >= most {
 		return false, nil
 	}
 	if total < maxQueue {
@@ -793,61 +830,83 @@ func (s *Store) Blocked(id string) (yes bool) {
 // Login records the card of a connected person and announces it to the network when it is new or due.
 // Someone who is hidden here stays so.
 func (s *Store) Login(id string, c Card) (Effects, error) {
-	m, _ := s.Member(id)
-	return s.LoginAs(id, c, m.Hidden)
+	hide := false
+	s.db.View(func(tx *Tx) error {
+		if d, ok := get[devAcct](tx.Bucket(bDevs), acctOf(tx, id)); ok {
+			hide = d.Hide[id]
+		} else {
+			m, _ := get[Member](tx.Bucket(bMembers), id)
+			hide = m.Hidden
+		}
+		return nil
+	})
+	return s.LoginAs(id, c, hide)
 }
 
 // LoginAs also says whether the person wants to be found. A hidden person's card stays on this server.
+// For a linked device it is the person who is announced, and the device's own card goes into the list.
 func (s *Store) LoginAs(id string, c Card, hide bool) (fx Effects, err error) {
 	err = s.db.Update(func(tx *Tx) error {
-		b := tx.Bucket(bMembers)
-		m, ok := get[Member](b, id)
-		if hide {
-			if err := saveCard(tx, c, s.id, true, &fx); err != nil {
-				return err
-			}
-			if m, ok = get[Member](b, id); !ok {
-				return errFull
-			}
-			m.Hidden = true
-			return put(b, []byte(id), m)
-		}
-		if m.Hidden { // announce again, as if new
-			if c.TS < m.TS {
-				c = m.Card
-			}
-			m.Hidden, m.TS, m.Announced = false, 0, 0
-			if err := put(b, []byte(id), m); err != nil {
-				return err
-			}
-		}
-		if !ok {
-			if room, err := memberRoom(tx, s.id, true, &fx); err != nil {
-				return err
-			} else if !room {
-				return errFull
-			}
-		}
-		if ok && c.TS <= m.TS && now()-m.Announced < reannounce.Milliseconds() {
-			m.Seen = now()
-			return put(b, []byte(id), m)
-		}
-		if ok && c.TS < m.TS {
-			c = m.Card
-		}
-		raw, err := json.Marshal(c)
+		id, c, hide, err := s.loginDevs(tx, id, c, hide, &fx)
 		if err != nil {
 			return err
 		}
-		return s.appendOwn(tx, "member", string(raw), &fx)
+		if err := s.loginCard(tx, id, c, hide, &fx); err != nil {
+			return err
+		}
+		return s.renewDevs(tx, id, &fx)
 	})
 	return
+}
+
+func (s *Store) loginCard(tx *Tx, id string, c Card, hide bool, fx *Effects) error {
+	b := tx.Bucket(bMembers)
+	m, ok := get[Member](b, id)
+	if hide {
+		if err := saveCard(tx, c, s.id, true, fx); err != nil {
+			return err
+		}
+		if m, ok = get[Member](b, id); !ok {
+			return errFull
+		}
+		m.Hidden = true
+		return put(b, []byte(id), m)
+	}
+	if m.Hidden { // announce again, as if new
+		if c.TS < m.TS {
+			c = m.Card
+		}
+		m.Hidden, m.TS, m.Announced = false, 0, 0
+		if err := put(b, []byte(id), m); err != nil {
+			return err
+		}
+	}
+	if !ok {
+		if room, err := memberRoom(tx, s.id, true, fx); err != nil {
+			return err
+		} else if !room {
+			return errFull
+		}
+	}
+	if ok && c.TS <= m.TS && now()-m.Announced < reannounce.Milliseconds() {
+		m.Seen = now()
+		return put(b, []byte(id), m)
+	}
+	if ok && c.TS < m.TS {
+		c = m.Card
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return s.appendOwn(tx, "member", string(raw), fx)
 }
 
 // Admit remembers that this server's own join rule was met, so the person can return after the rule changes.
 func (s *Store) Admit(id string) error {
 	return s.db.Update(func(tx *Tx) error {
 		b := tx.Bucket(bMembers)
+		id := acctOf(tx, id)
 		m, ok := get[Member](b, id)
 		if !ok || m.Admitted {
 			return nil
@@ -859,15 +918,22 @@ func (s *Store) Admit(id string) error {
 
 // Members lists the people whom others may know about, by the order in which their cards changed.
 func (s *Store) Members(after uint64) []Member {
-	return slices.DeleteFunc(s.AllMembers(after), func(m Member) bool { return m.Hidden })
+	return slices.DeleteFunc(s.members(after, true), func(m Member) bool { return m.Hidden })
+}
+
+// MembersOld also has the linked devices that wrote in the public room, for apps that do not know lists.
+func (s *Store) MembersOld(after uint64) []Member {
+	return slices.DeleteFunc(s.members(after, false), func(m Member) bool { return m.Hidden })
 }
 
 // AllMembers is for the owner of this server.
-func (s *Store) AllMembers(after uint64) (out []Member) {
+func (s *Store) AllMembers(after uint64) []Member { return s.members(after, true) }
+
+func (s *Store) members(after uint64, people bool) (out []Member) {
 	s.db.View(func(tx *Tx) error {
 		c := tx.Bucket(bMemSeq).Cursor()
 		for k, id := c.Seek(key64(after + 1)); k != nil; k, id = c.Next() {
-			if m, ok := get[Member](tx.Bucket(bMembers), string(id)); ok && tx.Bucket(bBlocked).Get(id) == nil {
+			if m, ok := get[Member](tx.Bucket(bMembers), string(id)); ok && tx.Bucket(bBlocked).Get(id) == nil && !(people && tx.Bucket(bDevOf).Get(id) != nil) {
 				out = append(out, m)
 			}
 		}
@@ -904,7 +970,7 @@ func (s *Store) Submit(raw []byte, env *Envelope, near ...string) (fx Effects, e
 		if env.Type != envRoom {
 			to := hex.EncodeToString(env.To[:])
 			// Someone hidden is on no list, but whoever got a message from them can answer.
-			if tx.Bucket(bMembers).Get([]byte(to)) == nil && !tx.Bucket(bMsg).Has(k[65:129]+"|"+to+"|") {
+			if tx.Bucket(bMembers).Get([]byte(to)) == nil && tx.Bucket(bDevOf).Get([]byte(to)) == nil && !tx.Bucket(bMsg).Has(k[65:129]+"|"+to+"|") {
 				return errUnknownRecipient
 			}
 			if room, err := makeRoom(tx, to, k[65:129]); err != nil {
@@ -912,6 +978,8 @@ func (s *Store) Submit(raw []byte, env *Envelope, near ...string) (fx Effects, e
 			} else if !room {
 				return errQueueFull
 			}
+		} else if err := s.showDevice(tx, k[65:129], &fx); err != nil {
+			return err
 		}
 		return s.appendOwn(tx, "env", base64.StdEncoding.EncodeToString(raw), &fx)
 	})
@@ -972,6 +1040,9 @@ func (s *Store) Carry(size int, want func(key string, at int64) bool) (out []car
 	s.db.View(func(tx *Tx) error {
 		in := tx.Bucket(bInbox)
 		return in.ForEachBucket(func(id []byte) error {
+			if tx.Bucket(bDevOf).Get(id) != nil {
+				return nil // only the first device of a person is worth the air
+			}
 			return in.Bucket(id).ForEach(func(_, v []byte) error {
 				var ref msgRef
 				if json.Unmarshal(v, &ref) != nil {
@@ -1077,20 +1148,41 @@ func (s *Store) Ack(id string, seq uint64) (fx Effects, err error) {
 
 func (s *Store) SetBlocked(id string, on bool) error {
 	defer s.needV.Add(1)
-	return s.db.Update(func(tx *Tx) error {
-		if on {
-			if err := dropNeeds(tx, id); err != nil {
-				return err
-			}
-			return tx.Bucket(bBlocked).Put([]byte(id), []byte("1"))
+	return s.db.Update(func(tx *Tx) error { return s.setBlocked(tx, rootOf(tx, id), on) })
+}
+
+// setBlocked blocks a person with all their devices.
+func (s *Store) setBlocked(tx *Tx, id string, on bool) error {
+	b := tx.Bucket(bBlocked)
+	if !on {
+		if err := deleteWhere(b, func(v []byte) bool { return string(v) == id }, nil); err != nil {
+			return err
 		}
-		return tx.Bucket(bBlocked).Delete([]byte(id))
+		return b.Delete([]byte(id))
+	}
+	if err := dropNeeds(tx, id); err != nil {
+		return err
+	}
+	var devs []string
+	tx.Bucket(bDevOf).Keys(func(k []byte) {
+		if x := string(k); x != id && rootOf(tx, x) == id {
+			devs = append(devs, x)
+		}
 	})
+	for _, x := range devs {
+		if err := blockDevice(tx, x, id); err != nil {
+			return err
+		}
+	}
+	return b.Put([]byte(id), []byte("1"))
 }
 
 func (s *Store) BlockedList() (out []Member) {
 	s.db.View(func(tx *Tx) error {
-		return tx.Bucket(bBlocked).ForEach(func(k, _ []byte) error {
+		return tx.Bucket(bBlocked).ForEach(func(k, v []byte) error {
+			if len(v) == 64 {
+				return nil // a device, blocked with its account
+			}
 			m, _ := get[Member](tx.Bucket(bMembers), string(k))
 			m.SignKey = string(k) // the hex id, for the control page
 			out = append(out, m)
@@ -1102,7 +1194,8 @@ func (s *Store) BlockedList() (out []Member) {
 
 // ---- files ----
 
-func (s *Store) NewBlob(owner string, size int64) (string, error) {
+// NewBlob starts an upload. Both the person and the device are charged, so that linking again gives nothing new.
+func (s *Store) NewBlob(owner, dev string, size int64) (string, error) {
 	id := randomHex(16)
 	if s.blobBytes()+size > maxBlobTotal {
 		return "", errStorageFull
@@ -1113,10 +1206,10 @@ func (s *Store) NewBlob(owner string, size int64) (string, error) {
 		b.ForEach(func(_, raw []byte) error {
 			var m blobMeta
 			if json.Unmarshal(raw, &m) == nil {
-				if m.Owner == owner && m.At > day {
+				if (m.Owner == owner || m.Dev == dev) && m.At > day {
 					mine += m.Size
 				}
-				if m.Owner == owner && !m.Done && m.At > now()-blobTicketTT.Milliseconds() {
+				if (m.Owner == owner || m.Dev == dev) && !m.Done && m.At > now()-blobTicketTT.Milliseconds() {
 					open++
 				}
 			}
@@ -1125,7 +1218,7 @@ func (s *Store) NewBlob(owner string, size int64) (string, error) {
 		if open >= maxTickets || mine > maxBlobDaily {
 			return errStorageFull
 		}
-		return put(b, []byte(id), blobMeta{Size: size, At: now(), Owner: owner})
+		return put(b, []byte(id), blobMeta{Size: size, At: now(), Owner: owner, Dev: dev})
 	})
 }
 
@@ -1230,6 +1323,12 @@ func (s *Store) Sweep(t time.Time) error {
 			if err := tx.Bucket(bMemSeq).Delete(key64(seq)); err != nil {
 				return err
 			}
+		}
+		if err := sweepMerges(tx, t); err != nil {
+			return err
+		}
+		if err := sweepDevs(tx); err != nil {
+			return err
 		}
 		return deleteWhere(tx.Bucket(bBlobs), func(v []byte) bool {
 			var m blobMeta

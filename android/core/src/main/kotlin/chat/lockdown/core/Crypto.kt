@@ -55,6 +55,16 @@ object Crypto {
         hpke().run { open(sealed.copyOf(ENC), deserializePrivateKey(seed, null), info, aad, sealed.copyOfRange(ENC, sealed.size), NONE, NONE, null) }
     } catch (_: InvalidCipherTextException) { null } catch (_: IllegalArgumentException) { null }
 
+    // ---- Sealed links: the same HPKE, only to agree on keys ----
+
+    /** @return enc and what [export] gives for each label. */
+    fun agreeTo(boxPub: ByteArray, info: ByteArray, export: (enc: ByteArray) -> List<ByteArray>): Pair<ByteArray, List<ByteArray>>? = try {
+        hpke().run { setupBaseS(deserializePublicKey(boxPub), info) }.let { x -> val enc = x.encapsulation; enc to export(enc).map { x.export(it, 32) } }
+    } catch (_: RuntimeException) { null }
+    fun agreeWith(seed: ByteArray, enc: ByteArray, info: ByteArray, export: List<ByteArray>): List<ByteArray>? = if (enc.size != ENC) null else try {
+        hpke().run { setupBaseR(enc, deserializePrivateKey(seed, null), info) }.let { x -> export.map { x.export(it, 32) } }
+    } catch (_: RuntimeException) { null } catch (_: InvalidCipherTextException) { null }
+
     // ---- Files ----
 
     /** Zero nonce, as the spec says: call only with a fresh key for each file. */

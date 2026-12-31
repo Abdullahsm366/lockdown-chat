@@ -16,12 +16,26 @@ import androidx.compose.ui.unit.sp
 
 /** Brand values are in BrandColors.kt. This maps them to Material and adds the design tokens. */
 val LocalBrand = staticCompositionLocalOf { LightBrandColors }
-class Tints(val wifi: Color, val bluetooth: Color, val server: Color, val warnBg: Color, val warnText: Color)
-val LightTints = Tints(Color(0xFFD3EFEB), Color(0xFFE4E3FA), LightBrandColors.bubbleMine, Color(0xFFFFEBC2), Color(0xFF6B4500))
-val DarkTints = Tints(Color(0xFF0F3F4A), Color(0xFF2C2B5E), DarkBrandColors.bubbleMine, Color(0xFF463208), DarkBrandColors.warning)
+class Tints(val wifi: Color, val bluetooth: Color, val server: Color, val warnBg: Color, val warnText: Color, val badBg: Color)
+val LightTints = Tints(Color(0xFFD3EFEB), Color(0xFFE4E3FA), LightBrandColors.bubbleMine, Color(0xFFFFEBC2), Color(0xFF6B4500), Color(0xFFFCE4E9))
+val DarkTints = Tints(Color(0xFF0F3F4A), Color(0xFF2C2B5E), DarkBrandColors.bubbleMine, Color(0xFF463208), DarkBrandColors.warning, Color(0xFF451A2A))
 val LocalTints = staticCompositionLocalOf { LightTints }
 
 /** The night sky behind the radar and the welcome page. The same in both themes. */
+/** Colour of the clock and the signs at the top of the phone. Set by each page with its own background; the page's going puts the theme's choice back. */
+@Composable
+fun TopSigns(light: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    val usual = androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.DisposableEffect(light, usual) {
+        var c = view.context; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        val bars = (c as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        bars?.isAppearanceLightStatusBars = !light
+        onDispose { bars?.isAppearanceLightStatusBars = !usual }
+    }
+}
+
 object Field { private val d = DarkBrandColors
     val bg = d.skyTop; val low = lerp(d.skyTop, d.skyBottom, .5f); val raised = d.surfaceRaised; val text = d.onSky; val soft = Color(0xFFD6E8F5); val glow = d.onSky
     val wifi = d.wifi; val bluetooth = d.bluetooth; val server = d.server; val ink = d.bg

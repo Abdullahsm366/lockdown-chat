@@ -99,7 +99,7 @@ func TestUserPageIsOnlyForItsOwnBrowser(t *testing.T) {
 	p.api("make", obj{"name": "Eve"}, 404) // never a second one over the first
 	p.api("restore", obj{"code": "x"}, 404)
 	s := p.api("state", obj{}, 200)
-	if s["me"].(map[string]any)["name"] != "Anna" || readRole(p.a.dir) != "user" {
+	if s["me"].(map[string]any)["name"] != "Anna" {
 		t.Fatal(s)
 	}
 
@@ -159,30 +159,33 @@ func TestUserPageTakesAccountOfBrowser(t *testing.T) {
 }
 
 func TestChooseMode(t *testing.T) {
-	old, fresh := t.TempDir(), t.TempDir()
-	os.WriteFile(filepath.Join(old, "server2.db"), nil, 0o600)
 	for _, x := range []struct {
-		role, mode, data string
-		flags, quiet     bool
-		user, also       bool
+		role, mode            string
+		account, flags, quiet bool
+		user, also            bool
 	}{
-		{"", "", fresh, false, false, true, false},
-		{"", "", old, false, false, false, false},
-		{"", "", fresh, true, false, false, false},
-		{"", "", fresh, false, true, false, false}, // the automatic start of a server
-		{"user", "", fresh, false, false, true, false},
-		{"user", "", old, false, true, false, false},
-		{"both", "", old, false, false, true, true},
-		{"both", "", old, false, true, false, false},
-		{"both", "server", old, false, false, false, false},
-		{"server", "", fresh, false, false, false, false},
-		{"server", "user", fresh, false, true, true, false},
+		{"", "", false, false, false, false, false},
+		{"", "", true, false, false, false, false},
+		{"user", "", true, false, false, true, false}, // it does not become a server by itself
+		{"user", "", false, false, false, false, false},
+		{"user", "", true, false, true, false, false}, // the automatic start of a server
+		{"user", "", true, true, false, false, false},
+		{"user", "server", true, false, false, false, false},
+		{"both", "", true, false, false, false, true},
+		{"both", "", false, false, false, false, false},
+		{"both", "", true, false, true, false, false},
+		{"both", "user", true, false, true, true, false},
+		{"server", "", true, false, false, false, false},
+		{apart, "", true, false, false, false, false},
 	} {
 		dir := t.TempDir()
 		if x.role != "" {
 			writeRole(dir, x.role)
 		}
-		if user, also := chooseMode(x.mode, dir, x.data, x.flags, x.quiet); user != x.user || also != x.also {
+		if x.account {
+			os.WriteFile(filepath.Join(dir, userFile), nil, 0o600)
+		}
+		if user, also := chooseMode(x.mode, dir, x.flags, x.quiet); user != x.user || also != x.also {
 			t.Errorf("%+v: %v %v", x, user, also)
 		}
 	}

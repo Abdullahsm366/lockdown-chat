@@ -53,11 +53,11 @@ class Envelope private constructor(val bytes: ByteArray) {
             return e.takeIf { Crypto.verify(it.sender, b.copyOfRange(0, b.size - SIG), b.copyOfRange(b.size - SIG, b.size)) }
         }
 
-        fun private(from: Identity, to: Card, plain: ByteArray, nowMs: Long, ttl: Long, type: Int = PRIVATE): Envelope =
-            build(from, type, Crypto.randomBytes(16), to.signPub!!, to.boxPub!!, plain, nowMs, ttl)
+        fun private(from: Identity, to: Card, plain: ByteArray, nowMs: Long, ttl: Long, type: Int = PRIVATE, id: ByteArray = Crypto.randomBytes(16)): Envelope =
+            build(from, type, id, to.signPub!!, to.boxPub!!, plain, nowMs, ttl)
 
-        fun room(from: Identity, plain: ByteArray, nowMs: Long, ttl: Long): Envelope =
-            build(from, ROOM, Crypto.randomBytes(16), ByteArray(32), null, plain, nowMs, ttl)
+        fun room(from: Identity, plain: ByteArray, nowMs: Long, ttl: Long, id: ByteArray = Crypto.randomBytes(16)): Envelope =
+            build(from, ROOM, id, ByteArray(32), null, plain, nowMs, ttl)
 
         internal fun build(from: Identity, type: Int, id: ByteArray, toSign: ByteArray, toBox: ByteArray?, plain: ByteArray, nowMs: Long, ttl: Long): Envelope {
             require(plain.isNotEmpty() && plain.size <= MAX_PLAIN) { "plaintext size ${plain.size}" }
