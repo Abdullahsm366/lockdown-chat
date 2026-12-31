@@ -485,7 +485,7 @@ What you say and write is never recorded, and the server cannot read it.
 
 It needs Android 8 or later. It adds to the browser page: notifications, Bluetooth, the radar, relaying neighbours' messages, calls, push to talk, and ways to connect that need no computer.
 
-New in 0.4.0: message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone. It also has security fixes, so install it over any earlier version.
+New in 0.4.0: message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone.
 
 ### Installing from outside the app stores
 
