@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>person_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>شخص واحد</string>
+			<key>two</key><string>شخصان</string>
+			<key>few</key><string>%ld أشخاص</string>
+			<key>many</key><string>%ld شخصاً</string>
+			<key>other</key><string>%ld شخص</string>
+		</dict>
+	</dict>
+	<key>help_copied</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>نُسخ إلى كمبيوتر واحد في الحي</string>
+			<key>two</key><string>نُسخ إلى كمبيوترين في الحي</string>
+			<key>few</key><string>نُسخ إلى %ld كمبيوترات في الحي</string>
+			<key>many</key><string>نُسخ إلى %ld كمبيوتراً في الحي</string>
+			<key>other</key><string>نُسخ إلى %ld كمبيوتر في الحي</string>
+		</dict>
+	</dict>
+	<key>help_more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>طلب جديد</string>
+			<key>two</key><string>طلبان جديدان</string>
+			<key>few</key><string>%ld طلبات جديدة</string>
+			<key>many</key><string>%ld طلباً جديداً</string>
+			<key>other</key><string>%ld طلب جديد</string>
+		</dict>
+	</dict>
+	<key>offer_in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>خلال دقيقة</string>
+			<key>two</key><string>خلال دقيقتين</string>
+			<key>few</key><string>خلال %ld دقائق</string>
+			<key>many</key><string>خلال %ld دقيقة</string>
+			<key>other</key><string>خلال %ld دقيقة</string>
+		</dict>
+	</dict>
+	<key>minutes_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>دقيقة</string>
+			<key>two</key><string>دقيقتان</string>
+			<key>few</key><string>%ld دقائق</string>
+			<key>many</key><string>%ld دقيقة</string>
+			<key>other</key><string>%ld دقيقة</string>
+		</dict>
+	</dict>
+	<key>record_who</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>يحتفظ صاحب هذا السيرفر بسجل عن أعضائه مدة يوم واحد.</string>
+			<key>two</key><string>يحتفظ صاحب هذا السيرفر بسجل عن أعضائه مدة يومين.</string>
+			<key>few</key><string>يحتفظ صاحب هذا السيرفر بسجل عن أعضائه مدة %ld أيام.</string>
+			<key>many</key><string>يحتفظ صاحب هذا السيرفر بسجل عن أعضائه مدة %ld يوماً.</string>
+			<key>other</key><string>يحتفظ صاحب هذا السيرفر بسجل عن أعضائه مدة %ld يوم.</string>
+		</dict>
+	</dict>
+	<key>requests_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>امتلأت القائمة فحُذف طلب واحد من شخص جديد. أجب عن بعض الطلبات ليتسع المكان.</string>
+			<key>two</key><string>امتلأت القائمة فحُذف طلبان من أشخاص جدد. أجب عن بعض الطلبات ليتسع المكان.</string>
+			<key>few</key><string>امتلأت القائمة فحُذفت %ld طلبات من أشخاص جدد. أجب عن بعض الطلبات ليتسع المكان.</string>
+			<key>many</key><string>امتلأت القائمة فحُذف %ld طلباً من أشخاص جدد. أجب عن بعض الطلبات ليتسع المكان.</string>
+			<key>other</key><string>امتلأت القائمة فحُذف %ld طلب من أشخاص جدد. أجب عن بعض الطلبات ليتسع المكان.</string>
+		</dict>
+	</dict>
+	<key>request_limit</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>لا تُحفظ إلا أول رسالة حتى تجيب.</string>
+			<key>two</key><string>لا تُحفظ إلا أول رسالتين حتى تجيب.</string>
+			<key>few</key><string>لا تُحفظ إلا أول %ld رسائل حتى تجيب.</string>
+			<key>many</key><string>لا تُحفظ إلا أول %ld رسالة حتى تجيب.</string>
+			<key>other</key><string>لا تُحفظ إلا أول %ld رسالة حتى تجيب.</string>
+		</dict>
+	</dict>
+	<key>w_keep</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>تبقى محفوظة يوماً واحداً. إن لم تُستلم خلاله فأعد إرسالها.</string>
+			<key>two</key><string>تبقى محفوظة يومين. إن لم تُستلم خلالهما فأعد إرسالها.</string>
+			<key>few</key><string>تبقى محفوظة %ld أيام. إن لم تُستلم خلالها فأعد إرسالها.</string>
+			<key>many</key><string>تبقى محفوظة %ld يوماً. إن لم تُستلم خلالها فأعد إرسالها.</string>
+			<key>other</key><string>تبقى محفوظة %ld يوم. إن لم تُستلم خلالها فأعد إرسالها.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

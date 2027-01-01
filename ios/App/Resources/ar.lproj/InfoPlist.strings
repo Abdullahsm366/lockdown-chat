@@ -1,0 +1,7 @@
+"NSLocalNetworkUsageDescription" = "ليجد كمبيوتر البيت والجوالات الأخرى على شبكة الواي فاي عندك ويتبادل معها الرسائل.";
+"NSBluetoothAlwaysUsageDescription" = "ليجد من حولك ممن يستعملون التطبيق ويتبادل معهم الرسائل.";
+"NSFaceIDUsageDescription" = "لتفتح التطبيق بوجهك، إن شغّلت ذلك في قفله.";
+"NSCameraUsageDescription" = "لمسح الرمز على كمبيوتر البيت، ولمكالمات الفيديو، ولالتقاط الصور والمقاطع التي تختار إرسالها.";
+"NSMicrophoneUsageDescription" = "للمكالمات والرسائل الصوتية، ولصوت المقاطع التي تصورها هنا.";
+"NSLocationWhenInUseUsageDescription" = "لإضافة موقعك إلى طلب المساعدة، فقط حين تضغط الزر المخصص لذلك. ويستطيع كل من على الشبكة رؤيته.";
+"NSPhotoLibraryAddUsageDescription" = "لحفظ صورة أو مقطع وصلك، حين تطلب ذلك.";

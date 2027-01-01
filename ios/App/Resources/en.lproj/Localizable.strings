@@ -106,8 +106,6 @@
 "help_coming" = "Somebody said they are coming";
 "help_coming_b" = "They have not arrived yet. You can still offer help.";
 "help_coming_mine" = "The neighborhood sees this. Your request stays visible until you finish it.";
-"help_copied" = "Copied to %1$@ computers in the neighborhood";
-"help_copied_one" = "Copied to 1 computer in the neighborhood";
 "help_count" = "How many people?";
 "help_details" = "What happened? (optional)";
 "help_details_hint" = "A few words";
@@ -133,7 +131,6 @@
 "help_medical_b" = "Injury, medicine, birth";
 "help_medical_quick" = "Bleeding|Trouble breathing|Out of medicine|Giving birth";
 "help_mine" = "Your requests";
-"help_more" = "%1$@ new requests";
 "help_new" = "New on this network";
 "help_no_answer" = "No answer yet";
 "help_no_details" = "No details";
@@ -207,7 +204,6 @@
 "lock_help_b" = "Works without opening the app.";
 "lock_hides" = "While it is locked, messages, requests for help and calls still arrive, and you can answer calls. Notifications then show no names and no text, and the app switcher shows no content. Whoever holds the phone can send a request for rescue in your name from the lock page.";
 "lock_is" = "Locked";
-"lock_min" = "%@ min";
 "lock_new" = "New number, 6 digits or more";
 "lock_new_face" = "Something changed in %@ on this phone. Enter the number once.";
 "lock_now" = "At once";
@@ -243,7 +239,6 @@
 "lost_b" = "Messages send when it returns.";
 "members_line" = "Others connected to ⁨%2$@⁩: ⁨%1$@⁩. Your phone does not pick up their signal directly.";
 "message" = "Message";
-"minutes_n" = "%1$@ min";
 "missed" = "Missed call";
 "missed_mine" = "Call not answered";
 "more" = "Add";
@@ -283,7 +278,6 @@
 "offer_cannot" = "I cannot";
 "offer_coming" = "They are coming";
 "offer_help" = "I can help";
-"offer_in" = "In %1$@ minutes";
 "offer_private" = "Only the person who asked sees your offer, with your name.";
 "offer_until" = "They can write to you until their request ends. If you write to them after that, they stay in your chats.";
 "offer_saved" = "Your offer is saved, not sent yet";
@@ -319,8 +313,6 @@
 "perm_note" = "Notifications";
 "perm_note_b" = "To alert you to messages when another app is open.";
 "perm_title" = "What the phone will ask";
-"person_many" = "%1$@ people";
-"person_one" = "1 person";
 "ph_conn" = "Connecting";
 "ph_none" = "No server added yet";
 "ph_nowifi" = "Wi‑Fi is not connected";
@@ -363,16 +355,13 @@
 "record_phone" = "Each connection: the time, the IP and MAC address, and the phone's model, system and app version.";
 "record_title" = "This server keeps a record";
 "record_video" = "Record a video";
-"record_who" = "The owner of this server keeps a record of its members for %1$@ days.";
 "record_yes" = "Agree and go on";
 "recorded" = "This server records calls";
 "refuse" = "Refuse";
 "relay" = "Relay messages for others";
 "relay_b" = "Your phone passes neighbors’ messages between Bluetooth and the home computer and cannot read private ones. It uses more battery.";
-"request_limit" = "Only the first %1$@ messages are kept until you answer.";
 "requests" = "Message requests";
 "requests_b" = "Somebody new wrote to you";
-"requests_full" = "The list was full, and %1$@ requests from people new to this phone were dropped. Answer some to make room.";
 "requests_none" = "No requests";
 "requests_note" = "Nobody is told whether you accept, refuse or block. A request is deleted after 30 days.";
 "resend" = "Send again";
@@ -472,7 +461,6 @@
 "voice_paused" = "Voice paused";
 "w_expired" = "Seven days passed without the recipient getting it, so your phone stopped sending it.";
 "w_file" = "“Received” means the message arrived. It does not mean that the file was downloaded.";
-"w_keep" = "Kept for %1$@ days. If it is not received by then, send it again.";
 "w_near" = "Taken by a nearby phone to deliver";
 "w_not_yet" = "Not received yet";
 "w_phone" = "Saved on your phone";
@@ -574,7 +562,7 @@
 "link_show_b" = "You scan or type it on the other device.";
 "link_six" = "Six digits";
 "link_there_has" = "On your other device open “My devices” or “My account”, then “Link a device”. Both have to be on the same home computer.";
-"link_there_new" = "On the new phone choose “I have an account on another device”, on a new computer “Link it to my account”. Both have to be on the same home computer.";
+"link_there_new" = "On the new phone choose “I have an account on another device”, on a new computer “Yes, on another device”. Both have to be on the same home computer.";
 "link_type" = "Type the code of the other device";
 "link_type_b" = "8 letters and digits";
 "link_wait_other" = "Waiting for the other device…";
@@ -686,3 +674,5 @@
 "rep_see" = "See";
 "rep_draft_now" = "Your report can go to “%@” now.";
 "close" = "Close";
+"language" = "Language";
+"language_b" = "Opens the page of this app in the phone’s settings.";

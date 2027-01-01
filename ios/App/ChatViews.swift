@@ -242,7 +242,7 @@ struct MessageView: View {
                     Text(tr("w_expired")).font(.text)
                     Button(tr("resend")) { m.node.resend(key); m.path.removeLast() }.buttonStyle(PrimaryButton())
                 } else if x.status != .delivered {
-                    Text(tr("w_keep", String(m.state.keepDays))).font(.second).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                    Text(tr("w_keep", Int(m.state.keepDays))).font(.second).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
                 }
                 if x.kind == .file { Text(tr("w_file")).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Text(tr("w_read")).font(.small).foregroundStyle(Color(.inkSoft))

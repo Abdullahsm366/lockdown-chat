@@ -345,7 +345,7 @@ final class Node {
         case .none: if h.isFinal { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.help + h.id]) }
         case .sound: note(h.id, headline(h), body, h.id, sound: true)
         // Many silent ones stay one line with a count
-        case .silent: if !foreground { quiet += 1; note("quiet", quiet == 1 ? headline(h) : tr("help_more", String(quiet)), quiet == 1 ? body : headline(h), quiet == 1 ? h.id : "", sound: false) }
+        case .silent: if !foreground { quiet += 1; note("quiet", quiet == 1 ? headline(h) : tr("help_more", quiet), quiet == 1 ? body : headline(h), quiet == 1 ? h.id : "", sound: false) }
         }
     }
     private func offered(_ h: Help, _ from: String, _ a: Alarm) {

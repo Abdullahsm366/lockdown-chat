@@ -8,7 +8,7 @@ struct RequestsView: View {
         let all = m.state.requests
         SubPage(title: tr("requests")) {
             Text(tr("requests_note")).font(.second).foregroundStyle(Color(.inkSoft))
-            if m.state.dropped > 0 { Notice(title: tr("requests_full", String(m.state.dropped)), text: "").clipShape(.rect(cornerRadius: 12)) }
+            if m.state.dropped > 0 { Notice(title: tr("requests_full", m.state.dropped), text: "").clipShape(.rect(cornerRadius: 12)) }
             if all.isEmpty { Text(tr("requests_none")).font(.text) }
             ForEach(all) { r in
                 VStack(alignment: .leading, spacing: 10) {
@@ -17,7 +17,7 @@ struct RequestsView: View {
                     // Anyone can take the name of someone I know
                     if let n = r.name, m.state.chats.contains(where: { $0.id != r.id && $0.name?.compare(n, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) == .orderedSame }) { Text(tr("same_name", n)).font(.strong).foregroundStyle(Color(.danger)) }
                     ForEach(r.messages) { x in Text(verbatim: words(x)).font(.text).lineLimit(8).frame(maxWidth: .infinity, alignment: .leading) }
-                    if r.messages.count >= Store.requestEach { Text(tr("request_limit", String(Store.requestEach))).font(.small).foregroundStyle(Color(.inkSoft)) }
+                    if r.messages.count >= Store.requestEach { Text(tr("request_limit", Store.requestEach)).font(.small).foregroundStyle(Color(.inkSoft)) }
                     Button(tr("accept")) { m.node.accept(r.id); m.path = [.chat(r.id)] }.buttonStyle(PrimaryButton()).accessibilityIdentifier("acceptRequest")
                     HStack(spacing: 12) {
                         Button(tr("refuse")) { m.node.refuse(r.id) }.buttonStyle(QuietButton())
@@ -72,7 +72,7 @@ struct CallsView: View {
         }.task(id: m.state.revision) { all = await m.node.read({ $0.callLog() }, fallback: all) }
     }
     private func sub(_ c: CallRow) -> String {
-        let when = Date(timeIntervalSince1970: Double(c.time) / 1000).formatted(date: .abbreviated, time: .shortened)
+        let when = Date(timeIntervalSince1970: Double(c.time) / 1000).shown(.abbreviated, .shortened)
         let what = tr("log_\(c.outgoing ? "out" : "in")_\(c.result.rawValue)")
         return [what, c.result == .answered ? minutes(c.seconds * 1000) : nil, when].compactMap { $0 }.joined(separator: " · ")
     }
@@ -83,7 +83,7 @@ struct RecordText: View {
     let server: String, days: Int
     var body: some View {
         Text(verbatim: "\u{2068}\(server)\u{2069}").font(.heading)
-        Text(tr("record_who", String(days))).font(.text)
+        Text(tr("record_who", Int(days))).font(.text)
         ForEach(["record_calls", "record_phone", "record_not", "record_near"], id: \.self) { k in Text(tr(k)).font(.text) }
     }
 }

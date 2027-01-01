@@ -6,7 +6,7 @@ func sizeOf(_ n: Int64) -> String {
     if n < 1024 { return tr("size_b", String(n)) }
     if n < 1 << 20 { return tr("size_kb", String(n / 1024)) }
     let mb = Double(n) / 1_048_576
-    return tr("size_mb", mb.formatted(.number.precision(.fractionLength(0...1))))
+    return tr("size_mb", mb.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale)))
 }
 
 /// Shows what will be sent. Nothing leaves before the button.

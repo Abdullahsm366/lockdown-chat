@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>person_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>%ld personne</string>
+			<key>many</key><string>%ld personnes</string>
+			<key>other</key><string>%ld personnes</string>
+		</dict>
+	</dict>
+	<key>help_copied</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Copiée sur %ld ordinateur du quartier</string>
+			<key>many</key><string>Copiée sur %ld ordinateurs du quartier</string>
+			<key>other</key><string>Copiée sur %ld ordinateurs du quartier</string>
+		</dict>
+	</dict>
+	<key>help_more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>%ld nouvelle demande</string>
+			<key>many</key><string>%ld nouvelles demandes</string>
+			<key>other</key><string>%ld nouvelles demandes</string>
+		</dict>
+	</dict>
+	<key>offer_in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Dans %ld minute</string>
+			<key>many</key><string>Dans %ld minutes</string>
+			<key>other</key><string>Dans %ld minutes</string>
+		</dict>
+	</dict>
+	<key>minutes_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>%ld min</string>
+			<key>many</key><string>%ld min</string>
+			<key>other</key><string>%ld min</string>
+		</dict>
+	</dict>
+	<key>record_who</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Le propriétaire de ce serveur garde un registre de ses membres pendant %ld jour.</string>
+			<key>many</key><string>Le propriétaire de ce serveur garde un registre de ses membres pendant %ld jours.</string>
+			<key>other</key><string>Le propriétaire de ce serveur garde un registre de ses membres pendant %ld jours.</string>
+		</dict>
+	</dict>
+	<key>requests_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>La liste était pleine, et %ld demande d’une personne nouvelle pour ce téléphone a été supprimée. Répondez à certaines pour faire de la place.</string>
+			<key>many</key><string>La liste était pleine, et %ld demandes de personnes nouvelles pour ce téléphone ont été supprimées. Répondez à certaines pour faire de la place.</string>
+			<key>other</key><string>La liste était pleine, et %ld demandes de personnes nouvelles pour ce téléphone ont été supprimées. Répondez à certaines pour faire de la place.</string>
+		</dict>
+	</dict>
+	<key>request_limit</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Seul le premier message est gardé jusqu’à votre réponse.</string>
+			<key>many</key><string>Seuls les %ld premiers messages sont gardés jusqu’à votre réponse.</string>
+			<key>other</key><string>Seuls les %ld premiers messages sont gardés jusqu’à votre réponse.</string>
+		</dict>
+	</dict>
+	<key>w_keep</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Gardé %ld jour. S’il n’est pas reçu d’ici là, renvoyez-le.</string>
+			<key>many</key><string>Gardé %ld jours. S’il n’est pas reçu d’ici là, renvoyez-le.</string>
+			<key>other</key><string>Gardé %ld jours. S’il n’est pas reçu d’ici là, renvoyez-le.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

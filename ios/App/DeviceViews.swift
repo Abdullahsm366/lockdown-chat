@@ -34,7 +34,7 @@ struct Warning: View {
     var body: some View { Text(text).font(.strong).foregroundStyle(Tint.warnText).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Tint.warnBg, in: .rect(cornerRadius: 12)) }
 }
 
-private func day(_ ms: Int64) -> String { Date(timeIntervalSince1970: Double(ms) / 1000).formatted(date: .abbreviated, time: .shortened) }
+private func day(_ ms: Int64) -> String { Date(timeIntervalSince1970: Double(ms) / 1000).shown(.abbreviated, .shortened) }
 private func called(_ name: String?, _ id: String) -> String { name.flatMap { $0.isEmpty ? nil : $0 } ?? tr("dev_noname", String(id.prefix(6))) }
 
 /// The devices of the account.

@@ -24,7 +24,7 @@ func heading(_ h: Help) -> String {
     guard let n = h.people else { return h.kind.name }
     return "\(h.kind.name), \(people(n))"
 }
-private func people(_ n: Int) -> String { n == 1 ? tr("person_one") : tr("person_many", String(n)) }
+private func people(_ n: Int) -> String { tr("person_n", n) }
 
 private struct KindIcon: View {
     let kind: Help.Kind, size: CGFloat
@@ -45,7 +45,7 @@ extension NodeState {
         case .unconfirmed: return mine ? (tr("help_arrived"), tr("help_coming_mine")) : (tr("help_unconfirmed"), tr("help_dont_wait"))
         case .noNews: return mine ? (tr("help_still"), tr("help_no_promise")) : (tr("help_no_news", clock(h.created)), tr("help_no_news_b"))
         default:
-            if mine { return (h.computers == 0 ? tr("help_sent") : h.computers == 1 ? tr("help_copied_one") : tr("help_copied", String(h.computers)), tr("help_no_promise")) }
+            if mine { return (h.computers == 0 ? tr("help_sent") : tr("help_copied", h.computers), tr("help_no_promise")) }
             return (tr(h.kind == .general ? "help_no_answer" : "help_nobody"), tr("help_dont_wait"))
         }
     }
@@ -264,7 +264,7 @@ private struct ClockSheet: View {
     var body: some View {
         Sheet(title: tr(known == nil ? "clock_ask" : "clock_other")) {
             Text(tr(known == nil ? "clock_ask_b" : "clock_other_b")).font(.text)
-            if let known { Text(known.formatted(date: .complete, time: .shortened)).font(.heading) } else { DatePicker(tr("clock_date"), selection: $time).datePickerStyle(.graphical) }
+            if let known { Text(known.shown(.complete, .shortened)).font(.heading) } else { DatePicker(tr("clock_date"), selection: $time).datePickerStyle(.graphical) }
             Button(tr("clock_publish")) { go(Int64((known ?? time).timeIntervalSince1970 * 1000)); dismiss() }.buttonStyle(RedButton())
             Button(tr("cancel")) { dismiss() }.buttonStyle(QuietButton())
         }
@@ -315,14 +315,14 @@ struct HelpPage: View {
         if !mine { Text(verbatim: "\(tr("help_by", s.names[h.owner] ?? tr("no_card"))) · \(clock(h.created))\(s.helps.first { $0.id == h.id }?.isNew == true ? " · \(tr("help_new"))" : "")\(blocked ? " · \(tr("blocked_hint"))" : "")").font(.second).foregroundStyle(Color(.inkSoft)) }
         VStack(alignment: .leading, spacing: 4) { Text(w.title).font(.strong); Text(w.sub).font(.second) }
             .foregroundStyle(calm ? Color(.ink) : Tint.medicalText).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(calm ? Color(.surfaceRaised) : Tint.medicalBg, in: .rect(cornerRadius: 12)).accessibilityElement(children: .combine).accessibilityIdentifier("helpState")
-        if let t = s.helpTime, mine, !h.isFinal { Notice(title: tr("clock_used", Date(timeIntervalSince1970: Double(t) / 1000).formatted(date: .abbreviated, time: .shortened)), text: "").clipShape(.rect(cornerRadius: 12)) }
-        if let e = h.offered { Text(e > 0 ? "\(tr(h.offerSent ? "offer_sent" : "offer_saved")) · \(tr("offer_in", String(e)))" : tr(h.offerSent ? "offer_sent" : "offer_saved")).font(.strong).accessibilityIdentifier("offerState") }
+        if let t = s.helpTime, mine, !h.isFinal { Notice(title: tr("clock_used", Date(timeIntervalSince1970: Double(t) / 1000).shown(.abbreviated, .shortened)), text: "").clipShape(.rect(cornerRadius: 12)) }
+        if let e = h.offered { Text(e > 0 ? "\(tr(h.offerSent ? "offer_sent" : "offer_saved")) · \(tr("offer_in", e))" : tr(h.offerSent ? "offer_sent" : "offer_saved")).font(.strong).accessibilityIdentifier("offerState") }
         if mine {
             Text(tr(offers.isEmpty ? "offers_none" : "offers")).font(.heading)
             ForEach(offers) { o in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(o.name ?? tr("unknown_person")).font(.heading)
-                    Text(verbatim: [o.minutes.map { tr("offer_in", String($0)) } ?? tr("offer_can"), o.text.isEmpty ? nil : "\u{2068}\(o.text)\u{2069}"].compactMap { $0 }.joined(separator: ". ")).font(.second)
+                    Text(verbatim: [o.minutes.map { tr("offer_in", $0) } ?? tr("offer_can"), o.text.isEmpty ? nil : "\u{2068}\(o.text)\u{2069}"].compactMap { $0 }.joined(separator: ". ")).font(.second)
                     if o.isNew { Text(tr("help_new")).font(.small).foregroundStyle(Color(.inkSoft)) }
                     HStack(spacing: 8) {
                         Button(tr("message")) { m.path.append(.chat(o.sender)) }.buttonStyle(QuietButton()).accessibilityIdentifier("messageHelper")
@@ -365,7 +365,7 @@ private struct OfferSheet: View {
     @State private var text = ""
     var body: some View {
         Sheet(title: tr("offer_when")) {
-            HStack(spacing: 8) { ForEach([10, 30, 60], id: \.self) { n in Chip(text: tr("minutes_n", String(n)), on: minutes == n) { minutes = n } } }
+            HStack(spacing: 8) { ForEach([10, 30, 60], id: \.self) { n in Chip(text: tr("minutes_n", n), on: minutes == n) { minutes = n } } }
             Chip(text: tr("not_sure"), on: minutes == nil) { minutes = nil }
             TextField(tr("offer_words"), text: $text).modifier(Field()).onChange(of: text) { if text.count > 200 { text = String(text.prefix(200)) } }
             Text(tr("offer_private") + " " + tr("offer_until")).font(.second).foregroundStyle(Color(.inkSoft))

@@ -185,7 +185,7 @@ struct LockSettingsView: View {
                 Prove { proved = true }
             } else {
                 Text(tr("lock_after")).font(.strong)
-                Picker(tr("lock_after"), selection: Binding(get: { m.lock.delay }, set: { m.setDelay($0) })) { ForEach(AppLock.delays, id: \.self) { Text($0 == 0 ? tr("lock_now") : tr("lock_min", String($0))).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("lockAfter")
+                Picker(tr("lock_after"), selection: Binding(get: { m.lock.delay }, set: { m.setDelay($0) })) { ForEach(AppLock.delays, id: \.self) { Text($0 == 0 ? tr("lock_now") : tr("minutes_n", Int($0))).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("lockAfter")
                 Text(tr("lock_after_b")).font(.second).foregroundStyle(Color(.inkSoft))
                 if let n = Face.name { Switcher(title: tr("lock_face", n), sub: tr("lock_face_b"), on: Binding(get: { m.lock.usesFace }, set: { on in Task { await m.setFace(on) } })) }
                 if changing { choose("lock_save") } else { Button(tr("lock_change")) { changing = true }.buttonStyle(QuietButton()) }

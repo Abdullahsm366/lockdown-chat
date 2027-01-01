@@ -160,7 +160,7 @@ struct VoiceRow: View {
                     if fresh { Text(tr("not_heard")).font(.small).foregroundStyle(Color(.accent)) }
                 }
             }
-            if on { Button { v.faster() } label: { Text(verbatim: "\(v.speed.formatted())×").font(.strong).frame(width: 48, height: 44) }.buttonStyle(.plain).accessibilityLabel(tr("speed")) }
+            if on { Button { v.faster() } label: { Text(verbatim: "\(v.speed.formatted(.number.locale(appLocale)))×").font(.strong).frame(width: 48, height: 44) }.buttonStyle(.plain).accessibilityLabel(tr("speed")) }
         }.frame(width: 230)
     }
 }

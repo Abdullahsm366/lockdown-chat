@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>person_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>%ld person</string>
+			<key>other</key><string>%ld people</string>
+		</dict>
+	</dict>
+	<key>help_copied</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Copied to %ld computer in the neighborhood</string>
+			<key>other</key><string>Copied to %ld computers in the neighborhood</string>
+		</dict>
+	</dict>
+	<key>help_more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>%ld new request</string>
+			<key>other</key><string>%ld new requests</string>
+		</dict>
+	</dict>
+	<key>offer_in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>In %ld minute</string>
+			<key>other</key><string>In %ld minutes</string>
+		</dict>
+	</dict>
+	<key>minutes_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>other</key><string>%ld min</string>
+		</dict>
+	</dict>
+	<key>record_who</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>The owner of this server keeps a record of its members for %ld day.</string>
+			<key>other</key><string>The owner of this server keeps a record of its members for %ld days.</string>
+		</dict>
+	</dict>
+	<key>requests_full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>The list was full, and %ld request from a person new to this phone was dropped. Answer some to make room.</string>
+			<key>other</key><string>The list was full, and %ld requests from people new to this phone were dropped. Answer some to make room.</string>
+		</dict>
+	</dict>
+	<key>request_limit</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Only the first %ld message is kept until you answer.</string>
+			<key>other</key><string>Only the first %ld messages are kept until you answer.</string>
+		</dict>
+	</dict>
+	<key>w_keep</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key><string>ld</string>
+			<key>one</key><string>Kept for %ld day. If it is not received by then, send it again.</string>
+			<key>other</key><string>Kept for %ld days. If it is not received by then, send it again.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

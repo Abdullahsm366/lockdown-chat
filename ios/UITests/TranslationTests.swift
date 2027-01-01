@@ -1,0 +1,37 @@
+import XCTest
+
+/// The pages once more in every other language of the app, after ServerFlowTests has filled them. Pictures show what does not fit.
+final class TranslationTests: XCTestCase {
+    private let app = XCUIApplication()
+    override func setUp() { continueAfterFailure = true }
+
+    private func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 1)
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    private func pages(_ language: String, _ region: String) {
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        app.launch()
+        let tabs = app.tabBars.buttons
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        let names = (0..<tabs.count).map { tabs.element(boundBy: $0).label }
+        for english in ["Chats", "Requests", "Settings"] { XCTAssertFalse(names.contains { $0.hasPrefix(english) }, "\(language): \(names)") }
+        for i in 0..<tabs.count { tabs.element(boundBy: i).tap(); shot("\(language)-tab\(i + 1)") }
+        // The settings are open now
+        app.swipeUp(); shot("\(language)-settings-2"); app.swipeUp(); shot("\(language)-settings-3")
+        for _ in 0..<4 where !app.buttons["language"].isHittable { app.swipeDown() }
+        XCTAssertTrue(app.buttons["language"].exists)
+        for (id, name) in [("devices", "devices"), ("lock", "lock"), ("reports", "reports")] {
+            for _ in 0..<4 where !app.buttons[id].isHittable { app.swipeUp() }
+            for _ in 0..<6 where !app.buttons[id].isHittable { app.swipeDown() }
+            guard app.buttons[id].isHittable else { XCTFail("\(language): \(id)"); continue }
+            app.buttons[id].tap(); shot("\(language)-\(name)")
+            app.navigationBars.buttons.firstMatch.exists ? app.navigationBars.buttons.firstMatch.tap() : app.buttons.firstMatch.tap()
+        }
+        app.terminate()
+    }
+
+    func testArabic() { pages("ar", "SA") }
+    func testFrench() { pages("fr", "FR") }
+}

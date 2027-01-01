@@ -1,0 +1,7 @@
+"NSLocalNetworkUsageDescription" = "Pour trouver l’ordinateur de la maison et les autres téléphones de votre Wi-Fi, et échanger des messages avec eux.";
+"NSBluetoothAlwaysUsageDescription" = "Pour trouver les personnes autour de vous qui utilisent l’application et échanger des messages avec elles.";
+"NSFaceIDUsageDescription" = "Pour ouvrir l’application avec votre visage, si vous l’activez dans son verrouillage.";
+"NSCameraUsageDescription" = "Pour scanner le code de l’ordinateur de la maison, pour les appels vidéo, et pour prendre les photos et vidéos que vous choisissez d’envoyer.";
+"NSMicrophoneUsageDescription" = "Pour les appels et les messages vocaux, et pour le son des vidéos que vous filmez ici.";
+"NSLocationWhenInUseUsageDescription" = "Pour ajouter votre position à une demande d’aide, seulement quand vous touchez le bouton prévu. Tout le réseau peut la voir.";
+"NSPhotoLibraryAddUsageDescription" = "Pour enregistrer une photo ou une vidéo que vous avez reçue, quand vous le demandez.";

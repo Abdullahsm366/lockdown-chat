@@ -199,6 +199,9 @@ struct SettingsView: View {
                 if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }
                 if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                if Bundle.main.localizations.filter({ $0 != "Base" }).count > 1 {
+                    Button("\(tr("language")): \(appLocale.localizedString(forIdentifier: appLocale.language.minimalIdentifier) ?? "")", action: openSettings).buttonStyle(QuietButton()).accessibilityIdentifier("language").accessibilityHint(tr("language_b"))
+                }
                 Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton())
                 Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton())
                 Button(tr("terms")) { m.path.append(.legal("terms")) }.buttonStyle(QuietButton())

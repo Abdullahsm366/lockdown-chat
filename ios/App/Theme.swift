@@ -173,7 +173,7 @@ struct Stars: View {
 
 func clock(_ ms: Int64) -> String {
     let d = Date(timeIntervalSince1970: Double(ms) / 1000)
-    return Calendar.current.isDateInToday(d) ? d.formatted(date: .omitted, time: .shortened) : d.formatted(date: .numeric, time: .omitted)
+    return Calendar.current.isDateInToday(d) ? d.shown(.omitted, .shortened) : d.shown(.numeric, .omitted)
 }
 
 @MainActor func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
