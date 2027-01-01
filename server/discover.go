@@ -143,6 +143,7 @@ func (d *Discovery) Again() {
 	srv, err := d.register()
 	if err != nil {
 		log.Print("discovery: ", err)
+		problem("error", "discovery.answer", err)
 		return
 	}
 	d.srv = srv

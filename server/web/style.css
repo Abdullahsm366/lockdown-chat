@@ -304,3 +304,11 @@ dialog .chip { background: var(--bg); }
 #gate .foot2 { text-align: center; font-size: 13px; color: var(--ink-soft); }
 @media (max-width: 800px) { .lockPanel .way > summary b { width: auto; } }
 #gate button:disabled { opacity: .5; }
+.exact { margin: 0; padding: 10px 12px; max-height: 38vh; overflow: auto; border-radius: 10px; background: var(--bg); font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; unicode-bidi: isolate; }
+.said { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }
+#repBox { grid-column: 1 / -1; }
+#repBox > select { max-width: 340px; }
+#repList { list-style: none; margin: 0; padding: 0; }
+#repList .way > :not(summary) { margin: 0 14px 8px; }
+#repList .way > small { display: block; overflow-wrap: anywhere; }
+#repBox .choice small { display: block; }

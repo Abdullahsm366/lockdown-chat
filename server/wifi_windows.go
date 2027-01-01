@@ -295,6 +295,7 @@ func wlanScan() (wifiList, error) {
 		// Newer Windows treats nearby networks as a location, and asks the owner once.
 		if err := askWifiAccess(); err != nil {
 			log.Print("wifi access: ", err)
+			problem("error", "wifi.access", err)
 		}
 	}
 	// Windows asks drivers to finish a scan within 4 seconds, but the first one after a quiet time

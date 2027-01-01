@@ -244,7 +244,9 @@ function nav(v) {
 }
 function banner() {
   const s = S.server, out = [];
+  if (S.report.crash && !S.call && !S.urgent) out.push(h`<div class="halt"><span class="grow">${t("Lockdown Chat stopped by an error last time.")}</span><button data-do="report">${t("See the report")}</button><button class="txt" data-do="reportlater">${t("Not now")}</button></div>`);
   if (S.old) out.push(h`<div class="halt"><span class="grow">${t("The messages have a program of their own now, Lockdown Chat, in the file lockdown-chat-windows.zip. Extract it and start it once on this computer, and it takes over your account and your messages.")}</span></div>`);
+  if (S.report.draft && S.report.server && !S.call && !S.urgent) out.push(h`<div class="halt"><span class="grow">${t("Your saved report can be sent now.")}</span><button data-do="report">${t("See the report")}</button></div>`);
   if (S.newer) out.push(h`<div class="halt"><span class="grow">${t("A new version is on this computer.")}</span><button data-do="restart">${t("Start it now")}</button></div>`);
   const up = S.update || {};
   if (up.version && !S.newer) out.push(h`<div class="halt"><span class="grow">${up.failed === up.version ? t("Version {0} did not start on this computer, so the earlier version was put back.", up.failed) : t("Version {0} is ready to install. This computer runs {1}.", up.version, S.version)}</span><button data-do="update" ${up.busy ? "disabled" : ""}>${up.busy ? t("Updating…") : up.failed === up.version ? t("Try again") : t("Update")}</button></div>`);
@@ -584,16 +586,54 @@ ${row("hd", t("Hidden mode"), t("Your name is not on the radar or in the list of
 ${barred.length ? h`<section class="stack"><h2>${t("Blocked and refused")}</h2>${barred.map((p) => h`<div class="way"><div class="grow"><b>${nameOf(p.id, p.name)}</b><small>${p.bar === "blocked" ? t("blocked") : t("refused")}</small></div><button data-ask="unbar" data-id="${p.id}">${t("Undo")}</button></div>`)}</section>` : ""}
 <section class="stack"><h2>${t("This computer")}</h2>${S.old && !S.both ? h`<div class="way"><div class="grow"><b>${t("Also a server for the house")}</b><small>${t("Everyone connects to it, and it delivers their messages.")}</small></div><button data-do="server">${t("Start the server")}</button></div>` : ""}${S.system === "Windows" ? row("au", t("Start with Windows"), t("So that messages arrive while the browser is closed."), "start", S.start) : ""}
 ${window.Notification && Notification.permission !== "granted" ? h`<div class="way"><div class="grow"><b>${t("Notices from the browser")}</b><small>${Notification.permission === "denied" ? t("The browser blocks them. Allow them in its settings for this page.") : t("They show messages and calls for help while this page is in the background.")}</small></div>${Notification.permission === "denied" ? "" : h`<button data-do="notices">${t("Allow")}</button>`}</div>` : ""}
+${reportPart()}
 <div class="way"><div class="grow"><b>${t("Close the program")}</b><small>${t("Nothing arrives until you open it again.")}</small></div><button class="del" data-do="quit">${t("Close it")}</button></div>
 <div class="way"><div class="grow"><b id="lg">${t("Language")}</b></div><select class="lang short" aria-labelledby="lg" id="lang2"></select></div></section><small>${t("Version {0}", S.version)}</small></div>`);
   const pick = $("lang2");
   pick.closest(".way").hidden = LANGUAGE.all.length < 2;
   pick.replaceChildren(...LANGUAGE.all.map((x) => new Option(x.name, x.code, false, x.code === LANG)));
   pick.onchange = () => { document.cookie = `ldc_lang=${pick.value}; path=/; max-age=31536000; SameSite=Lax`; location.reload(); };
+  $("rmode").onchange = (e) => reportMode(e.target.value);
   $("whos").onchange = async (e) => { await act("who", { s: e.target.value }); refresh(); };
   if ($("after")) $("after").onchange = async (e) => { await sure(() => lock("after", { minutes: +e.target.value })); refresh(); };
   document.querySelector(".page").append($("foot").firstElementChild.cloneNode(true));
 }
+// ---- problem reports ----
+const REPORT_HOLDS = () => t("This report holds the error, the app version, and the model and system of this device. It holds no messages, names, keys, addresses or place. The owner of your server can read it. If they allow it and you leave the switch on, it goes on to the maker of Lockdown Chat at lockdown.chat.");
+const reportPart = () => h`<div class="way"><div class="grow"><b id="rl">${t("Problem reports")}</b><small>${t("Errors of this program, without your messages or names. They go to your server, and on to the maker of Lockdown Chat if its owner allows it.")}${S.report.wait ? h` <b>${t("Waiting to be sent: {0}", S.report.wait)}</b>${S.report.slow ? h` ${t("Your server takes only a few reports a day. This one is sent later by itself.")}` : ""}` : ""}</small>${S.report.sent?.length ? h`<details><summary>${t("Sent reports")}</summary><small>${t("With this number you can ask for a report to be deleted from the website.")}</small>${[...S.report.sent].reverse().map((x) => h`<small class="ltr">${x.day} · ${iso(x.name)} · ${x.id}</small>${x.no ? h`<small>${t("Not accepted by the server")}</small>` : ""}`)}</details>` : ""}</div><select id="rmode" class="short" aria-labelledby="rl">${[["ask", t("Ask me")], ["auto", t("Send automatically")], ["off", t("Do not send")]].map(([v, n]) => h`<option value="${v}" ${S.report.mode === v ? raw("selected") : ""}>${n}</option>`)}</select><button data-do="report">${t("Report a problem")}</button></div>`;
+const siteSwitch = (on) => h`<label class="row"><input type="checkbox" id="rsite" ${on ? raw("checked") : ""}> <span>${t("May also go to the project's website")}</span></label>`;
+const NO_REPORTS = () => S.server.on ? t("This server cannot take reports yet, because it needs an update.") : t("You are not connected to a server now.");
+async function reportMode(mode) {
+  const s = S.report.server;
+  if (mode !== "auto") await act("report.mode", { s: mode });
+  else if (!s) toast(NO_REPORTS());
+  else await ask(t("Send reports automatically?"), h`<p>${REPORT_HOLDS()}</p><p>${t("At most one a day, without a note, and only to {0}.", iso(s.name))}</p>${siteSwitch(S.report.site)}`, t("Send automatically"), () => api("report.mode", { s: "auto", key: s.id, on: $("rsite").checked }));
+  refresh();
+}
+async function showReport() {
+  let d;
+  try { d = await api("report.new"); S = await api("state"); } catch (e) { return fail(e); }
+  const s = S.report.server, r = d.report; // without a server that can be named it is only saved, and shown again later
+  const clean = (x) => [...x.replace(/(?!\n)\p{Cc}|(?![\u200c\u200d])\p{Cf}/gu, "").trim()].slice(0, 500).join("");
+  const shown = () => { const note = clean($("rnote").value); $("rtext").textContent = JSON.stringify({ ...r, note: note || undefined }, null, 1); };
+  const sent = ask(t("Report a problem"), h`<p>${REPORT_HOLDS()}</p><p class="note w">${!s ? h`${NO_REPORTS()} ${t("The report is saved here. It is shown to you again when a server can take it, and nothing is sent before you agree.")}` : s.site ? t("It goes to {0}.", iso(s.name)) : t("It goes to {0}. The owner of this server does not pass reports on to the website now.", iso(s.name))}</p><label for="rnote">${t("What happened? (optional)")} <small>${t("Do not write names or addresses here")}</small></label><textarea id="rnote" maxlength="1000" rows="3" dir="auto">${d.note}</textarea><label for="rtext">${t("This is exactly what is sent")}</label><pre id="rtext" class="ltr report" tabindex="0"></pre>${siteSwitch(d.site)}<button type="button" class="del" id="rdrop">${t("Delete the report")}</button>`, s ? t("Send") : t("Save"), () => api(s ? "report.send" : "report.save", { id: r.id, key: s?.id, text: clean($("rnote").value), on: $("rsite").checked }));
+  $("rnote").oninput = shown; shown();
+  $("rdrop").onclick = async () => { closeAsk(); if (await act("report.drop", { id: r.id })) toast(t("The report was deleted.")); refresh(); };
+  if (await sent) toast(s ? t("Thank you. The report goes to {0} as soon as it can take it.", iso(s.name)) : t("The report is saved on this computer."));
+  await act("report.later");
+  refresh();
+}
+// An error of this page itself: only its kind, the file and the line go to the program, never the text.
+let told = 0;
+function pageError(e, file = "", line = 0) {
+  if (!session || gone || lockShown || told >= 20) return;
+  told++;
+  const at = file ? [file, line] : (/\/([a-z0-9]+\.js):(\d+)/.exec(e?.stack || "") || []).slice(1);
+  fetch("/u/api/problem", { method: "POST", body: JSON.stringify({ name: /^[A-Za-z]{1,60}$/.test(e?.name || "") ? e.name : "", page: String(at[0] || "").split(/[?#]/)[0].split("/").pop(), n: +at[1] || 0 }), headers: { "X-LDC-User": session, "X-LDC-Key": lockKey, "X-LDC-Admin": "1" } }).catch(() => {});
+}
+addEventListener("error", (e) => pageError(e.error, e.filename, e.lineno));
+addEventListener("unhandledrejection", (e) => { if (!(e.reason instanceof Refused)) pageError(e.reason instanceof Error ? e.reason : null); });
+
 async function showCode() {
   let code = "";
   try { await sure(async () => { code = (await api("code")).code; }); } catch (e) { return fail(e); }
@@ -668,6 +708,7 @@ const DO = {
     const up = S.update;
     if (await ask(t("Update to version {0}", up.version), h`${up.notes ? h`<p class="lines">${up.notes}</p>` : ""}<p>${t("The program fetches it from the server, checks its signature, closes and opens again in a new tab. Your messages stay. If the new version does not start, the present one comes back.")}</p>`, t("Update"), () => api("update"))) { gone = true; step(t("Updating…"), h`<p class="mid">${t("The program opens again in a new tab. You can close this one.")}</p>`); }
   },
+  report: showReport, reportlater: async () => { await act("report.later"); refresh(); },
   server: () => ask(t("Also a server for the house?"), h`<p>${t("The control page of the server opens in a new tab. The computer has to stay on for the others.")}</p>`, t("Start the server"), () => api("server", { on: true })).then(refresh),
   restart: () => act("restart"), code: showCode, name: askName, chats: () => go("chats"), servers: () => go("join"), link: () => { linkUse = "link"; linkShown = ""; go("link"); }, merge: () => { linkUse = "merge"; linkGoes = null; linkShown = ""; go("link"); }, locknow: lockNow,
   retry: async () => { asked = ""; await act("use", { id: S.server.id }); if (S.server.err === "bad_code") { const c = near.find((s) => s.id === S.server.id); if (!c) await loadNear(); const s = near.find((x) => x.id === S.server.id); if (s) return joinOne({ ...s, known: false, join: "code" }); return typeAddress(); } refresh(); },

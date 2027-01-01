@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	version = "0.12.0"
+	version = "0.13.0"
 	author  = "Abdullah sm" // shown at the foot of the pages
 )
 
@@ -49,6 +49,10 @@ var next interface{ Do() error }
 
 func main() {
 	err := run()
+	if err != nil {
+		problem("error", "program.start", err)
+	}
+	flushProblems()
 	if err == nil && next != nil {
 		err = next.Do()
 	}
@@ -107,6 +111,7 @@ func run() error {
 	} else if also {
 		if err := spawnSelf("-mode", "user", "-no-browser"); err != nil {
 			log.Print("messages: ", err)
+			problem("error", "program.messages", err)
 		}
 	}
 	if !own {
@@ -132,11 +137,15 @@ func run() error {
 		}
 		return nil
 	}
+	// Only now, because until the data is open a running server may own the files of the journal.
+	if perr := openProblems(*data); perr != nil {
+		log.Print("journal: ", perr)
+	}
 	if err != nil {
 		return err
 	}
 	defer st.Close()
-	if f, err := os.OpenFile(filepath.Join(*data, "server.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+	if f, err := keptLog(*data, "server.log"); err == nil {
 		defer f.Close()
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 		if !hasConsole {
@@ -206,6 +215,7 @@ func run() error {
 	if *mdns {
 		if err := app.mdns.Start(ctx); err != nil {
 			log.Print("discovery is off: ", err)
+			problem("error", "discovery.start", err)
 		}
 	}
 	go mesh.Run(ctx)
@@ -216,12 +226,14 @@ func run() error {
 		links.Go(func() {
 			if err := app.local.Run(ctx); err != nil {
 				log.Print("local name is off: ", err)
+				problem("error", "discovery.name", err)
 			}
 		})
 	}
 	links.Go(func() { bridge.Run(ctx) })
 	links.Go(func() { hub.record.Run(ctx.Done()) })
 	links.Go(func() { hub.radios.Run(ctx) })
+	links.Go(func() { hub.reports.Run(ctx) })
 
 	srv := &http.Server{Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	// Admin is loopback-only, so the app port serves just the public routes.
@@ -251,6 +263,7 @@ func run() error {
 			st.Seen(slices.Collect(maps.Keys(hub.People()))...)
 			if err := st.Sweep(time.Now()); err != nil {
 				log.Print("sweep: ", err)
+				problem("error", "store.sweep", err)
 			}
 		}
 	}()
@@ -259,6 +272,7 @@ func run() error {
 	time.AfterFunc(wellAfter, func() {
 		if err := st.Settle(); err != nil {
 			log.Print("old data: ", err)
+			problem("error", "store.settle", err)
 		}
 	})
 

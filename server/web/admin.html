@@ -44,6 +44,7 @@
   <p id="lost" class="warn" hidden>Lost contact with the server. If you stopped it, start the program again.</p>
   <p id="oops" class="warn" role="alert" hidden></p>
   <div id="moved" class="warn row" hidden><p class="grow" id="movedText"></p><button id="movedOk">Got it</button></div>
+  <div id="crashed" class="warn row" hidden><p class="grow">This server stopped by mistake earlier and was started again. You can send a report about it.</p><button id="crashSee">See the report</button><button id="crashNo">Not now</button></div>
   <p id="copy" class="warn" hidden></p>
   <p id="clock" class="warn" hidden></p>
 </div>
@@ -332,6 +333,17 @@
     <small>Anyone can copy a name, but not this number. Someone who joins without scanning the code can compare it with the one on their phone.</small>
     <small id="info"></small>
   </section>
+  <section class="panel stack" id="repBox">
+    <h2>Problem reports</h2>
+    <p>Errors that the apps of members and this server noted. A report holds no messages, names, keys, addresses or place.</p>
+    <ul id="repList" class="ways"></ul>
+    <div class="row"><button id="repNew">Report a problem</button><button id="repClear" class="danger" hidden>Delete all reports</button></div>
+    <label class="choice"><input type="checkbox" id="repSite"><span>Send reports to lockdown.chat when there is internet<small>This is the only time this program contacts the internet by itself. Your internet provider can then see that this home contacts lockdown.chat. lockdown.chat and Cloudflare, which carries the site, see your internet address, and Cloudflare could read the reports.</small></span></label>
+    <small id="repState" role="status"></small>
+    <label for="repOwn">Errors of this server</label>
+    <select id="repOwn"><option value="">Ask me</option><option value="auto">Send automatically</option><option value="off">Do not send</option></select>
+    <label class="choice"><input type="checkbox" id="repAlso"><span>Automatic reports may also go to the project's website</span></label>
+  </section>
 </section>
 </div>
 </main>
@@ -351,6 +363,15 @@
     </div>
   </details>
   <div class="row"><button id="print">Print as a poster</button><button id="moreClose" class="main">Done</button></div>
+</dialog>
+<dialog id="repDlg" class="stack">
+  <h2 id="repH"></h2>
+  <p id="repWhat">This report holds the error, the version of this program, and the model and system of this computer. It holds no messages, names, keys, addresses or place. If you leave the switch on, and allowed sending in the settings, it goes on to the maker of Lockdown Chat at lockdown.chat.</p>
+  <div id="repNoteBox"><label for="repNote">What happened? Do not write names or addresses here.</label><textarea id="repNote" rows="3" maxlength="1000"></textarea></div>
+  <p id="repSaid" class="said" hidden></p>
+  <pre id="repText" class="exact ltr" tabindex="0"></pre>
+  <label class="choice" id="repGoBox"><input type="checkbox" id="repGo" checked><span>May also go to the project's website</span></label>
+  <div class="row"><button id="repSend" class="main">Save the report</button><button id="repCopy">Copy</button><button id="repDrop" class="danger">Delete</button><button id="repClose">Close</button></div>
 </dialog>
 <dialog id="sureBox"><form id="sureForm" class="stack">
   <h2 id="sureH"></h2>

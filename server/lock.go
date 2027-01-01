@@ -107,6 +107,7 @@ func newLock(st *Store, record *Record) *Lock {
 	})
 	if err != nil { // stay locked: the recovery code opens it
 		log.Print("lock: ", err)
+		problem("error", "lock.save", err)
 		l.set = lockSet{On: true}
 	}
 	return l
@@ -271,6 +272,7 @@ func (l *Lock) wait() time.Duration {
 	next.Until = l.clock().Add(most).UnixMilli()
 	if err := l.save(next); err != nil {
 		log.Print("lock: ", err)
+		problem("error", "lock.save", err)
 		l.set = next
 	}
 	return most
@@ -675,6 +677,7 @@ func (a *App) lockAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	default:
 		log.Print("lock: ", err)
+		problem("error", "lock.save", err)
 		http.Error(w, "internal", http.StatusInternalServerError)
 	}
 }

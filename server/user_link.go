@@ -448,6 +448,7 @@ func (u *User) RunLan(ctx context.Context) {
 			copy(n.token[:], randomBytes(8))
 			if err := n.run(run); err != nil && run.Err() == nil {
 				log.Print("direct links: ", err)
+				problem("error", "lan.run", err)
 			}
 			cancel()
 			u.mu.Lock()
@@ -484,6 +485,7 @@ func (n *lan) run(ctx context.Context) error {
 	udp, err := reuseUDP(ctx, lanAsk)
 	if err != nil {
 		log.Print("direct links are found by name only: ", err)
+		problem("error", "lan.search", err)
 	} else {
 		defer udp.Close()
 		defer context.AfterFunc(ctx, func() { udp.Close() })()
@@ -799,6 +801,7 @@ func (u *User) RunRadio(ctx context.Context) {
 			cancel()
 			if !off {
 				log.Print("bluetooth: ", err)
+				problem("error", "bluetooth.run", err)
 				if crashes++; time.Since(start) > 10*time.Minute {
 					crashes = 1
 				}

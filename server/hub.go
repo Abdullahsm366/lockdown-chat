@@ -113,8 +113,9 @@ type conn struct {
 	many         atomic.Bool // the person has several devices
 	merged       atomic.Bool // this was an account of its own
 	dev          bool        // knows about them
-	link         bool        // may only use the meeting place
-	want         string      // the person it logged in for
+	tls          bool
+	link         bool   // may only use the meeting place
+	want         string // the person it logged in for
 	devsAfter    uint64
 	req          bool            // knows help requests
 	needV        uint64          // the state of the requests that it was last sent
@@ -196,31 +197,32 @@ func (b *bucket) takeN(n float64) bool {
 }
 
 type Hub struct {
-	st     *Store
-	mesh   *Mesh
-	bridge *Bridge // phones reached over Bluetooth
-	radios *Radios // LoRa and packet radio
-	record *Record
-	ways   map[string]map[string]wayOf // hidden person, then who they call
-	waysAt time.Time
-	mu     sync.Mutex
-	conns  map[string]*conn
-	door   map[*knock]bool
-	fails  map[string]*bucket // wrong codes and signatures, per IP
-	news   map[string]*bucket // new identities, per IP
-	rooms  map[string]*bucket // public room messages, per sender
-	sizes  map[string]*bucket // bytes of new envelopes, per sender
-	needs  map[string]*bucket // states of help requests, per sender and address
-	reach  chan struct{}      // a neighbour may have got a request from here
-	lists  map[string]*bucket // changes of lists of devices, per account
-	links  map[string]*bucket // tries at the meeting place, per address
-	meet   *meeting
-	shown  map[string]bool // the people whom the apps here know to be connected
-	clock  map[string]bool // recent senders: does their clock run more than a day ahead of ours?
+	st      *Store
+	mesh    *Mesh
+	bridge  *Bridge // phones reached over Bluetooth
+	radios  *Radios // LoRa and packet radio
+	record  *Record
+	reports *Reports
+	ways    map[string]map[string]wayOf // hidden person, then who they call
+	waysAt  time.Time
+	mu      sync.Mutex
+	conns   map[string]*conn
+	door    map[*knock]bool
+	fails   map[string]*bucket // wrong codes and signatures, per IP
+	news    map[string]*bucket // new identities, per IP
+	rooms   map[string]*bucket // public room messages, per sender
+	sizes   map[string]*bucket // bytes of new envelopes, per sender
+	needs   map[string]*bucket // states of help requests, per sender and address
+	reach   chan struct{}      // a neighbour may have got a request from here
+	lists   map[string]*bucket // changes of lists of devices, per account
+	links   map[string]*bucket // tries at the meeting place, per address
+	meet    *meeting
+	shown   map[string]bool // the people whom the apps here know to be connected
+	clock   map[string]bool // recent senders: does their clock run more than a day ahead of ours?
 }
 
 func newHub(st *Store) *Hub {
-	return &Hub{st: st, record: newRecord(st), ways: map[string]map[string]wayOf{}, conns: map[string]*conn{}, door: map[*knock]bool{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, needs: map[string]*bucket{}, reach: make(chan struct{}, 1), lists: map[string]*bucket{}, links: map[string]*bucket{}, meet: newMeeting(), shown: map[string]bool{}, clock: map[string]bool{}}
+	return &Hub{st: st, record: newRecord(st), reports: newReports(st), ways: map[string]map[string]wayOf{}, conns: map[string]*conn{}, door: map[*knock]bool{}, fails: map[string]*bucket{}, news: map[string]*bucket{}, rooms: map[string]*bucket{}, sizes: map[string]*bucket{}, needs: map[string]*bucket{}, reach: make(chan struct{}, 1), lists: map[string]*bucket{}, links: map[string]*bucket{}, meet: newMeeting(), shown: map[string]bool{}, clock: map[string]bool{}}
 }
 
 // knock is a connection that has not yet said who it is.
@@ -344,7 +346,7 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
-	c.cancel = cancel
+	c.cancel, c.tls = cancel, fp != ""
 	enter()
 	if c.link {
 		h.serveLink(ctx, cancel, c)
@@ -489,6 +491,7 @@ func (h *Hub) setHidden(c *conn, on bool) {
 	fx, err := h.st.LoginAs(c.id, card, on)
 	if err != nil {
 		log.Print("hidden: ", err)
+		problem("error", "store.hidden", err)
 	}
 	h.Notify(fx)
 	h.regroup(c.person())
@@ -504,6 +507,9 @@ func (h *Hub) login(ctx context.Context, ws *websocket.Conn, ip, fp string) (_ *
 	hello := obj{"t": "hello", "v": protoVersion, "serverId": h.st.id, "name": set.PublicName(), "nonce": nonce, "join": set.Join, "now": now(), "auth": 2, "hide": 1, "req": 1, "dev": 1}
 	if saw {
 		hello["log"] = terms
+	}
+	if fp != "" { // never without encryption
+		hello["rep"] = obj{"v": 1, "site": set.RepSite}
 	}
 	if writeJSON(ctx, ws, hello) != nil {
 		return nil, who, ""
@@ -803,6 +809,7 @@ func (h *Hub) signedAck(key, sig string) bool {
 	fx, err := h.st.AckKey(key)
 	if err != nil {
 		log.Print("ack: ", err)
+		problem("error", "store.ack", err)
 	}
 	h.Notify(fx)
 	return true
@@ -846,6 +853,7 @@ func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
 			fx, err := h.st.Ack(c.id, m.Seq)
 			if err != nil {
 				log.Print("ack: ", err)
+				problem("error", "store.ack", err)
 			}
 			h.Notify(fx)
 		case "log.ok":
@@ -861,6 +869,10 @@ func (h *Hub) readLoop(ctx context.Context, c *conn, ip string) {
 		case "hide":
 			if c.bucket.take() {
 				h.setHidden(c, m.On)
+			}
+		case "report":
+			if c.tls && !h.st.Blocked(c.id) {
+				c.push(h.onReport(c, raw))
 			}
 		case "got":
 			c.flow.got(m.N)
@@ -902,6 +914,7 @@ func publicErr(err error) string {
 		return err.Error()
 	}
 	log.Print("store: ", err)
+	problem("error", "store.write", err)
 	return "server_error"
 }
 

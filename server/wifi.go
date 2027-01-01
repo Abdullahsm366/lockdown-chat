@@ -156,6 +156,7 @@ func (h *Hotspot) Start(ssid, pass string) {
 		h.state = "off"
 		if ctx.Err() == nil {
 			log.Print("hotspot: ", err)
+			problem("error", "wifi.hotspot", err)
 			h.state, h.err = "failed", "failed"
 			if err != nil && (errors.Is(err, errUnsupported) || err.Error() == "unsupported") {
 				h.err = "unsupported"

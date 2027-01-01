@@ -211,6 +211,7 @@ func (r *Record) Flush() {
 	}
 	if err := r.st.addLines(list); err != nil {
 		log.Print("record: ", err)
+		problem("error", "store.record", err)
 	}
 }
 

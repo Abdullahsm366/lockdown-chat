@@ -1,6 +1,6 @@
 # Lockdown Chat user guide
 
-By Abdullah sm · Server 0.12.0, with a preview of the phone app · 31 December 2026
+By Abdullah sm · Server 0.13.0, with a preview of the phone app · 31 December 2026
 
 Lockdown Chat lets a neighbourhood keep talking when the internet is down. A computer at home runs the server, nearby phones connect to it over Wi-Fi, and the computers link to each other to form one network.
 
@@ -35,9 +35,10 @@ The software is at an early stage. This table shows what you can rely on and wha
 
 | Feature | State in this version |
 |---|---|
-| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Version 0.7.0 was tried on that PC with test data from 0.6.0: the members and private messages were kept after encryption and after a restart, and the recovery code opened the data. Version 0.8.0 was tried on Linux and on that PC with test data from 0.7.0: the members and messages were kept, and a rescue request went through to its end. Version 0.12.0 was tried on Linux, also with 50 servers and 500 simulated phones on one computer, and was updated from 0.6.0 with test data. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
+| Server, and chat from a phone's browser | Works. It ran on a real Windows PC in several versions between 0.3.2 and 0.5.1. In 0.5.1 two browsers on that PC exchanged messages and the old messages were kept. Version 0.6.0 also ran on that PC, and the data from 0.5.1 was kept. Version 0.7.0 was tried on that PC with test data from 0.6.0: the members and private messages were kept after encryption and after a restart, and the recovery code opened the data. Version 0.8.0 was tried on Linux and on that PC with test data from 0.7.0: the members and messages were kept, and a rescue request went through to its end. Version 0.12.0 was tried on Linux, also with 50 servers and 500 simulated phones on one computer, and was updated from 0.6.0 with test data. The project's owner tried 0.12.0 on their own devices and reports that it works. The report is general, so single features are not confirmed. Version 0.13.0 adds problem reports and has no result from a real Windows PC yet. A real phone connected to 0.3.2 through the router. Not yet tried on a real Mac, in Safari, or in a real internet outage |
 | Phones finding the server by themselves, and the fixed address ending in `.local` | Built. Tried between simulated networks on Linux. The fixed address opened on a real Windows PC, from that same PC. Not tried from a real phone |
-| Messages from a computer, with Lockdown Chat for Windows | New in version 0.12.0. A program of its own, for Windows only so far. Tried on Linux between simulated computers with an imitated microphone and camera, and the Windows program under Wine. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed, such as calls or Bluetooth. The last part of section 6 has the details |
+| Messages from a computer, with Lockdown Chat for Windows | First published with version 0.13.0. A program of its own, for Windows only so far. Tried on Linux between simulated computers with an imitated microphone and camera, and the Windows program under Wine. The project's owner tried 0.12.0 on their own devices and reports that it works. The report is general, so single features are not confirmed, such as calls or Bluetooth. Version 0.13.0 adds problem reports and has no result from a real Windows PC yet. The last part of section 6 has the details |
+| Problem reports | New in version 0.13.0 of the server and of Lockdown Chat for Windows, and in the Android app 0.9.0. Reports went to a server from Lockdown Chat between simulated computers on Linux, and from the app on an emulator with a test build of the server. Passing reports on was tried with a copy of the website's program on the same computer, not with the public website |
 | Lock for the control page | New in server 0.10.1, and off until you turn it on. Tried in a browser with a simulated fingerprint reader. Not tried with real Windows Hello or Touch ID |
 | Updating the server without internet | Works. Tried on Linux between two servers, and on a real Windows PC from 0.5.0 to 0.5.1 and from 0.7.0 to 0.8.0. Not tried on a Mac |
 | Help and rescue requests | New in server 0.8.0, in the browser page. Tried on one real Windows PC and on linked servers on one computer, not in a real neighbourhood. Also in the Android app from 0.5.0, tried on an emulator |
@@ -48,7 +49,7 @@ The software is at an early stage. This table shows what you can rely on and wha
 | Broadcasting a Wi-Fi network from the computer | Built. Tried in simulation only |
 | Bluetooth on the computer | Built. Tried in simulation only |
 | LoRa and two-way radio | Built for short messages only, from the computer and from the Android app, and needs an extra device. Tried with imitated devices, not real ones |
-| Android app | In development. This guide describes version 0.8.0. There is no public download yet. It was tried on an Android 15 emulator. An earlier version worked directly between two real phones. The project's owner tried 0.8.0 on their own devices and reports that it works. The report is general, so single features are not confirmed |
+| Android app | In development. This guide describes version 0.9.0. There is no public download yet. It was tried on an Android 15 emulator. An earlier version worked directly between two real phones. The project's owner tried 0.8.0 on their own devices and reports that it works. The report is general, so single features are not confirmed. Version 0.9.0 adds problem reports and has no result from a real phone yet |
 | Updating the Android app from the server | Built. Tried on an Android 11 emulator only |
 | Extra ways to connect in the Android app | Built, and off until you turn them on. Some were tried between two emulators, and some have not yet run between two devices. Section 7 has the details |
 | iPhone app | A test version, 0.4.7, in English only. Tried in the iPhone simulator, with no result from a real iPhone yet. The browser page is easier for an iPhone |
@@ -351,12 +352,12 @@ Never run both copies at the same time.
 
 #### The first start after 0.6.0 or earlier
 
-The public versions go from 0.6.0 straight to 0.12.0. The versions between were not published, so what this guide calls new in 0.7.0, 0.8.0, 0.9.0 or 0.10.1 also reaches you with 0.12.0.
+The public versions go from 0.6.0 straight to 0.13.0. The versions between were not published, so what this guide calls new in 0.7.0, 0.8.0, 0.9.0 or 0.10.1 also reaches you with 0.13.0.
 
 The first start encrypts the old data, and can take a while if there is a lot of it. **For 10 minutes** you can still go back to 0.6.0. After that the unencrypted file is erased, and earlier versions no longer start with this data. So check soon after updating that your members and messages are there.
 
 - If you may want to go back later, stop the server and copy its data folder (section 14) before you update. That copy is not encrypted, so keep it safe.
-- If you go back, the messages and members added while 0.12.0 ran are not there, and they do not return when you update again.
+- If you go back, the messages and members added while 0.13.0 ran are not there, and they do not return when you update again.
 
 ### Settings
 
@@ -369,6 +370,7 @@ The first start encrypts the old data, and can take a while if there is a lot of
 | **Hide the name from people who have not joined** | They see "Lockdown Chat" instead. Press **Save name** after choosing it |
 | **Start with the computer and keep it awake** | Starts the server when someone signs in, and holds off idle sleep. Off at first |
 | **Updates** | The state of your version, adding an update file, and the place for the Android app's file so that phones can download it without internet (section 7). Explained below |
+| **Problem reports** | Errors that the programs noted, and whether they may go on to lockdown.chat. Explained below |
 | **Check number** | Twenty digits that identify your server. Anyone can copy your server's name, but not this number. Someone who joins from the app without scanning the code compares it with the one on their phone. The Android app shows it from version 0.3.0 |
 
 Under the check number are the version, how long messages are kept, and the size of stored files.
@@ -391,12 +393,39 @@ An update travels from server to server without internet, so it is enough that o
 - The first published version with this button is 0.6.0, and the first update file comes with the version after it. If you have an older version, or there is no update file, download the latest release yourself, stop the server, put the new program in place of the old one, and start it. Your messages stay, because both use the same data folder.
 - An update file can also carry the Android app, which people then download from the server's page. If you put an `app.apk` file there yourself, people get yours, unless the update brings a newer version of the app. The server passes on updates of Lockdown Chat for Windows in the same way. People with Android app 0.3.0 or later get the update inside the app (section 7). With 0.2.0 or earlier, install the new file over it by hand.
 
+### Problem reports
+
+When something goes wrong, Lockdown Server, Lockdown Chat for Windows and the Android app from 0.9.0 note the error on the device. A report about it helps to find the fault. It goes to the owner of the server, and from there to the project only if the owner allows it.
+
+<img src="images/panel-reports.png" alt="Problem reports on the Settings page. The two reports are examples from a test run on Linux" width="620">
+
+| A report holds | It does not hold |
+|---|---|
+| The kind of error, a code, and the place in the program where it happened | Messages, or the names of people, servers, networks and files |
+| The version of the program, the system, and the maker and model of the device | Keys, join codes, network addresses or your place |
+| The day, and a note if you write one | Who sent it, or the hour |
+
+- **A report reaches the server** only after the person has seen it whole and pressed **Send**, unless they chose to send automatically. Section 6 shows how on a Windows computer, and section 7 in the Android app.
+- **Reading a report:** open its line and press **Show**. The list does not say who sent it. In a small home, the model of the phone or computer can still give it away, and so can the note.
+- **A report about the server itself:** press **Report a problem**, write what happened, and press **Save the report**. If the server stopped because of an error, a line at the top of the page offers this after the next start.
+- **Errors of this server:** choose **Ask me**, **Send automatically** (at most one a day) or **Do not send**.
+- The chat page in a phone's browser sends no reports. Android apps before 0.9.0 and the iPhone app 0.4.7 do not send any either.
+
+**Send reports to lockdown.chat when there is internet** is off until you turn it on.
+
+- It is the only time the server contacts the internet by itself. Without internet, reports wait.
+- Your internet provider can then see that your home contacts lockdown.chat. The website and Cloudflare, which carries it, see your internet address, and Cloudflare could read the reports.
+- Only reports whose sender left **May also go to the project's website** on are passed on, at most 20 a day. Only the author of the project reads them there.
+
+Reports stay on the server for up to 90 days, at most 500 of them. **Delete all reports** removes them from your server, but not those that already reached the website. To have one deleted there, write to contactme@lockdown.chat with its number, the `id` in the report.
+
 ### Warnings at the top of the page
 
 | Warning | What to do |
 |---|---|
 | This computer's address changed | Best: give the computer its old address back by reserving it in the router (section 10), and browser users' accounts return. Otherwise print the poster again. Only people who saved their account text get their account back (section 6) |
 | Some phones say it is a later day | Check this computer's date. If it is wrong, set it |
+| This server stopped by mistake earlier and was started again | It runs again, and there is nothing you must do. **See the report** shows what was noted, and **Not now** hides the line |
 | Another computer runs with a copy of this server's data | Stop the program there, delete its data folder, and start it again. The two cannot link, and messages can get lost |
 
 ## 5. Which technology to use
@@ -586,9 +615,9 @@ What you say and write is never recorded, and the server cannot read it.
 
 ### Messages from a computer: Lockdown Chat for Windows
 
-New in version 0.12.0. Lockdown Chat is a program of its own for writing to people from a computer, with a large screen and a keyboard. It has an account of its own and does not need a server on that computer. It is for Windows only so far. On a Mac or Linux, open the chat page in the browser, as on a phone.
+First published with version 0.13.0. Lockdown Chat is a program of its own for writing to people from a computer, with a large screen and a keyboard. It has an account of its own and does not need a server on that computer. It is for Windows only so far. On a Mac or Linux, open the chat page in the browser, as on a phone.
 
-> Tried on Linux in Chromium, between simulated computers: joining, a message request, answers, a picture, a help request, the lock, calls with sound and video, voice messages and linking. The microphone and camera were imitated. The Windows program was tried under Wine. The project's owner tried the program on their own devices and reports that it works. The report is general, so single features are not confirmed. There is no separate result for calls with a real phone, Firefox, real Bluetooth, or a real Wi-Fi search. Some of it may not work on your computer.
+> Tried on Linux in Chromium, between simulated computers: joining, a message request, answers, a picture, a help request, the lock, calls with sound and video, voice messages, linking and a problem report. The microphone and camera were imitated. The Windows program was tried under Wine. The project's owner tried 0.12.0 on their own devices and reports that it works. The report is general, so single features are not confirmed. Version 0.13.0 adds problem reports and has no result from a real Windows PC yet. There is no separate result for calls with a real phone, Firefox, real Bluetooth, or a real Wi-Fi search. Some of it may not work on your computer.
 
 **Install it**
 
@@ -679,18 +708,33 @@ New in version 0.12.0. Lockdown Chat is a program of its own for writing to peop
 
 **The page opens only from the program.** If you copy its address into another browser, it does not open. Double-click the program again instead.
 
+**Problem reports.** If something goes wrong, you can tell the owner of your server. Under **My account** press **Report a problem**.
+
+<img src="images/pc-report.png" alt="A report before it is sent. It comes from a test run on Linux" width="340">
+
+1. Write what happened, if you like. Do not write names or addresses.
+2. Read what will be sent. It is shown whole, and it holds no messages, names, keys, addresses or place.
+3. Turn off **May also go to the project's website** if only the owner of your server should have it.
+4. Press **Send**. The page names the server that gets the report, and it goes to no other.
+
+- **Ask me** is the choice at first. After a crash, a line offers the report once, and nothing goes without you. **Send automatically** sends at most one a day, without a note, and only to the server you are connected to when you choose it. **Do not send** also deletes reports that wait.
+- If your server is older than 0.13.0 or out of reach, press **Save**. The report stays on this computer, and you are asked again when a server can take it.
+- A server takes three reports a day from one account, and one on its first day. The rest go later by themselves.
+- **Sent reports** lists their numbers for 90 days. With a number you can ask for a report to be deleted from the website (section 4).
+
+**An account from the browser page** can be brought here with its account text.
+
 **What it cannot do yet:**
 
-- An account from the phone app cannot be opened or linked here. An account from the browser page can be brought here with its account text.
 - LoRa and two-way radio plug into the server, not into this part.
 
 ## 7. The phone app
 
-> **There is no public download of the app yet. Until there is, use the browser page.** This section describes version 0.8.0, with a short part about the iPhone at the end. The project's owner tried it on their own devices and reports that it works. The report is general, so single features are not confirmed. On an emulator, 0.8.0 was installed over 0.7.0 and kept a chat. Linked with an earlier version of the computer program, it exchanged messages, old messages, files and a voice call, a device was removed, an account came back with its recovery code, and joining two accounts was begun and stopped. No separate result yet: linking with Lockdown Chat 0.12.0, and a join that runs its 72 hours. In 0.7.0 two emulated phones without a server made a voice call and exchanged a picture and a 14 MB file, which went on after a break. The lock of 0.6.0 opened there with the number and with a simulated fingerprint. With 0.5.1 a help request went from publishing to finishing there with server 0.8.0, and stopping sent nothing until it was turned on again. With 0.4.0 these worked there too: a voice message, a picture and a voice call. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no separate results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
+> **There is no public download of the app yet. Until there is, use the browser page.** This section describes version 0.9.0, with a short part about the iPhone at the end. The project's owner tried 0.8.0 on their own devices and reports that it works. The report is general, so single features are not confirmed. Version 0.9.0 has no result from a real phone yet. On an emulator, updating from 0.8.0 to 0.9.0 kept the account, and a problem report reached a test build of the server. On an emulator, 0.8.0 was installed over 0.7.0 and kept a chat. Linked with an earlier version of the computer program, it exchanged messages, old messages, files and a voice call, a device was removed, an account came back with its recovery code, and joining two accounts was begun and stopped. No separate result yet: linking with Lockdown Chat 0.12.0 or 0.13.0, and a join that runs its 72 hours. In 0.7.0 two emulated phones without a server made a voice call and exchanged a picture and a 14 MB file, which went on after a break. The lock of 0.6.0 opened there with the number and with a simulated fingerprint. With 0.5.1 a help request went from publishing to finishing there with server 0.8.0, and stopping sent nothing until it was turned on again. With 0.4.0 these worked there too: a voice message, a picture and a voice call. An earlier version worked directly between two real phones. Relaying, the camera and sound quality have no separate results from real devices, so test them yourself before you rely on them. The pictures are the app's own screens with sample data.
 
 It needs Android 8 or later. It adds to the browser page: notifications, your position in a help request, Bluetooth, the radar, relaying neighbours' messages, calls, push to talk, and ways to connect that need no computer.
 
-New in 0.8.0: one account on several devices, a recovery code for your account, and joining two accounts. If you have an earlier version, update it. In 0.7.0 two phones on the same Wi-Fi can call each other and send pictures and files without a server. Version 0.6.0 brought a lock for the app, and phones on the same router that find each other without a computer. Version 0.5.1 brought a button that stops all sending and receiving, a switch for each way to connect, the names of the phones connected over each way, and a clear message when a call cannot start. Version 0.5.0 brought help and rescue requests, and security fixes. Version 0.4 brought message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone.
+New in 0.9.0: problem reports. New in 0.8.0: one account on several devices, a recovery code for your account, and joining two accounts. If you have an earlier version, update it. In 0.7.0 two phones on the same Wi-Fi can call each other and send pictures and files without a server. Version 0.6.0 brought a lock for the app, and phones on the same router that find each other without a computer. Version 0.5.1 brought a button that stops all sending and receiving, a switch for each way to connect, the names of the phones connected over each way, and a clear message when a call cannot start. Version 0.5.0 brought help and rescue requests, and security fixes. Version 0.4 brought message requests, "Who can write to me?", hidden mode, a call log, and encryption of what the app keeps on the phone.
 
 ### Installing from outside the app stores
 
@@ -964,7 +1008,7 @@ If you scan the server's code, you do not need to compare the number.
 
 ### Updating the app without internet
 
-<img src="images/app-update.png" alt="The update card. The number 0.9.0 is an example" width="230">
+<img src="images/app-update.png" alt="The update card. The number 0.9.1 is an example" width="230">
 
 When a newer version of the app reaches the server, a card saying "Version … is available" appears on the radar and in **Settings**.
 
@@ -1039,10 +1083,32 @@ Both devices must be on the same server, with version 0.11.0 or later. The new d
 | **Mute all voice** | Nothing plays by itself. Others are not told |
 | **Talk with two taps** | Tap to start and tap to send, instead of holding |
 | **Your phone’s technologies** | A switch for each way to connect. Explained after this table |
+| **Problem reports** | Tell the owner of your server about an error. Explained below |
 | **Send the app to a phone nearby** | Gives the app's file to another phone without internet |
 | **Privacy policy** and **Terms of use** | You can read them in the app without internet |
 
 A line near the end of the page says whether what the app keeps is encrypted. If it says the update could not finish, free some space and restart the app.
+
+### Report a problem from the app
+
+New in 0.9.0. The app notes its own errors on the phone. You can send a report about them to the owner of your server, who needs server 0.13.0 or later.
+
+<img src="images/app-crash-line.png" alt="The line after the app closed by itself" width="230"> <img src="images/app-report.png" alt="A report before it is sent" width="230"> <img src="images/app-problems.png" alt="The choices, and the reports you sent. Names and numbers are examples" width="230">
+
+1. Open **Settings**, then **Problem reports**, and tap **Report a problem**. If the app closed by itself, a line at the bottom offers this at the next start.
+2. Write what happened, if you like. Do not write names or addresses.
+3. Read what is under **Exactly this is sent**. It holds the error, the version of the app, and the model and system of the phone. It holds no messages, names, keys, addresses or place.
+4. Turn off **May also go to the project's website** if only the owner of your server should have it.
+5. Check the server's name after **Goes to the server**, and tap **Send**. The report goes to no other server.
+
+| Choice | What it does |
+|---|---|
+| **Ask me** | The choice at first. Nothing goes until you tap **Send** |
+| **Send automatically** | At most one report a day, without a note and without showing it first, and only to the server you are connected to when you choose it |
+| **Do not send** | Errors stay on the phone for up to 30 days. Reports that wait are deleted. You can still report a problem yourself |
+
+- **Without a server that takes reports,** tap **Save as a draft**. It stays on the phone for up to 30 days, and the app asks again when there is one.
+- **Sent reports** keeps their numbers for 90 days. With a number you can ask for a report to be deleted from the website (section 4, which also says who can read reports).
 
 ### Your phone's technologies: connecting without a computer
 
@@ -1319,7 +1385,7 @@ Try these in order:
 | "File storage is full, or you reached your daily limit" | Wait, or send text. The limits are in section 14 |
 | App: "This server’s certificate changed" | It may be an impostor. Ask the owner, then scan the code again |
 
-If nothing helps, the file `server.log` in the data folder records errors. Read it before you send it to anyone.
+If nothing helps, send a problem report (section 4 for the server, section 6 for Lockdown Chat on a computer, section 7 for the Android app). The technical logs of the last 5 starts are also in the data folder: `server.log`, `server.log.1` and so on, none older than 30 days. The program never sends them. They can hold network addresses and names of folders, so read them before you send them to anyone.
 
 ## 13. Privacy and safety
 
@@ -1334,7 +1400,8 @@ If nothing helps, the file `server.log` in the data folder records errors. Read 
 | Whoever relays your message | The sender, the receiver and the time. Not the text |
 | Anyone in range of LoRa, a two-way radio or sending by sound | Names, public room messages, and who sends to whom. Not the text of private messages |
 | Anyone who gets a file of messages carried by hand, or films its codes | The same. Not the text of private messages |
-| The author of this project | Nothing. There is no central server and no tracking |
+| The owner of your server, if you send a problem report | The report, without your name |
+| The author of this project | Nothing, except problem reports that a person agreed to send and the owner of their server passes on. There is no central server and no tracking |
 
 - A server announces its name and address to people who have not joined too. It never announces a member's name or a message, and from version 0.10.1 it does not announce the name of the computer either.
 - Lockdown Chat for Windows keeps your messages encrypted on the disk. The key is tied to your Windows account. Whoever has your recovery code can use your account. The servers and the people you write to can see how many computers you linked to it.

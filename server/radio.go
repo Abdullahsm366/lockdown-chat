@@ -311,6 +311,7 @@ func (l *radioLoop) connect(s sighting) {
 			for _, c := range splitFrame(f, w.Chunk()) {
 				if err := w.Write(c); err != nil {
 					log.Print("write: ", err)
+					problem("error", "bluetooth.write", err)
 					return
 				}
 				select {

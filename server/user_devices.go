@@ -449,6 +449,7 @@ func (u *User) sayAs(id [16]byte, chat string, body obj, m message) error {
 		raw, err := u.seal(envPrivate, d, u.as(text, d, name, to), c, at)
 		if err != nil {
 			log.Print("a copy for a device: ", err)
+			problem("error", "devices.copy", err)
 			continue
 		}
 		m.Also = append(m.Also, hex.EncodeToString(c[:]))
@@ -486,6 +487,7 @@ func (u *User) tellMine(body obj) {
 	if list := u.others(); len(list) > 0 {
 		if err := u.toMine(list, body); err != nil {
 			log.Print("my devices: ", err)
+			problem("error", "devices.tell", err)
 		}
 	}
 }
@@ -592,6 +594,7 @@ func (u *User) fromMine(from string, body []byte) bool {
 		u.accept(s.To)
 		if err := u.sayAs(id, s.To, b, m); err != nil {
 			log.Print("for my device: ", err)
+			problem("error", "devices.say", err)
 		}
 	case "got":
 		for _, m := range u.msgs {
@@ -758,6 +761,7 @@ func (u *User) askGap(since int64) {
 	}
 	if err := u.toMine(list, obj{"op": "gap", "ts": since}); err != nil {
 		log.Print("missed messages: ", err)
+		problem("error", "devices.gap", err)
 	}
 }
 
@@ -792,6 +796,7 @@ func (u *User) answerGap(to string, since int64) {
 		}
 		if err := u.toMine([]string{to}, o); err != nil {
 			log.Print("missed messages: ", err)
+			problem("error", "devices.gap", err)
 			return
 		}
 	}
@@ -928,6 +933,7 @@ func (u *User) addDevice(d devEntry, c Card) error {
 		if len(list) > 0 {
 			if err := u.toMine([]string{d.ID}, obj{"op": "people", "list": list}); err != nil {
 				log.Print("a new device: ", err)
+				problem("error", "devices.people", err)
 			}
 		}
 		list = nil
@@ -949,6 +955,7 @@ func (u *User) removeDevice(id string) error {
 	}
 	if err := u.toMine([]string{id}, obj{"op": "out"}); err != nil {
 		log.Print("removing a device: ", err)
+		problem("error", "devices.remove", err)
 	}
 	for k, c := range u.cargo { // what still waits here for it, except the farewell
 		if c.Own && hex.EncodeToString(c.env.To[:]) == id && now()-c.At > 1000 {
@@ -999,6 +1006,7 @@ func (u *User) sweepDevices() {
 	if l := u.own.List; l != nil && !u.linked() && now()-l.TS > listRenew {
 		if err := u.signList(l.Devs); err != nil {
 			log.Print("devices: ", err)
+			problem("error", "devices.list", err)
 		}
 	}
 }

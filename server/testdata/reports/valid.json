@@ -1,0 +1,378 @@
+[
+ {
+  "name": "android crash",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "windows, go frames and errno",
+  "report": {
+   "v": 1,
+   "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "app": "windows",
+   "ver": "0.13.0",
+   "os": "Windows 11 26100",
+   "model": "Dell Inc. XPS 13",
+   "arch": "x64",
+   "note": "It closed when I opened a picture.",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "wifi.join",
+     "type": "syscall.Errno",
+     "num": -2147024891,
+     "n": 1,
+     "stack": [
+      "main.(*User).openPicture user.go:812"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "iphone, binary and offset",
+  "report": {
+   "v": 1,
+   "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "app": "ios",
+   "ver": "0.5.0",
+   "build": "31",
+   "os": "iOS 26.2",
+   "model": "iPhone12,1",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "app",
+     "type": "EXC_BREAKPOINT",
+     "num": 5,
+     "n": 1,
+     "stack": [
+      "LockdownChat+184220"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "smallest",
+  "report": {
+   "v": 1,
+   "id": "cccccccccccccccccccccccccccccccc",
+   "app": "server",
+   "ver": "0.13",
+   "os": "Linux",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "killed",
+     "code": "app",
+     "type": "",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "note in another script and limits",
+  "report": {
+   "v": 1,
+   "id": "dddddddddddddddddddddddddddddddd",
+   "app": "server",
+   "ver": "0.13.0",
+   "os": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "model": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "note": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967295,
+     "n": 99999,
+     "stack": []
+    }
+   ]
+  }
+ },
+ {
+  "name": "500 emoji, 1000 UTF-16 units",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "note": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+  }
+ },
+ {
+  "name": "zero width non-joiner and line break in note",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "note": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645\nok"
+  }
+ },
+ {
+  "name": "r8 frames",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": -2147483648,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.Node$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)",
+      "a.b.c(r8-map-id-abababababababababababababababababababababababababababababababab:12)"
+     ]
+    }
+   ]
+  }
+ }
+]

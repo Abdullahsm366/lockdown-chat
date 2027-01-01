@@ -225,6 +225,7 @@ func init() {
 		}
 		if err != nil {
 			log.Print("updates: ", err)
+			problem("error", "update.install", err)
 			return nil, errors.New(updateErr(err))
 		}
 		next = s

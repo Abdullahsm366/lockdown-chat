@@ -4,7 +4,7 @@ These terms cover the use of the official versions of the Lockdown Chat apps for
 
 ## What the program is
 
-A tool for communication between nearby devices over Wi-Fi and Bluetooth, without internet. The publisher does not run any network or server, does not see what is sent on them, and cannot stop them or delete their content. Each network is run by the people who operate its devices.
+A tool for communication between nearby devices over Wi-Fi and Bluetooth, without internet. The publisher does not run any of these networks or servers, does not see what is sent on them, and cannot stop them or delete their content. Each network is run by the people who operate its devices.
 
 ## Everyone is responsible for their own country's rules
 
@@ -59,6 +59,7 @@ If you distribute a modified copy, you are responsible for it. Do not present it
 - The program does not replace emergency numbers or rescue equipment. If there is an official way to call for help, use it first. Calls in the app reach only people on the neighborhood network, not emergency numbers.
 - A help or rescue request in the program reaches only people on the network. It does not reach an ambulance, the civil defense or any authority, and nobody guarantees that anyone will come.
 - A request may be false, late or already over, and an offer of help may not be kept. The publisher does not check either. Look after your own safety before you go to help someone.
+- A problem report is not a call for help. Nobody may read it for days, and it may never be read.
 - The program is in its early versions, and no independent expert has reviewed its encryption yet.
 
 ## Warranty and liability

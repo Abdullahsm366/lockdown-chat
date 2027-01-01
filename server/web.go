@@ -115,6 +115,15 @@ func headers(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		defer func() { // Go goes on after a fault in here, so it is noted and nothing else changes
+			if x := recover(); x != nil {
+				if x != http.ErrAbortHandler {
+					err, _ := x.(error)
+					problem("error", "page.fault", err)
+				}
+				panic(x)
+			}
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
@@ -350,6 +359,7 @@ func (a *App) putBlob(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Print("blob: ", err)
+		problem("error", "store.blob", err)
 		http.Error(w, "storage", http.StatusInternalServerError)
 		return
 	}
@@ -438,6 +448,7 @@ func (a *App) routes() http.Handler {
 	}))
 	mux.HandleFunc("POST /admin/update", a.unlocked(a.mesh.up.takeBundle))
 	mux.HandleFunc("POST /admin/api/{action}", a.unlocked(a.adminAction))
+	mux.HandleFunc("POST /admin/reports/{action}", a.unlocked(a.reportAction))
 	mux.HandleFunc("GET /admin/lock", a.localOnly(a.lockView))
 	mux.HandleFunc("POST /admin/lock/{action}", a.localOnly(a.lockAction))
 	return headers(mux)
@@ -476,7 +487,7 @@ func (a *App) adminState(w http.ResponseWriter, r *http.Request) {
 		"addrs": addrs, "mdns": a.mdns.On(), "members": members, "blocked": blocked, "links": links, "running": len(area) + 1, "known": known, "manual": manual, "apk": a.apkFile() != "", "apkPath": a.apk,
 		"cards": netCards(), "bluetooth": a.bridge.State(), "radios": a.hub.radios.View(), "hotspot": a.hotspot.View(), "can": wifiCan(), "system": runtime.GOOS,
 		"signal": a.signalView(), "always": s.Always, "messages": oldMessages(), "oldIP": s.OldIP, "inviteIP": s.InviteIP, "copyAt": a.mesh.CopyAt(), "clockOdd": a.hub.clockOdd(), "now": now(),
-		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "lock": a.lock.View(lockToken(r)), "updates": a.mesh.up.View()})
+		"waiting": waiting, "blobBytes": bytes, "keepDays": int(a.st.keep.Hours() / 24), "version": version, "record": s.Record, "recordDays": recordDays, "guard": keyGuard, "codeSeen": s.CodeSeen, "lock": a.lock.View(lockToken(r)), "updates": a.mesh.up.View(), "reports": a.hub.reports.View()})
 }
 
 // needList shows the owner the requests that have not ended, and how many there are.
@@ -500,6 +511,38 @@ func (a *App) needList() ([]obj, int) {
 			"at": q.at(), "stale": q.stale(), "hidden": q.Hidden, "newcomer": a.st.Newcomer(q.From)})
 	}
 	return out, open
+}
+
+func (a *App) reportAction(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID   string `json:"id"`
+		Note string `json:"note"`
+		On   bool   `json:"on"`
+		Line int    `json:"line"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&in); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	if r.PathValue("action") == "page" { // an error in the control page itself: its class, file and line
+		pageProblem("page.admin", in.ID, in.Note, in.Line)
+		reply(w, obj{})
+		return
+	}
+	out, err := a.hub.reports.act(r.PathValue("action"), in.ID, in.Note, in.On)
+	if err != nil {
+		if _, ok := err.(codeErr); !ok {
+			log.Print("reports: ", err)
+			problem("error", "reports.store", err)
+			err = errors.New("server_error")
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if out == nil {
+		out = obj{}
+	}
+	reply(w, out)
 }
 
 func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
@@ -650,6 +693,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		l, err := wifiScan(r.Context())
 		if err != nil {
 			log.Print("wifi scan: ", err)
+			problem("error", "wifi.scan", err)
 			bad(wifiErr(err))
 			return
 		}
@@ -678,6 +722,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 	case "always":
 		if err = a.always.Switch(in.On); err != nil {
 			log.Print("start with the computer: ", err)
+			problem("error", "system.start", err)
 			bad("denied")
 			return
 		}
@@ -689,6 +734,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		}
 		if err = spawnSelf("-mode", "user"); err != nil {
 			log.Print("messages: ", err)
+			problem("error", "program.messages", err)
 			bad("denied")
 			return
 		}
@@ -700,6 +746,7 @@ func (a *App) adminAction(w http.ResponseWriter, r *http.Request) {
 		s, err := a.mesh.up.Prepare(r.Context(), a.exe)
 		if err != nil {
 			log.Print("updates: ", err)
+			problem("error", "update.start", err)
 			bad(updateErr(err))
 			return
 		}

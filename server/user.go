@@ -211,6 +211,8 @@ type User struct {
 	toldAt    time.Time // when my list was last given to the server
 	wasUntold bool
 	histIn    chan struct{}
+	reports   userReports
+	reportNow chan struct{}
 	calls     *calls
 	gotNow    map[string][]string // messages of mine that arrived, for my other devices
 }
@@ -264,7 +266,7 @@ func openUser(dir string, seed []byte, first *userSet) (*User, error) {
 		return nil, err
 	}
 	u := &User{dir: dir, db: &DB{raw, newVault(key)}, people: map[string]*person{}, unread: map[string]int{}, cargo: map[tag]*cargo{}, seen: map[tag]int64{},
-		asks: map[string]*asking{}, needs: map[string]*need{}, places: map[string]*place{}, proofs: map[string]proof{}, links: map[*link]bool{}, grants: map[string]grant{}, found: map[string]*nearServer{}, merges: map[string]*mergeRec{}, lists: map[string]*otherDevices{}, devOf: map[string]string{}, later: map[tag]*heldMsg{}, listAsk: map[string]time.Time{}, gapOpen: map[string]gapAsk{}, knows: map[string]uint64{}, gotNow: map[string][]string{}, calls: newCalls(), histIn: make(chan struct{}, 1), kick: make(chan struct{}, 1), look: make(chan struct{}, 1), changed: func(string) {}, started: now()}
+		asks: map[string]*asking{}, needs: map[string]*need{}, places: map[string]*place{}, proofs: map[string]proof{}, links: map[*link]bool{}, grants: map[string]grant{}, found: map[string]*nearServer{}, merges: map[string]*mergeRec{}, lists: map[string]*otherDevices{}, devOf: map[string]string{}, later: map[tag]*heldMsg{}, listAsk: map[string]time.Time{}, gapOpen: map[string]gapAsk{}, knows: map[string]uint64{}, gotNow: map[string][]string{}, calls: newCalls(), histIn: make(chan struct{}, 1), reportNow: make(chan struct{}, 1), kick: make(chan struct{}, 1), look: make(chan struct{}, 1), changed: func(string) {}, started: now()}
 	err = u.db.Update(func(tx *Tx) error {
 		fresh := tx.Tx.Bucket(bMeta) == nil
 		for _, b := range userAll {
@@ -326,6 +328,7 @@ func (u *User) load(tx *Tx) error {
 	if u.set.Quiet == nil {
 		u.set.Quiet = map[string]bool{}
 	}
+	u.loadReports(tx.Bucket(bMeta).Get([]byte("reports")))
 	var unread map[string]int
 	if raw := tx.Bucket(bMeta).Get([]byte("unread")); raw != nil && json.Unmarshal(raw, &unread) == nil && unread != nil {
 		u.unread = unread
@@ -374,6 +377,7 @@ func (u *User) batch(f func()) error {
 	if err = t.Commit(); err != nil { // go back to what the disk has, or a message that is sent again would be taken for a known one
 		if err := u.again(); err != nil {
 			log.Print("data: ", err)
+			problem("error", "store.open", err)
 		}
 	}
 	return err
@@ -404,6 +408,7 @@ func (u *User) put(bucket []byte, k []byte, v any) error {
 	})
 	if err != nil {
 		log.Print("data: ", err)
+		problem("error", "store.write", err)
 	}
 	return err
 }
@@ -483,12 +488,14 @@ func (u *User) sweep() {
 	})
 	if err != nil {
 		log.Print("sweep: ", err)
+		problem("error", "store.sweep", err)
 	}
 	u.sweepNeeds()
 	u.sweepDevices()
 	if at-u.set.Keys[0].Since > weekMS {
 		if err := u.rotate(); err != nil {
 			log.Print("keys: ", err)
+			problem("error", "keys.rotate", err)
 		}
 		u.reconnect()
 	}
@@ -825,6 +832,7 @@ func (u *User) receipt(to, acct, id string, knows uint64) {
 	}
 	if err != nil {
 		log.Print("receipt: ", err)
+		problem("error", "message.receipt", err)
 	}
 }
 
@@ -1304,12 +1312,14 @@ func (u *User) add(m *message, clip []byte) error {
 	})
 	if err != nil {
 		log.Print("message: ", err)
+		problem("error", "store.message", err)
 		return err
 	}
 	u.msgs = append(u.msgs, m)
 	if u.added++; u.added%500 == 0 {
 		if err := u.write(u.trim); err != nil {
 			log.Print("messages: ", err)
+			problem("error", "store.trim", err)
 		}
 	}
 	u.changed("chat")

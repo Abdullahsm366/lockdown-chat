@@ -60,6 +60,7 @@ var (
 	bEvents  = []byte("events")  // the security log of this server
 	bCalls   = []byte("calls")   // who called whom, if the owner turned that on
 	bDevices = []byte("devices") // from which device people connected, likewise
+	bReports = []byte("reports") // errors that the apps and this program reported
 )
 
 // Entry is one line in a server's own signed log. Other servers copy it unchanged.
@@ -142,6 +143,10 @@ type Settings struct {
 	Quiet     bool       `json:"quiet"`    // do not announce this server to devices nearby
 	Record    bool       `json:"record"`   // keep a record of calls and devices, of those who were told
 	CodeSeen  bool       `json:"codeSeen"` // the owner has seen the recovery code
+	RepSite   bool       `json:"repSite"`  // pass reports of errors on to the project's website
+	RepOwn    string     `json:"repOwn"`   // this program's own: "" ask | auto | off
+	RepHere   bool       `json:"repHere"`  // those made by themselves stay on this computer
+	RepDay    string     `json:"repDay"`   // when the last one was made by itself
 }
 
 // PublicName is what devices that have not joined may see.
@@ -1306,6 +1311,9 @@ func (s *Store) Sweep(t time.Time) error {
 			return err
 		}
 		if err := sweepLines(tx, n); err != nil {
+			return err
+		}
+		if err := sweepReports(tx, t); err != nil {
 			return err
 		}
 		var dead []uint64

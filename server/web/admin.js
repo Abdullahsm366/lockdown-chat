@@ -123,6 +123,7 @@ function show() {
   document.querySelectorAll(".page").forEach((p) => { p.hidden = p.id !== "page-" + at; });
   document.querySelectorAll(".menu a").forEach((a) => { if (a.hash === "#" + at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   drawLogs();
+  if (state && !gated) drawReports(state);
 }
 
 function draw() {
@@ -186,6 +187,7 @@ function draw() {
 
   drawLinks(s);
   drawNeeds(s);
+  drawReports(s);
 
   const q = $("find").value.trim().toLowerCase();
   $("find").hidden = s.members.length < 8 && !q;
@@ -665,6 +667,108 @@ $("after").onchange = async () => { const r = await lock("after", { minutes: +$(
 async function shut() { await call("/admin/lock/leave", "{}").catch(() => {}); keepKey(""); location.reload(); }
 $("lkNow").onclick = shut;
 setInterval(() => { if (!gated && !stopped && state && state.lock.on && Date.now() - usedAt > state.lock.minutes * 60000) shut(); }, 5000);
+
+// ---- problem reports ----
+
+const APP = { android: t("Android app"), ios: t("iPhone app"), windows: t("Lockdown Chat for Windows"), server: t("This server") };
+const KIND = { crash: t("stopped by mistake"), error: t("error"), hang: t("did not respond"), killed: t("was closed by the system") };
+const repOpen = new Set();
+let repV = -1, repShown = "", repOwnShown = false, repTimer = 0;
+async function rep(action, body = {}) {
+  try {
+    const r = await post("/admin/reports/" + action, body);
+    if (r.ok) return await r.json();
+    oops((await r.text()).trim() === "gone" ? t("This report is no longer here.") : t("The request failed: {0}", action));
+  } catch { oops(t("The server is not responding.")); }
+  return null;
+}
+const clockText = (n) => new Intl.DateTimeFormat(document.documentElement.lang || "en", { dateStyle: "medium", timeStyle: "short" }).format(n);
+function drawReports(s) {
+  const r = s.reports;
+  $("crashed").hidden = !r.crash;
+  for (const [id, on] of [["repSite", r.site], ["repAlso", !r.here]]) $(id).checked = on;
+  if (document.activeElement !== $("repOwn")) $("repOwn").value = r.own;
+  $("repAlso").closest("label").hidden = r.own !== "auto";
+  if (!$("page-options").hidden && repV !== r.v) { repV = r.v; loadReports(); }
+}
+async function loadReports() {
+  const list = await rep("list");
+  if (!list) { repV = -1; return; }
+  const all = list.flatMap((g) => g.list), wait = all.filter((x) => x.site && !x.state).length, r = state.reports;
+  $("repClear").hidden = !all.length;
+  $("repList").replaceChildren(...(list.length ? list.map(repGroup) : [el("li", "soft", t("No reports."))]));
+  $("repState").textContent = [t("Waiting to be sent: {0}", wait), r.ok ? t("Last sent: {0}", clockText(r.ok)) : "", r.bad ? t("Last failure: {0}", clockText(r.bad)) + " (" + ({ offline: t("no connection to the site"), busy: t("the site takes no more for now"), refused: t("the site refused a report") }[r.why] || t("unexpected answer")) + ")" : ""].filter(Boolean).join(" · ");
+}
+function repGroup(g) {
+  const li = el("li"), d = el("details", "way"), sum = el("summary"), body = el("ul", "list"), key = [g.app, g.kind, g.code, g.type, g.num, g.where].join(" ");
+  sum.append(el("b", "", (APP[g.app] || g.app) + ": " + (KIND[g.kind] || g.kind)), el("span", "now", String(g.list.length)));
+  d.append(sum, el("small", "ltr", [g.code, g.type, g.num === "0" ? "" : g.num, g.where].filter(Boolean).join(" · ")), body);
+  d.open = repOpen.has(key);
+  d.ontoggle = () => { if (d.open) repOpen.add(key); else repOpen.delete(key); };
+  for (const x of g.list) {
+    const row = el("li"), text = el("span", "grow", isolate([x.ver, x.os, x.model].filter(Boolean).join(" · ")));
+    text.append(el("small", "", " " + [x.day, x.note ? t("with a note") : "", x.state === "sent" ? t("sent to lockdown.chat") : x.state === "refused" ? t("refused by lockdown.chat") : x.site ? t("waiting") : t("stays on this computer")].filter(Boolean).join(" · ")));
+    const see = el("button", "", t("Show")), del = el("button", "danger", t("Delete"));
+    see.onclick = () => showReport(x.id);
+    del.onclick = async () => { if (await rep("del", { id: x.id })) refresh(); };
+    row.append(text, see, del);
+    body.append(row);
+  }
+  if (g.list.length > 1) {
+    const b = el("button", "danger", t("Delete these {0}", g.list.length)), row = el("li");
+    b.onclick = async () => { if (confirm(t("Delete these reports now?")) && await rep("del", { id: g.list.map((x) => x.id).join(" ") })) refresh(); };
+    row.append(b);
+    body.append(row);
+  }
+  li.append(d);
+  return li;
+}
+function openReport(own, out) {
+  repOwnShown = own;
+  repShown = out.id;
+  $("repH").textContent = own ? t("Report a problem") : t("Problem report");
+  for (const id of ["repWhat", "repNoteBox", "repGoBox", "repSend"]) $(id).hidden = !own;
+  $("repSaid").hidden = own || !out.note;
+  $("repSaid").textContent = own ? "" : out.note;
+  $("repText").textContent = out.text;
+  $("repCopy").hidden = !navigator.clipboard;
+  $("repSend").disabled = $("repDrop").disabled = false;
+  if (!$("repDlg").open) $("repDlg").showModal();
+}
+async function showReport(id) { const out = await rep("get", { id }); if (out) openReport(false, { id, ...out }); }
+async function newDraft() { const out = await rep("draft", { note: $("repNote").value }); if (out) openReport(true, out); return !!out; }
+$("repNew").onclick = $("crashSee").onclick = () => { $("repNote").value = ""; $("repGo").checked = true; newDraft(); };
+$("repNote").oninput = () => { // nothing is sent that is not shown
+  $("repSend").disabled = $("repDrop").disabled = true;
+  clearTimeout(repTimer);
+  repTimer = setTimeout(newDraft, 400);
+};
+$("repSend").onclick = async () => { $("repSend").disabled = true; if (await rep("send", { id: repShown, on: $("repGo").checked })) $("repDlg").close(); refresh(); };
+$("repDrop").onclick = async () => { if (await rep(repOwnShown ? "drop" : "del", { id: repShown })) $("repDlg").close(); refresh(); };
+$("repClose").onclick = () => $("repDlg").close();
+$("repDlg").onclose = () => clearTimeout(repTimer);
+$("repCopy").onclick = () => navigator.clipboard.writeText($("repText").textContent).then(() => { $("repCopy").textContent = t("Copied"); setTimeout(() => { $("repCopy").textContent = t("Copy"); }, 2000); });
+$("repClear").onclick = async () => { if (confirm(t("Delete all reports now? Those that wait are not sent."))) { await rep("clear"); refresh(); } };
+$("crashNo").onclick = async () => { await rep("later"); refresh(); };
+$("repSite").onchange = async () => { await rep("site", { on: $("repSite").checked }); refresh(); };
+async function repChoice() {
+  const id = $("repOwn").value, was = state.reports.own;
+  if (id === "auto" && was !== "auto" && !confirm(t("Make a report by itself when an error was noted? At most one a day, without a note. It holds the error, the version of this program, and the model and system of this computer. It leaves this computer only if you also allow sending to lockdown.chat."))) { $("repOwn").value = was; return; }
+  await rep("own", { id, on: $("repAlso").checked });
+  $("repOwn").blur();
+  refresh();
+}
+$("repOwn").onchange = $("repAlso").onchange = repChoice;
+
+// An error in this page goes into the journal of the server: its class, file and line, and never its text.
+let faults = 0;
+function fault(error, file, line) {
+  if (gated || stopped || ++faults > 5) return;
+  const real = error instanceof Error, at = real && /([a-z0-9-]+\.js)(?:\?[^:]*)?:(\d+)/.exec(error.stack || "");
+  call("/admin/reports/page", JSON.stringify({ id: real ? String(error.name) : "", note: String(file || (at ? at[1] : "")).split(/[?#]/)[0].split("/").pop(), line: line || (at ? +at[2] : 0) })).catch(() => {});
+}
+addEventListener("error", (e) => { if (e.error || e.lineno) fault(e.error, e.filename, e.lineno); });
+addEventListener("unhandledrejection", (e) => fault(e.reason));
 
 $("nextGo").onclick = () => nextDo && nextDo();
 addEventListener("hashchange", show);

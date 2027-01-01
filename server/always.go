@@ -54,6 +54,7 @@ func (k *Always) Awake(on bool) {
 	go func() {
 		if err := holdAwake(ctx); err != nil && ctx.Err() == nil {
 			log.Print("the computer may go to sleep: ", err)
+			problem("error", "system.awake", err)
 		}
 	}()
 }
