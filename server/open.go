@@ -26,7 +26,7 @@ const (
 	oldCert   = "tls.pem"
 )
 
-var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices, bReqs, bReqHide, bDevs, bDevSeq, bDevOf, bMerge}
+var allBuckets = [][]byte{bMeta, bLog, bVec, bHoles, bInbox, bMsg, bRoom, bMembers, bMemSeq, bBlobs, bBlobIdx, bBlocked, bEvents, bCalls, bDevices, bReqs, bReqHide, bDevs, bDevSeq, bDevOf, bMerge, bReports}
 
 func isFile(path string) bool { fi, err := os.Stat(path); return err == nil && fi.Mode().IsRegular() }
 

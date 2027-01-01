@@ -103,7 +103,7 @@ func (a *UserApp) begin(u *User) {
 	u.calls.tell, u.calls.open, u.calls.sound = a.changed, a.ringable, systemSound
 	a.mu.Unlock()
 	a.running.Go(func() { a.RunUpdates(ctx, u) })
-	for _, f := range []func(context.Context){func(ctx context.Context) { u.RunBeside(ctx, serverPortFile(a.dir)) }, u.RunServer, u.Look, u.RunLan, u.RunRadio, u.RunSweep, u.RunHist, u.RunCalls} {
+	for _, f := range []func(context.Context){func(ctx context.Context) { u.RunBeside(ctx, serverPortFile(a.dir)) }, u.RunServer, u.Look, u.RunLan, u.RunRadio, u.RunSweep, u.RunHist, u.RunReports, u.RunCalls} {
 		a.running.Go(func() { f(ctx) })
 	}
 }
@@ -136,8 +136,11 @@ func (a *UserApp) erase(u *User, removed bool) error {
 	u.Close()
 	u.mu.Unlock()
 	err := eraseUser(a.dir)
+	forgetProblems()
+	eraseLogs(a.dir, userLog)
 	if err != nil {
 		log.Print("erasing: ", err)
+		problem("error", "erase.files", err)
 	}
 	a.changed("state")
 	return err
@@ -646,6 +649,7 @@ func (a *UserApp) start(name string, seed []byte, keys []boxSeed, ts int64, old 
 	a.begin(u)
 	if err := setUserStart(true, a.exe); err != nil { // the messages should arrive while the browser is closed; the page can turn it off
 		log.Print("start with the computer: ", err)
+		problem("error", "start.line", err)
 	}
 	return nil
 }
@@ -685,7 +689,7 @@ func (a *UserApp) state(token string) obj {
 	out["me"] = obj{"id": u.acct(), "name": s.Name, "who": s.Who, "hidden": s.Hidden, "saved": s.Saved, "noName": s.Name == placeholder}
 	out["linking"], out["link"], out["devices"] = s.Linking, u.linkView(), u.devicesView()
 	out["stopped"], out["off"], out["quiet"], out["dropped"], out["beside"] = s.Stopped, s.Off, s.Quiet, s.Dropped, u.beside
-	out["call"] = u.calls.view()
+	out["call"], out["report"] = u.calls.view(), u.reportsView()
 	srv := obj{"id": s.Server, "err": u.srvErr}
 	if p := u.places[s.Server]; p != nil {
 		srv["name"], srv["log"] = p.Name, p.LogDays
@@ -1331,6 +1335,9 @@ var userSlow = map[string]func(*UserApp, *User, *userIn, *http.Request) (any, er
 		}
 		if err := wifiConnect(r.Context(), j); err != nil {
 			log.Print("wifi join: ", err)
+			if wifiErr(err) == "wifi_failed" {
+				problem("error", "wifi.join", err)
+			}
 			return nil, errors.New(wifiErr(err))
 		}
 		return nil, nil

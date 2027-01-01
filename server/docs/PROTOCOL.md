@@ -114,7 +114,7 @@ The recipient's app sends a receipt after it has stored a type 1 message from so
 
 Every message is a JSON text frame with a `t` field, at most 256 KiB. Ignore unknown `t` values.
 
-1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms,"auth":2,"hide":1,"req":1}`. `auth` 2 says that the server knows the login signature that names the certificate. It is missing before server 0.4.3.
+1. Server: `{"t":"hello","v":1,"serverId":hex64,"name","nonce":hex64,"join":"open|code|closed","now":ms,"auth":2,"hide":1,"req":1,"rep":{"v":1,"site":false}}`. `rep` is there only over TLS from server 0.13.0 ("Reports of errors" below). `auth` 2 says that the server knows the login signature that names the certificate. It is missing before server 0.4.3.
 2. Phone: `{"t":"auth","v":1,"card":{card},"sig":b64,"joinProof":hex,"roomAfter":0,"membersAfter":0,"req":1}` `req` only if `hello` had it (section 9).
    - Over TLS: add `"fp":hex64`, the fingerprint of the certificate **that the phone sees on this connection**, and `sig` = Ed25519 over `"LDC1-auth-tls\n" + serverId + "\n" + nonce + "\n" + fp`. The server compares with its own. The app uses the older form only when `auth` 2 is missing **and** the certificate matches a fingerprint that it trusts from the QR code or an earlier connection. Without a trusted fingerprint and without `auth` 2 it does not log in, and tells the person that the server needs an update.
    - In the browser page, which has no TLS, and in apps from before draft 9: no `fp`, and `sig` = Ed25519 over `"LDC1-auth\n" + serverId + "\n" + nonce`
@@ -167,6 +167,30 @@ What the server does with it:
 - The record stays on this server, encrypted on its disk, and is never copied to neighbours. Only the control page on the server's own computer shows it. Each entry carries the time at which it is erased, `days` after it was written, and the owner can erase all at once.
 
 Apart from this, **every server keeps a security log** for its owner for 30 days, also about people who were not asked: who joined, who was blocked and unblocked, refused logins with their IP address, linked computers, changed rules and updates. It is not copied to neighbours either. The first screen of the app says so in one line: "Every server keeps a security log for its owner for 30 days: who joined, who was blocked, and refused logins with their IP address."
+
+### Reports of errors
+
+From server 0.13.0. An app keeps its own errors on the device and can send them to the server it is connected to. Nobody has to, and the app asks first unless the person chose otherwise.
+
+- `hello` has `"rep":{"v":1,"site":true|false}`, **only over TLS**. `site` says whether the owner currently passes reports on to the project's website. Without `rep` the app keeps the report.
+- After `ready` the app sends `{"t":"report","site":true|false,"report":{...}}`. `site` is the person's own switch. Never over Bluetooth, a relaying phone, a neighbour or the plain port of the browser page, where the server ignores it.
+- The server answers `{"t":"report.ok","id"}` once it is on the disk, or `{"t":"report.no","id","code"}` with `bad_report` (delete it) or `slow_down` (keep it, try again after an hour, then double, at most a day). `id` is empty if the report had no valid one. The connection stays open. The same `id` again gives `report.ok` and is stored once.
+- **The report** is a JSON object of at most 12288 bytes. Unknown, repeated or differently spelled fields are refused at every level, and so is anything after the object:
+
+| Field | Rule |
+|---|---|
+| `v` | 1 |
+| `id` | 16 random bytes in hex, new for each report, never derived from the device or the account |
+| `app` | `android`, `ios`, `windows` (Lockdown Chat for Windows). `server` is for the server itself and refused from a phone |
+| `ver`, `build` | the version, and optionally the build |
+| `os`, `model`, `arch` | such as `Android 16`, `Google Pixel 9`, `arm64`. At most 40 and 60 characters, without control or format characters. `model` and `arch` are optional |
+| `note` | optional, what the person typed, at most 500 characters |
+| `events` | 1 to 20, the newest first, each with exactly `day` (UTC), `kind` (`crash`, `error`, `hang`, `killed`), `code` (`^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$`, at most 40), `type` (the class, at most 100), `num` (-2147483648 to 4294967295), `n` (how often, 1 to 99999) and `stack` (at most 30 frames of 160 characters) |
+
+- A `type` or frame with an IPv4 address, a MAC address or 32 hex digits in a row is refused. This is a second net: an app never puts the text of an error into a report, because it can hold names, addresses and places.
+- **Limits** in a day: 3 for a person with all their devices, 1 for someone known for less than a day, 100 for the server, half of them for people known for more than a week.
+- **What is kept:** the report, `site`, and the day it came, encrypted, for 90 days, at most 500 reports or 5 MiB. Not who sent it nor from which address, and neither goes into a log. It is not copied to neighbours. The owner can still guess the sender, for example from the model. When the store is full, reports that the website already has go first, then the oldest of the most frequent error.
+- **To the website:** off until the owner turns it on. Then the server posts each report whose `site` is true to `https://lockdown.chat/api/report`, one for each request, at most 20 a day, with nothing about itself or its members beside the report. It makes no request when nothing waits. Whoever carries the connection sees that this home contacts the site, and the site and its carrier see its internet address.
 
 ### A phone that carries mail
 
@@ -431,7 +455,9 @@ An `app.apk` that the owner put on the server stays the one that phones download
 From 0.7.0 the database (`server2.db`) is encrypted. Before that it was not.
 
 - Every value is sealed with AES-256-GCM, a new random 96-bit nonce for each write, and its place (table and key) as associated data, so that a value moved elsewhere does not open. Ids of people and servers inside keys are encrypted so that the same id gives the same bytes. That includes names, settings with the join code, network key and Wi-Fi password, the public room, the server's own keys and certificate, all logs, and who has mail from whom.
-- **Not encrypted:** the number and size of entries, positions in the logs, message ids, the names and sizes of uploaded files (their content is encrypted by the sender, and the names are random), the update files, `app.apk`, and the technical log file `server.log`, which begins anew at each start.
+- **Not encrypted:** the number and size of entries, positions in the logs, message ids, the names and sizes of uploaded files (their content is encrypted by the sender, and the names are random), the update files, `app.apk`, the technical log files `server.log` and `server.log.1` to `.4`, and the list of this program's own errors, `problems.json`.
+- **The technical log** of the last 5 starts is kept, each at most 1 MiB and none longer than 30 days. It holds addresses and short ids, stays on this computer, and is never a part of a report. Before 0.13.0 it began anew at each start.
+- **`problems.json`** holds only codes, classes and numbers of errors, and functions of the program with file and line: at most 50 entries, for 30 days. When the program crashes, Go writes the raw text to `crash.txt`, which can hold parts of the memory. The next start reads the functions and lines from it and deletes it before anything else.
 - **The key** is in `data.key`. On Windows it is protected by the user account (DPAPI): someone who copies the folder, or takes the disk without knowing the Windows password, cannot open it. On macOS and Linux it is a plain file that only the user can read. There it protects a copy of the database alone, and **not** someone who takes the whole folder or the whole computer. Full-disk encryption does that.
 - It never protects against a program or a person who is already signed in as this user, because the server has to start by itself after a power cut.
 - **If the key is lost,** or the folder is moved to another Windows account, the server stops with a message and changes nothing. It never makes a new identity on top of data that is there. The control page shows a recovery code of 56 characters. Written into `recovery.txt` in the folder, it restores the key. Once the data has opened, the server writes over that file and deletes it, because it would open the data for anyone who copies the folder.

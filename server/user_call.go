@@ -577,6 +577,7 @@ func (u *User) signal(l *calls, c *call, to, op string) {
 		raw, err := u.sealFor(60, envPrivate, to, u.as(body, to, "", n), hex16(), now())
 		if err != nil || len(raw) >= liveMax {
 			log.Print("call: ", err)
+			problem("error", "call.seal", err)
 			return
 		}
 		s.tell(obj{"t": "live", "to": to, "p": 0, "data": text64(append([]byte{frameSignal}, raw...))})
@@ -597,6 +598,7 @@ func (l *calls) finish(u *User, why string) {
 		if c.out && c.started == 0 && (why == "none" || why == "away" || why == "over") {
 			if err := u.say(c.who, obj{"k": "missed", "call": c.id}, message{Kind: "missed"}); err != nil {
 				log.Print("missed call: ", err)
+				problem("error", "call.missed", err)
 			}
 			return
 		}

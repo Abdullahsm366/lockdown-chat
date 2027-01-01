@@ -232,12 +232,14 @@ func hostNetwork(ssid, pass string, stop <-chan struct{}, up func()) error {
 		op, err := acceptPhone(devices, comObj(args))
 		if err != nil {
 			log.Print("phone: ", err)
+			problem("error", "bluetooth.winrt", err)
 			return
 		}
 		go func() {
 			defer release(op)
 			if err := waitAsync(op, time.Minute); err != nil {
 				log.Print("phone: ", err)
+				problem("error", "bluetooth.winrt", err)
 				return
 			}
 			if d, err := getObj(op, 8); err == nil {

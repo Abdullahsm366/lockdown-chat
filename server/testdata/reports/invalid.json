@@ -1,0 +1,1498 @@
+[
+ {
+  "reason": "unknown field",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "ip": "192.168.1.5"
+  }
+ },
+ {
+  "reason": "unknown field in an event",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ],
+     "message": "failed to reach 192.168.1.5"
+    }
+   ]
+  }
+ },
+ {
+  "reason": "wrong version",
+  "report": {
+   "v": 2,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "v is true",
+  "report": {
+   "v": true,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "id too short",
+  "report": {
+   "v": 1,
+   "id": "abc",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "id upper case",
+  "report": {
+   "v": 1,
+   "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "unknown app",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "mac",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "no system",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "system too long",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "control character in model",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Pixel\u0000 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "direction character in model",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Pixel \u202e9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "html in version",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "<b>1</b>",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "empty events",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": []
+  }
+ },
+ {
+  "reason": "21 events",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": []
+    }
+   ]
+  }
+ },
+ {
+  "reason": "time of day",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31T22:49",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "unknown kind",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "info",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "free text as code",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "server 4f2a closed",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "space in type",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException: no route",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "n is zero",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 0,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "num is text",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": "5",
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "num is a fraction",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 1.5,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "31 frames",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "frame too long",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "back slashes in a frame",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "C:\\Users\\someone\\main.go:1"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "at sign in a frame",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "main.x(someone@example.com)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "note too long",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ },
+ {
+  "reason": "events not a list",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": {}
+  }
+ },
+ {
+  "reason": "code ends in a line break",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio\n",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "type ends in a line break",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "Error\n",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "frame ends in a line break",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "a.b(c.go:1)\n"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "direction character in note",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "note": "a\u202eb"
+  }
+ },
+ {
+  "reason": "zero character in note",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ],
+   "note": "a\u0000b"
+  }
+ },
+ {
+  "reason": "num too large",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 4294967296,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "num too small",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": -2147483649,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "address in a frame",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "dial 192.168.1.5:7443"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "MAC address in a frame",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "a4:83:e7:00:11:22"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "64 hex digits in a frame",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "abababababababababababababababababababababababababababababababab"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "address in type",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "192.168.1.5",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "code is __proto__",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "__proto__",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "chat.lockdown.app.CallAudio.start(CallAudio.kt:151)",
+      "chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "over 12288 bytes",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    },
+    {
+     "day": "2026-12-31",
+     "kind": "error",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1,
+     "stack": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "reason": "stack missing",
+  "report": {
+   "v": 1,
+   "id": "00112233445566778899aabbccddeeff",
+   "app": "android",
+   "ver": "0.9.0",
+   "build": "11",
+   "os": "Android 16",
+   "model": "Google Pixel 9",
+   "arch": "arm64",
+   "events": [
+    {
+     "day": "2026-12-31",
+     "kind": "crash",
+     "code": "call.audio",
+     "type": "java.io.IOException",
+     "num": 0,
+     "n": 1
+    }
+   ]
+  }
+ },
+ {
+  "reason": "key in another letter case",
+  "raw": "{\"v\": 1, \"ID\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}]}"
+ },
+ {
+  "reason": "repeated key",
+  "raw": "{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}],\"app\":\"ios\"}"
+ },
+ {
+  "reason": "repeated key in an event",
+  "raw": "{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"n\": 2, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}]}"
+ },
+ {
+  "reason": "lone surrogate in note",
+  "raw": "{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}],\"note\":\"\\ud800\"}"
+ },
+ {
+  "reason": "data after the object",
+  "raw": "{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}]}{}"
+ },
+ {
+  "reason": "an array instead of the object",
+  "raw": "[{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}]}]"
+ },
+ {
+  "reason": "not finished",
+  "raw": "{\"v\": 1, \"id\": \"00112233445566778899aabbccddeeff\", \"app\": \"android\", \"ver\": \"0.9.0\", \"build\": \"11\", \"os\": \"Android 16\", \"model\": \"Google Pixel 9\", \"arch\": \"arm64\", \"events\": [{\"day\": \"2026-12-31\", \"kind\": \"crash\", \"code\": \"call.audio\", \"type\": \"java.io.IOException\", \"num\": 0, \"n\": 1, \"stack\": [\"chat.lockdown.app.CallAudio.start(CallAudio.kt:151)\", \"chat.lockdown.app.CallAudio$run$1.invoke(CallAudio.kt:88)\"]}]"
+ }
+]

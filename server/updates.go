@@ -846,6 +846,7 @@ func (u *Updates) takeBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Print("updates: ", err)
+		problem("error", "update.store", err)
 		http.Error(w, updateErr(err), http.StatusBadRequest)
 		return
 	}

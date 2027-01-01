@@ -191,6 +191,7 @@ func (r *nameRun) multicast(m *dns.Msg, n localNet) {
 	}
 	if err != nil && m.Response {
 		log.Print("local name: ", err)
+		problem("error", "discovery.name", err)
 	}
 }
 

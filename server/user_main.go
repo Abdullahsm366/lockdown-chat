@@ -176,7 +176,11 @@ func runUser(dir string, port int, noBrowser bool) error {
 		return err
 	}
 	// The system frees this lock when the program ends, however it ends.
-	one, err := bolt.Open(filepath.Join(dir, "running"), 0o600, &bolt.Options{Timeout: time.Second})
+	patience := time.Second
+	if noBrowser { // nobody sees that it did not start, and the one before may only be closing
+		patience = 8 * time.Second
+	}
+	one, err := bolt.Open(filepath.Join(dir, "running"), 0o600, &bolt.Options{Timeout: patience})
 	if errors.Is(err, berr.ErrTimeout) {
 		if g, gerr := readGate(dir); gerr == nil && g.outranks() {
 			if err = g.leave(); err == nil {
@@ -212,7 +216,11 @@ func runUser(dir string, port int, noBrowser bool) error {
 		return err
 	}
 	defer one.Close()
-	if f, err := os.OpenFile(filepath.Join(dir, "user.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+	if err := openProblems(dir); err != nil {
+		log.Print("problems: ", err)
+	}
+	defer flushProblems()
+	if f, err := keptLog(dir, userLog); err == nil {
 		defer f.Close()
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 		if !hasConsole {
@@ -235,6 +243,7 @@ func runUser(dir string, port int, noBrowser bool) error {
 	if a.role != "both" {                                                         // next to a server, the server looks after this
 		if back := tooManyStarts(a.news.up.dir, a.exe); back != nil {
 			log.Print("updates: this version keeps stopping, going back to the one before")
+			problem("error", "update.back", nil)
 			next = back
 			return nil
 		}
@@ -291,6 +300,8 @@ func runUser(dir string, port int, noBrowser bool) error {
 	}
 }
 
+const userLog = "user.log"
+
 // userArgs are the options with which this program starts its messages again.
 func userArgs(more ...string) []string {
 	if product == releases.Messages {
@@ -309,6 +320,7 @@ func (a *UserApp) takeOver() error {
 	if userStarts() { // the line may still name the earlier program, or an earlier place of this one
 		if err := setUserStart(true, a.exe); err != nil {
 			log.Print("start with the computer: ", err)
+			problem("error", "start.line", err)
 		}
 	}
 	return nil

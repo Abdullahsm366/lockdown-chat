@@ -123,6 +123,7 @@ func (b *Bridge) Run(ctx context.Context) {
 		select {
 		case err := <-over:
 			log.Print("bluetooth: ", err)
+			problem("error", "bluetooth.open", err)
 			if time.Since(start) > 10*time.Minute {
 				crashes = 0
 			}

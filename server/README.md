@@ -152,6 +152,14 @@ A server passes new versions of itself, of Lockdown Chat for Windows and of the 
 
 The program never looks for updates on the internet.
 
+## When something goes wrong
+
+The server and the apps note their own errors: a code, the class and number of the error, and the place in the program. The text of an error is left out, because it can hold names and addresses. "Settings" > **Problem reports** shows what the apps of members sent, and lets you make a report about the server itself. You see the whole content before it is kept.
+
+Reports stay on this computer. Only if you turn on **Send reports to lockdown.chat when there is internet** does the server pass them on, at most 20 a day. That is the only time it contacts the internet by itself: your internet provider can then see that your home contacts lockdown.chat, and the site and its carrier, Cloudflare, see your internet address.
+
+The technical logs of the last 5 starts are in the data folder (`server.log`, `server.log.1` and so on), none older than 30 days. They hold addresses and are never sent.
+
 Making an update (the private key is not in this repository):
 
 ```

@@ -23,13 +23,13 @@ The iPhone app is in development on the `iphone-app` branch and has no public do
 
 ## Status
 
-The code here is server 0.12.0, Lockdown Chat for Windows 0.12.0 and the Android app 0.8.0. Official builds are on the Releases page. If the Android app is not listed there, it has not been released yet.
+The code here is server 0.13.0, Lockdown Chat for Windows 0.13.0 and the Android app 0.8.0. Official builds are on the Releases page. If the Android app is not listed there, it has not been released yet.
 
 | Tested | How |
 |---|---|
 | Neighbourhood network | Simulation of 50 servers and 500 users on one Linux computer |
 | Chat and control pages | Chromium |
-| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. A copy of that data was kept when it moved from 0.6.0 to 0.7.0, and the recovery code opened it. Test data was kept from 0.7.0 to 0.8.0, and a rescue request went through to its end. The project's owner tried 0.12.0 on their own devices and reports that it works, without details of single features. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
+| Windows build | Under Wine. Several versions, including 0.6.0, also ran on one real Windows computer, and its data was kept when it moved from 0.5.1 to 0.6.0. A copy of that data was kept when it moved from 0.6.0 to 0.7.0, and the recovery code opened it. Test data was kept from 0.7.0 to 0.8.0, and a rescue request went through to its end. The project's owner runs server 0.13.0 on a real Windows computer, and tried Lockdown Chat 0.12.0, and reports that they work, without details of single features. Two browsers on it exchanged messages in 0.5.1, and one phone connected to 0.3.2 through a router |
 | Bluetooth exchange with phones | Simulation, against the Android app's own code |
 | Android app | Automated tests with server 0.12.0. On an emulator: messages, files, a voice call, linking with a computer, the recovery code, and the update from 0.7.0 to 0.8.0. The project's owner tried 0.8.0 on their own devices and reports that it works, without details of single features |
 | Extra ways to connect in the app (Wi-Fi Direct, Wi-Fi Aware, NFC, LoRa, sound and others) | Simulation, and some between two emulators |

@@ -138,6 +138,7 @@ func (h *Hub) carryOut(passed time.Duration) {
 	done, fx, err := h.st.CarryOut(passed)
 	if err != nil {
 		log.Print("merge: ", err)
+		problem("error", "store.merge", err)
 		return
 	}
 	for _, m := range done {
@@ -219,6 +220,7 @@ func (h *Hub) loginErr(err error) string {
 		return err.Error()
 	}
 	log.Print("login: ", err)
+	problem("error", "store.login", err)
 	return "server_error"
 }
 

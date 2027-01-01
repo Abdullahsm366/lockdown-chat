@@ -57,7 +57,10 @@ type server struct {
 	ready  bool
 	skew   int64 // its clock minus mine
 	log    *logTerms
-	dev    bool // it knows several devices of one account
+	dev    bool         // it knows several devices of one account
+	rep    *reportTerms // nil when it does not take problem reports
+	repID  string       // the report that it has to answer
+	repAt  time.Time
 	online map[string]bool
 	area   map[string]bool
 	others int
@@ -86,6 +89,7 @@ type serverMsg struct {
 	Hide     int             `json:"hide"`
 	Req      any             `json:"req"`
 	Log      *logTerms       `json:"log"`
+	Rep      *reportTerms    `json:"rep"`
 	Seq      uint64          `json:"seq"`
 	Env      string          `json:"env"`
 	List     json.RawMessage `json:"list"`
@@ -299,7 +303,7 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	if u.oldOnly {
 		hello.Dev = 0
 	}
-	s := &server{u: u, id: id, fp: fp, addr: addr, online: map[string]bool{}, area: map[string]bool{}, out: make(chan any, 2000), wake: make(chan struct{}, 1), ticket: map[string]chan serverMsg{}, stop: cancel, log: hello.Log, dev: hello.Dev > 0, skew: hello.Now - now()}
+	s := &server{u: u, id: id, fp: fp, addr: addr, online: map[string]bool{}, area: map[string]bool{}, out: make(chan any, 2000), wake: make(chan struct{}, 1), ticket: map[string]chan serverMsg{}, stop: cancel, log: hello.Log, dev: hello.Dev > 0, rep: hello.Rep, skew: hello.Now - now()}
 
 	u.mu.Lock()
 	p := u.places[id]
@@ -380,6 +384,7 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	u.tellMerges()
 	if err := u.dropStopped(); err != nil {
 		log.Print("devices: ", err)
+		problem("error", "devices.list", err)
 	}
 	u.publish1()
 	u.fetchOwn()
@@ -393,6 +398,7 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 	u.set.Seen = now()
 	u.saveSet()
 	signal1(u.histIn)
+	signal1(u.reportNow)
 	u.changed("state")
 	u.mu.Unlock()
 	defer func() {
@@ -464,6 +470,7 @@ func (u *User) connect(ctx context.Context, id, addr, fp string) error {
 		u.mu.Unlock()
 		if err != nil { // nothing of it is confirmed
 			log.Print("data: ", err)
+			problem("error", "store.batch", err)
 			cancel(err)
 			return err
 		}
@@ -606,6 +613,7 @@ func (s *server) take(m serverMsg, acks *[]any) {
 		}
 		if err := u.dropStopped(); err != nil {
 			log.Print("devices: ", err)
+			problem("error", "devices.list", err)
 		}
 		u.carryOut()
 		if p := u.places[s.id]; m.Seq > 0 && p != nil {
@@ -616,10 +624,13 @@ func (s *server) take(m serverMsg, acks *[]any) {
 			if u.noList = true; !u.set.Back { // an empty list says that this app understands devices
 				if err := u.signList(nil); err != nil {
 					log.Print("devices: ", err)
+					problem("error", "devices.list", err)
 				}
 			}
 			u.changed("devices")
 		}
+	case "report.ok", "report.no":
+		u.reported(s, m)
 	case "devs.ok":
 		u.listTold(m.N, true)
 	case "link", "link.open", "link.end":

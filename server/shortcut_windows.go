@@ -30,6 +30,7 @@ func shortcut(dir, name string) {
 		folder, err := windows.KnownFolderPath(id, 0)
 		if err != nil {
 			log.Print("shortcut: ", err)
+			problem("error", "system.shortcut", err)
 			continue
 		}
 		file := filepath.Join(folder, name+".lnk")
@@ -38,6 +39,7 @@ func shortcut(dir, name string) {
 		}
 		if err := writeLink(file, exe); err != nil {
 			log.Print("shortcut: ", err)
+			problem("error", "system.shortcut", err)
 		}
 	}
 	if err := os.MkdirAll(dir, 0o700); err == nil {

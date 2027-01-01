@@ -86,6 +86,7 @@ func radioPorts() []string {
 	l, err := serial.GetPortsList()
 	if err != nil {
 		log.Print("ports: ", err)
+		problem("error", "radio.ports", err)
 	}
 	out := []string{}
 	for _, p := range l {

@@ -391,6 +391,7 @@ func (u *User) takeLink(m serverMsg, scanned string) {
 		}
 		if err != nil {
 			log.Print("linking: ", err)
+			problem("error", "link.step", err)
 			u.endLink("link_failed")
 		}
 	}
@@ -878,6 +879,7 @@ func (u *User) RunHist(ctx context.Context) {
 				}
 				if err != nil {
 					log.Print("old messages: ", err)
+					problem("error", "link.history", err)
 				}
 				if u.own.Hist[i].Try++; err == nil || u.own.Hist[i].Try >= 5 {
 					u.own.Hist = slices.Delete(u.own.Hist, i, i+1)
@@ -938,6 +940,7 @@ func (u *User) addHist(raw []byte) error {
 		}
 		if err := u.resort(); err != nil {
 			log.Print("old messages: ", err)
+			problem("error", "link.history", err)
 		}
 	})
 }

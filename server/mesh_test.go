@@ -127,6 +127,10 @@ func (p *phone) login(n *tnode, edit func(hello, auth map[string]any)) map[strin
 	if err != nil {
 		p.t.Fatal(err)
 	}
+	return p.loginOn(ws, edit)
+}
+
+func (p *phone) loginOn(ws *websocket.Conn, edit func(hello, auth map[string]any)) map[string]any {
 	ws.SetReadLimit(1 << 20)
 	p.ws = ws
 	h := p.read()

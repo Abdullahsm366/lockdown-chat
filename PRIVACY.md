@@ -1,10 +1,10 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.8) and iPhone (version 0.4), the local server program Lockdown Server (version 0.12), the messaging program Lockdown Chat for Windows (version 0.12) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.8) and iPhone (version 0.4), the local server program Lockdown Server (version 0.13), the messaging program Lockdown Chat for Windows (version 0.13) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
-- The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking.
+- The app and the local server never send the publisher your messages, your name or your contacts. There is no advertising and no tracking. The one thing that can reach the publisher is a report about a problem in the program, with the model and system of the device, and only if you agree to send it and the server owner lets it through.
 - Private messages are encrypted between you and the recipient. The neighborhood room is not secret: everyone on the network can read it.
 - A request for help is public too, with your name and the place you write. It cannot be taken back.
 - Messages are kept on neighborhood servers for 7 days by default, and these servers copy them to each other.
@@ -14,7 +14,7 @@ This policy describes what the Lockdown Chat app for Android (version 0.8) and i
 
 ## What reaches the publisher
 
-The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The two programs for computers, Lockdown Server and Lockdown Chat, send us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
+The app asks for no phone number, email or password, and sends us no data except the problem reports described below, if you agree to them. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The two programs for computers, Lockdown Server and Lockdown Chat, send us nothing else either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers.
 
 The project's website is separate from the app and the server. What the website receives is described in the website section of the privacy page there.
 
@@ -40,7 +40,7 @@ From version 0.4 on Android and version 0.3 on iPhone, the app encrypts what it 
 - When you open a file in another app or hand it to one, or prepare a file to send, a readable copy exists for a while. On Android, a copy handed to another app is deleted within about two hours while the app is running, or when the app next starts. What you save to your gallery or folders is no longer protected by the app.
 - On Android, if the data of an earlier version cannot be encrypted when you update, it stays as it was and the settings tell you. After a successful update the old unencrypted data is deleted, but traces may remain in the phone's storage until they are overwritten.
 
-From version 0.8 the Android app can show you a recovery code of 56 characters. It is your account: whoever has it can write in your name and open private messages that reach them, on another device. The app makes the code from your key when it shows it. It does not store the written code or send it to anyone. The code brings back your account, not your messages. What applies on an iPhone is in its own section below.
+From version 0.8 the Android app can show you a recovery code of 56 characters. It is your account: whoever has it can write in your name and open private messages that reach them, on another device. The app makes the code from your key when it shows it. It does not store the written code or send it to anyone. Only the main device shows it, and it does not open the lock of the app. The code brings back your account, not your messages. What applies on an iPhone is in its own section below.
 
 The app does not back up its data to the cloud, and does not delete your messages from your phone automatically, except message requests.
 
@@ -155,14 +155,15 @@ You can send a Wi-Fi name and password in a private chat, from the app or from t
 - The list of a person's devices with their public keys, if there are several: as long as the person's name and public key. A statement that joins two accounts stays longer, as described below.
 - Blocked people: until the server owner removes the block.
 - Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It shows when the devices of a person changed and when two accounts are being joined, with the name. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased.
+- Problem reports: up to 90 days, at most 500 of them, as described below, without who sent them. They are not copied to neighboring servers.
 
 The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten.
 
-The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address only in the security log, when a login or a computer is refused, and in the record described below.
+The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address in the security log, when a login or a computer is refused, and in the record described below. An address can also appear in the technical log, as part of an error.
 
 What the server stores in its database is encrypted on the computer's disk. This does not hide it from the server owner. On Windows, the owner's Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever takes the whole computer or copies the whole folder can open the data. The control page shows the owner a recovery code. Anyone who has this code and the folder can open the data. Private messages have their own encryption as well, and the server does not have its key.
 
-Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, a technical log file that starts anew each time the program starts, and small files that say how the program works, one of them with the place of the program on the computer. That place may contain the name of your Windows account. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD.
+Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, technical log files of the last five times the program ran, each deleted at the latest about 30 days after its last entry, and small files that say how the program works, one of them with the place of the program on the computer. That place may contain the name of your Windows account. The technical log stays on the computer. It holds errors, which may contain network addresses, parts of the identity numbers of servers, and names of folders. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD.
 
 ## The record of calls and devices
 
@@ -173,7 +174,7 @@ A server owner can turn on a record of calls and devices. It is off until they d
 
 It does not include private messages or anything that was said, shown or written. The server cannot read or hear that.
 
-- Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version.
+- Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version for this record. A problem report also names them, but you decide about it separately, and the server does not store who sent it.
 - Nothing is recorded about people whose app did not tell them, such as earlier versions of the app. In a call with someone who agreed, "someone else" stands in their place.
 - Only the server owner sees the record, on the control page of their computer. It is not copied to neighboring servers. The owner can erase it at any time.
 - This describes the official version. A server changed by someone else could keep a record without telling you.
@@ -260,6 +261,38 @@ From version 0.6 of the Android app you can lock it with a number of 6 to 12 dig
 - Your phone automatically allows phones connected to it directly, over Bluetooth, the same Wi-Fi or an extra way you turned on, to collect your encrypted mail from the server and bring it to you. The permission lasts one hour at most and is renewed while they stay connected. They cannot read private messages.
 - To stop carrying messages for others: Settings, then "Relay messages for others". Your phone stops accepting new messages to pass on; those it already carries stay until they are delivered or expire.
 
+## Problem reports
+
+This part applies to versions whose settings have a part called "Problem reports". Earlier versions send no reports. The chat page that a server opens in a browser sends none either.
+
+What is recorded: when something in the program fails or it closes by itself, it writes this down on your device. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent.
+
+What a report contains:
+
+- The problem: its day without the time, its kind, a code from a fixed list, a number, how often it happened, and the places in the program's code where it happened.
+- The app and its version, the maker and model of the device, its type of processor, and the name and version of the system.
+- A random number, new for each report and not made from your device or account.
+- A note, only if you type one. It goes as you wrote it, so do not write names, addresses or anything private in it.
+
+The program does not put into a report your messages, file names, the names of people, servers, networks or devices, identities, keys, join codes, network addresses, your place, your phone number or the technical log.
+
+When it is sent:
+
+- At first the program asks. You see the exact content on the screen, and nothing goes until you press Send.
+- You can turn on automatic sending yourself. Then at most one report a day goes without showing you each one, and without a note. You can also choose never to send.
+- It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it. It then stays on your device, encrypted, until you send or delete it, and the program asks you again before it goes.
+- Choosing never to send deletes the reports that wait or are saved. Nothing goes while you have stopped all sending and receiving.
+- After sending, your device keeps the number of the report, the day and the server for 90 days, so that you can ask for its deletion.
+
+Who can read it:
+
+- The owner of that server. The server keeps the report encrypted for up to 90 days, less if the space for reports is full, with the day it came. It does not store who sent it or from which address. To limit repeated sending, it counts each person's reports for a day in its working memory only. In a small home the model of the device may still show whose it is, and so may your note. The report is not copied to neighboring servers.
+- The publisher, only if the server owner has turned on sending to lockdown.chat and you left the switch for the website on. Only the publisher can open the reports there. They are not shown to the public. The website keeps them for 90 days, less if their space is full. It deletes older ones the next time something is sent to it or the publisher opens the page for them. The recovery history of its database at Cloudflare keeps them for up to 30 days more.
+
+For the server owner: sending to lockdown.chat is off until you turn it on. It is the only time the server program contacts the internet by itself. Then your internet provider can see that your home contacts lockdown.chat. lockdown.chat and Cloudflare, which carries the website, see the internet address of your home, and Cloudflare could read the reports. The website does not store that address with the report. To limit repeated sending, it keeps codes derived from the address, apart from the report. They change every day. The server also makes reports about its own problems, with the model and system of the computer, and you make the same choice for them. They are saved in the same list on your computer and go to the website only while sending is on.
+
+A report cannot be taken back once sent. The publisher cannot tell which report is yours. You can write to the publisher with its number, which the program shows, and ask to have it deleted from the website. On a server, its owner can delete it.
+
 ## Updates
 
 Neither the app nor the server contacts GitHub or the publisher to look for updates. What this section says about the app starts with version 0.3 of the Android app; earlier versions, and the iPhone app, are updated by installing the new file yourself. Someone downloads the update file and adds it to a server, and the neighborhood passes it on.
@@ -281,7 +314,7 @@ Neither the app nor the server contacts GitHub or the publisher to look for upda
 - Installing apps: only to install an update of this app after you tap it. Android asks for this permission then, and asks you again before it installs.
 - Starting with the phone: if you allowed someone's voice to play by itself, the app reminds you after a restart to open it. It does not open the microphone.
 - Fingerprint or face: only if you turn on the lock of the app and choose this, or when the app asks for the lock of the phone, as the next line describes. Android does the check.
-- Lock of the phone: before the app shows the recovery code, it asks for its own lock or, if that is off, for the lock of the phone. The app learns only whether the check succeeded.
+- Lock of the phone: before the app shows the recovery code, links a device or joins accounts, it asks for its own lock or, if that is off, for the lock of the phone. The app learns only whether the check succeeded. If both locks are off, it does not show the code, but links and joins without asking.
 - Notifications: to alert you. The text of a private message, or the name of the person calling, may appear in the notification, and so may the type, place and details of a request for help with the name of the person who asked, or what someone wrote when offering you help; you control this in your phone's settings, and the lock of the app leaves only the kind. A shared Wi-Fi password does not appear in it.
 
 ## The iPhone app
@@ -336,7 +369,7 @@ What stays on the computer:
 - Your account is in the program and not in the browser: your keys, your name, the people the program has learned about with their public keys, the people you accepted, refused or blocked, your messages and voice messages, a line in the chat for each call with its time, length and result, requests and offers of help, message requests for 30 days, the servers you joined with their addresses and join codes, and messages carried for others.
 - The program does not delete messages by age. It keeps up to 20,000 private messages with people you write to and 2,000 with others, and up to 5,000 room messages from people you write to and 2,000 from others. Beyond that, older ones are deleted. This version has no button that deletes a chat, a message or an account that is in use. Deleting the program itself does not delete what it stored. To delete everything, close the program and delete its folder, called LockdownChat, from the settings folder of your account on the computer. On Windows this is %AppData%\LockdownChat. The server keeps its data apart, in LockdownChatServer, and deleting one program or its folder does not touch the other.
 - This is stored encrypted. On Windows, your Windows account protects the key. On Mac and Linux, the key is a file in the same folder, so whoever copies the whole folder can read everything.
-- Not encrypted are a few small files: what this computer is used for, where the program is on the computer, how the browser reaches the program, a technical log that starts anew each time the program starts, and update files. They hold no messages and nothing about your account, but the place of the program may contain the name of your Windows account.
+- Not encrypted are a few small files: what this computer is used for, where the program is on the computer, how the browser reaches the program, technical logs of the last five times the program ran, each deleted at the latest about 30 days after its last entry, and update files. They hold no messages and not your name in Lockdown Chat. The place of the program may contain the name of your Windows account, and the technical logs hold errors, which may contain network addresses, parts of the identity numbers of servers, and names of folders. The logs stay on the computer.
 - When you first start Lockdown Chat on a computer where version 0.10 or 0.11 has your messages, it closes them there and goes on with the same account and messages, in the same folder. No copy is made elsewhere.
 - The program does not save photos and files that you receive. It fetches them again from the server when you open them. A copy stays on the computer only if you save it from the browser.
 - The recovery code is your account. Whoever has the code of the main device can write in your name and open private messages that reach them, on any computer, and can open the lock of the program on this one. On a linked device the code opens only the lock.
@@ -362,7 +395,7 @@ What people around you can see:
 - These direct connections are not encrypted themselves. Someone who watches the network may read names, public keys, room messages and help requests, and see who writes to whom and when. The content of private messages stays encrypted.
 - The program passes on other people's messages, up to 2,000 messages or 24 MB, for up to 7 days. It also lets devices connected to it directly collect your encrypted mail from the server and bring it to you, for up to an hour at a time. This version has no separate switch for passing on.
 - Each way has its own switch. Hidden mode ends the direct connections, and so does stopping all sending and receiving.
-- The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed.
+- The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed, or in a problem report that you agreed to send.
 - The radar shows nearby Wi-Fi networks and Bluetooth devices. The program looks for Wi-Fi networks only while the radar is open, and stores neither.
 
 Before it sends a JPEG, PNG or WebP picture, the page draws it again, which leaves out the hidden data about the place, the time and the device. Everything else, such as GIF and HEIC pictures, videos and documents, is sent as it is, with any hidden data in it. For pictures and videos the page tells you so before you send. The name of the file is always sent.
@@ -439,11 +472,11 @@ This part concerns the server owner. From version 0.9 the owner can lock the con
 - Deleting from your phone does not delete the message from the recipient's phone or from servers, and does not stop a message that has not arrived yet. A message cannot be taken back once sent.
 - Uninstalling the app or clearing its data deletes your identity, messages and files in the app from your phone. They cannot be recovered. From version 0.8 on Android and version 0.4.6 on iPhone, a recovery code that you wrote down before brings back the account, without the messages.
 - Blocking someone works only on the phone or browser where you did it, and on the devices linked to the same account. A block by a server owner works on that server only, not on the rest of the neighborhood.
-- The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. What is on a server is deleted when its period ends; for anything else, ask the server owner.
+- The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. The exception is a problem report that reached the website, as described above. What is on a server is deleted when its period ends; for anything else, ask the server owner.
 
 ## People who run a server
 
-The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, and who can join. They are responsible for protecting it and for complying with their country's rules about it.
+The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, whether problem reports go on to the publisher, and who can join. They are responsible for protecting it and for complying with their country's rules about it.
 
 ## Open source and modified copies
 

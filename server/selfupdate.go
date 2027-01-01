@@ -87,6 +87,7 @@ func (u *Updates) Prepare(ctx context.Context, exe string) (*swap, error) {
 func (u *Updates) Started(exe string) {
 	if err := os.WriteFile(u.path(aliveFile), []byte(version), 0o600); err != nil {
 		log.Print("updates: ", err)
+		problem("error", "update.install", err)
 	}
 	time.AfterFunc(wellAfter, func() {
 		for _, f := range []string{exe + ".old", exe + ".bad", u.path(startsFile)} {
@@ -116,6 +117,7 @@ func tooManyStarts(dir, exe string) *undo {
 	os.MkdirAll(dir, 0o700)
 	if err := os.WriteFile(file, fmt.Appendln(nil, version, n+1), 0o600); err != nil {
 		log.Print("updates: ", err)
+		problem("error", "update.install", err)
 	}
 	return nil
 }

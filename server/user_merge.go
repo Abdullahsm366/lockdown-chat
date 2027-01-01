@@ -126,6 +126,7 @@ func (u *User) carryOut() {
 		}
 		if err != nil {
 			log.Print("joining accounts: ", err)
+			problem("error", "merge.carry", err)
 			continue
 		}
 		u.changed("state")
