@@ -29,22 +29,27 @@ class WifiScanner(private val ctx: Context, private val handler: Handler, privat
     private val task = object : Runnable {
         override fun run() { if (!on) return; ask(); handler.postDelayed(this, 31_000) }
     }
-    private val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = read() }
+    private val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
+        if (i.action == WifiManager.WIFI_STATE_CHANGED_ACTION && enabled) ask()
+        read()
+    } }
+    /** Whether the phone's Wi-Fi is on. Android can go on scanning for its location while it is off. */
+    val enabled get() = wifi?.isWifiEnabled == true
 
     fun start() {
         if (on) return
         on = true
-        ContextCompat.registerReceiver(ctx, receiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), null, handler, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(ctx, receiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION).apply { addAction(WifiManager.WIFI_STATE_CHANGED_ACTION); addAction(LocationManager.PROVIDERS_CHANGED_ACTION) }, null, handler, ContextCompat.RECEIVER_EXPORTED)
         read(); handler.post(task)
     }
-    fun stop() { if (on) { on = false; handler.removeCallbacks(task); ctx.unregisterReceiver(receiver) } }
+    fun stop() { if (on) { on = false; handler.removeCallbacks(task); ctx.unregisterReceiver(receiver); results = emptyList() } }
 
     @Suppress("DEPRECATION")
     private fun ask() { try { wifi?.startScan() } catch (_: SecurityException) {} }
 
     @SuppressLint("MissingPermission")
     private fun read() {
-        results = if (!canScan(ctx)) emptyList() else try { wifi?.scanResults.orEmpty() } catch (_: SecurityException) { emptyList() }
+        results = if (!enabled || !canScan(ctx)) emptyList() else try { wifi?.scanResults.orEmpty() } catch (_: SecurityException) { emptyList() }
         changed()
     }
 

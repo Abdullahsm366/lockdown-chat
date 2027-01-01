@@ -13,7 +13,7 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
+        versionCode = 13
         versionName = "0.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // A build takes updates of its own edition only

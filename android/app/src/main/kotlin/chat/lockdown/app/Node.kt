@@ -48,7 +48,7 @@ data class NodeState(
     val area: List<AreaServer> = emptyList(), val areaKnown: Int = 0,
     val online: Set<String> = emptySet(), val nearby: Set<String> = emptySet(),
     val bluetoothOn: Boolean = false, val bluetoothAllowed: Boolean = false, val bluetoothProblem: Int? = null,
-    val wifiListAllowed: Boolean = false, val locationOn: Boolean = false,
+    val wifiListAllowed: Boolean = false, val locationOn: Boolean = false, val wifiOn: Boolean = false,
     val blips: List<Blip> = emptyList(),
     /** Changes with every database change, so screens read again. */
     val revision: Long = 0,
@@ -81,6 +81,8 @@ data class NodeState(
     val broken: Boolean = false,
     val problems: ProblemsView = ProblemsView(),
 ) {
+    /** A way that goes over a Wi-Fi network is turned on. Without one the app does not look for networks. */
+    val overWifi get() = serverOn || links.ways.any { it.via == chat.lockdown.links.Via.LAN && it.wanted }
     /** At least one way to connect is turned on. */
     val anyWay get() = serverOn || visible && !hidden || !hidden && (links.ways.any { it.wanted } || links.slow.isNotEmpty() || links.hotspot == chat.lockdown.links.radio.CarrierState.ON)
 }
@@ -380,7 +382,6 @@ class Node(private val ctx: Context) {
         } else {
             links.bar(hidden); Notices.stopped(ctx, false); halted.clear(); attempts = 0
             NodeService.startIfAllowed(ctx); start()
-            if (radar) wifi.start()
         }
         publish()
     }
@@ -439,7 +440,6 @@ class Node(private val ctx: Context) {
     fun setRadar(on: Boolean) = post {
         radar = on
         ble.setWide(on)
-        if (on && !paused) wifi.start() else wifi.stop()
         publish()
     }
 
@@ -861,6 +861,7 @@ class Node(private val ctx: Context) {
         val peers = ble.peers(); val near = nearServers()
         // The screens know people, not their devices
         val more = links.view().let { v -> v.copy(peers = v.peers.entries.groupBy({ person(it.key) }, { it.value }).filterKeys { !engine.family.isMine(it) }.mapValues { it.value.flatten().distinct() }, able = v.able.map(::person).toSet()) }
+        if (radar && !paused && NodeState(serverOn = serverOn, links = more).overWifi) wifi.start() else wifi.stop()
         _state.update {
             it.copy(
                 myName = if (::card.isInitialized) card.name else null, myId = engine.family.account, devices = devices.view, back = engine.family.recovered, visible = db["hidden"] != "1",
@@ -869,7 +870,7 @@ class Node(private val ctx: Context) {
                 servers = db.servers(), nearbyServers = near,
                 area = area, areaKnown = areaKnown, online = online, nearby = overBle() + more.peers.keys, links = more,
                 bluetoothOn = adapter()?.isEnabled == true, bluetoothAllowed = bleAllowed(), bluetoothProblem = ble.advertiseProblem,
-                wifiListAllowed = granted(Manifest.permission.ACCESS_FINE_LOCATION), locationOn = WifiScanner.locationOn(ctx),
+                wifiListAllowed = granted(Manifest.permission.ACCESS_FINE_LOCATION), locationOn = WifiScanner.locationOn(ctx), wifiOn = wifi.enabled,
                 talk = desk.state, canCall = gear.best != null, canRecord = canRecord, recording = recording, recordingSince = recordingSince, call = calls.view, ended = ended, callSince = gear.since, muted = gear.muted, speaker = gear.speaker,
                 openTo = db.openTo, hidden = hidden, help = helpView(), serverAsk = serverAsk, record = client?.record.takeIf { phase == ServerPhase.ONLINE }, sealed = vault.sealed,
                 invite = invite, update = updater.view, problems = reports?.let { ProblemsView(it.mode, it.site, Faults.journal?.fresh == true, recipient(), client?.reports == true, it.auto, it.kept, it.sent) } ?: ProblemsView(), relay = engine.relay, keepDays = db["keepDays"]?.toInt() ?: 7,

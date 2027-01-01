@@ -44,7 +44,7 @@ open class ScreensTest {
     } }
     private val srv by lazy { ServerInfo("192.168.1.10", 7443, "ab".repeat(32), "cd".repeat(32), say("House 14")) }
     private fun state() = NodeState(true, me.id, say("Salem"), phase = ServerPhase.ONLINE, serverName = srv.name, serverId = srv.serverId, servers = listOf(srv), online = setOf(yousef.id), nearby = setOf(maryam.id),
-        canRecord = true, bluetoothOn = true, bluetoothAllowed = true, wifiListAllowed = true, locationOn = true, blips = listOf(
+        canRecord = true, bluetoothOn = true, bluetoothAllowed = true, wifiListAllowed = true, locationOn = true, wifiOn = true, blips = listOf(
             Blip("s", Kind.SERVER, srv.name, -58, r(R.string.d_srv_on)), Blip("p", Kind.PERSON, say("Maryam"), -61, r(R.string.d_ble), maryam.id),
             Blip("w1", Kind.WIFI, "HUAWEI-5G-22", -70, Lang.wrap(rule.activity, language).getString(R.string.d_locked, "5")), Blip("w2", Kind.WIFI, "stc_wifi_9921", -84, Lang.wrap(rule.activity, language).getString(R.string.d_locked, "5")), Blip("b1", Kind.BLUETOOTH, null, -77, r(R.string.d_dev)), Blip("b2", Kind.BLUETOOTH, "Galaxy Buds", -52, r(R.string.d_dev))))
     private val flow = MutableStateFlow(NodeState(true)); private val lang = MutableStateFlow(language); private val open = MutableStateFlow<String?>(null); private val dark = MutableStateFlow(false)
@@ -82,6 +82,12 @@ open class ScreensTest {
         rule.onNode(hasSetTextAction()).performTextInput("Salem"); settle(); tap(r(R.string.next)); shot("04-perms") }
     @Test fun radar() { start(state()); shot("10-radar"); dark.value = true; shot("12-radar-dark")
         flow.value = state().copy(blips = emptyList(), phase = ServerPhase.SEARCHING, bluetoothOn = false); dark.value = false; shot("13-radar-lost") }
+
+    /** With the phone's Wi-Fi off the radar says so. With every way over Wi-Fi turned off in the app it has nothing to say about it. */
+    @Test fun radarWithoutWifi() {
+        start(state().copy(wifiOn = false)); rule.onNodeWithText(r(R.string.cs_wifi)).assertExists(); shot("14-radar-wifi-off")
+        flow.value = state().copy(wifiOn = false, serverOn = false); settle(); rule.onNodeWithText(r(R.string.cs_wifi)).assertDoesNotExist()
+    }
     @Test fun servers() {
         val id = "12".repeat(32); val fp = "34".repeat(32); val name = say("House 14"); val joined = ArrayList<ServerInfo>(); onConnect = { joined += it }
         val new = NearServer(id.take(8), id, name, listOf("192.168.8.125", "192.168.137.1"), 7443, fp, "code", Trust.SIGNED, -58, twin = true)

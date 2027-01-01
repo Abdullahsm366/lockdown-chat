@@ -368,6 +368,7 @@
     <string name="cs_none">Not in this phone</string>
     <string name="cs_ask">Needs permission</string>
     <string name="cs_wifi">Wi-Fi is off</string>
+    <string name="wifi_off_b">The networks around you do not show while it is off.</string>
     <string name="cs_bt">Bluetooth is off</string>
     <string name="cs_nfc">NFC is off</string>
     <string name="cs_starting">Starting</string>

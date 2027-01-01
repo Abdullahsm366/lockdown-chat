@@ -365,6 +365,7 @@
     <string name="cs_none">Absent de ce téléphone</string>
     <string name="cs_ask">Autorisation nécessaire</string>
     <string name="cs_wifi">Le Wi-Fi est désactivé</string>
+    <string name="wifi_off_b">Les réseaux autour de vous ne s’affichent pas tant qu’il est désactivé.</string>
     <string name="cs_bt">Le Bluetooth est désactivé</string>
     <string name="cs_nfc">Le NFC est désactivé</string>
     <string name="cs_starting">Démarrage</string>

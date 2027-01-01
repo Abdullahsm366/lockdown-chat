@@ -91,7 +91,8 @@ fun RadarScreen(s: NodeState, act: Actions, stop: () -> Unit, onChat: (String) -
         else if (!s.bluetoothAllowed) item { Alert(str(R.string.need_ble), str(R.string.need_ble_b), str(R.string.allow), act::askConnection)
             TextButton({ act.settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, Modifier.padding(horizontal = 12.dp)) { Text(str(R.string.open_settings), style = MaterialTheme.typography.titleSmall, color = b.accent) } }
         else if (!s.bluetoothOn) item { Alert(str(R.string.ble_off), str(R.string.ble_off_b), str(R.string.turn_on)) { act.settings(Settings.ACTION_BLUETOOTH_SETTINGS) } }
-        if (s.paused) Unit
+        if (s.paused || !s.overWifi) Unit
+        else if (!s.wifiOn) item { Alert(str(R.string.cs_wifi), str(R.string.wifi_off_b), str(R.string.turn_on)) { act.settings(Settings.ACTION_WIFI_SETTINGS) } }
         else if (!s.wifiListAllowed) item { Alert(str(R.string.need_loc), str(R.string.need_loc_b), str(R.string.allow), act::askWifiList) }
         else if (!s.locationOn) item { Alert(str(R.string.loc_off), str(R.string.loc_off_b), str(R.string.turn_on)) { act.settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) } }
         if (s.servers.isNotEmpty() && s.phase != ServerPhase.OFF && s.phase != ServerPhase.ONLINE && s.phase != ServerPhase.CONNECTING) item { Alert(str(R.string.lost, s.servers.first().name), str(s.problem ?: R.string.lost_b), str(R.string.retry)) { act.connect(s.servers.first()) } }

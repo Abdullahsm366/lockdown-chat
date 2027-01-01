@@ -366,6 +366,7 @@
     <string name="cs_none">غير موجود في هذا الجوال</string>
     <string name="cs_ask">تحتاج إذناً</string>
     <string name="cs_wifi">الواي فاي مغلق</string>
+    <string name="wifi_off_b">لا تظهر الشبكات التي حولك ما دام مغلقاً.</string>
     <string name="cs_bt">البلوتوث مغلق</string>
     <string name="cs_nfc">NFC مغلق</string>
     <string name="cs_starting">تبدأ الآن</string>
