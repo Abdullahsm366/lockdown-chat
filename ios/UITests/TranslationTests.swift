@@ -35,6 +35,13 @@ final class TranslationTests: XCTestCase {
             app.buttons[id].tap(); shot("\(language)-\(name)")
             app.navigationBars.buttons.firstMatch.exists ? app.navigationBars.buttons.firstMatch.tap() : app.buttons.firstMatch.tap()
         }
+        for _ in 0..<6 where !app.buttons["devices"].isHittable { app.swipeDown() }
+        app.buttons["devices"].tap(); XCTAssertTrue(app.buttons["devAdd"].waitForExistence(timeout: 10)); app.buttons["devAdd"].tap(); shot("\(language)-link")
+        if app.buttons["linkShow"].exists { app.buttons["linkShow"].tap(); Thread.sleep(forTimeInterval: 2); shot("\(language)-link-code") }
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60)); Thread.sleep(forTimeInterval: 3)
+        tabs.element(boundBy: 1).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS 'Nora'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["call"].waitForExistence(timeout: 10)); app.buttons["call"].tap(); Thread.sleep(forTimeInterval: 1); shot("\(language)-call")
         app.terminate()
     }
 
@@ -55,5 +62,20 @@ final class TranslationTests: XCTestCase {
         choose("language.ar"); XCTAssertFalse(tabs().contains("Settings")); shot("language.ar-after")
         choose("language.fr"); XCTAssertTrue(tabs().contains("Radar")); XCTAssertFalse(tabs().contains("Settings"))
         choose("language.phone"); XCTAssertTrue(tabs().contains("Settings"))
+    }
+}
+
+/// What a new person sees, before ServerFlowTests gives the phone a name.
+final class FirstPagesTests: XCTestCase {
+    func testWelcome() {
+        let app = XCUIApplication()
+        func shot(_ name: String) { Thread.sleep(forTimeInterval: 1); let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+        for (language, region) in [("ar", "SA"), ("fr", "FR")] {
+            app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+            app.launch(); XCTAssertTrue(app.buttons["haveCode"].waitForExistence(timeout: 60)); shot("\(language)-welcome")
+            app.buttons["haveCode"].tap(); shot("\(language)-have-code"); app.terminate()
+            app.launch(); XCTAssertTrue(app.buttons["haveAccount"].waitForExistence(timeout: 60))
+            app.buttons.element(boundBy: 0).tap(); shot("\(language)-name"); app.terminate()
+        }
     }
 }
