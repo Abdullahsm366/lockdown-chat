@@ -23,12 +23,13 @@ final class RealServerTests: XCTestCase {
     override func tearDown() { proc?.terminate(); proc?.waitUntilExit() }
 
     private final class P {
+        let now = { Int64(Date().timeIntervalSince1970 * 1000) }
         let store = try! Store(path: nil), me: Identity, card: Card, engine: Engine, queue: DispatchQueue
         var client: ServerClient?
-        var ready: ServerInfo?, closed: String?, online = Set<String>(), notices: [String] = [], record: (ServerInfo, RecordRule)?
+        var ready: ServerInfo?, closed: String?, online = Set<String>(), notices: [String] = [], record: (ServerInfo, RecordRule)?, reports: Reports?, answers: [String] = []
         init(_ name: String, _ q: DispatchQueue) {
             queue = q
-            let now = { Int64(Date().timeIntervalSince1970 * 1000) }
+            let now = self.now
             me = try! .generate(now: now()); card = try! me.card(name, now()); engine = Engine(me, store, now: now); engine.who = .everyone; engine.myCard = card
         }
         func connect(_ i: ServerInfo = ServerInfo(host: "127.0.0.1", port: RealServerTests.port)) {
@@ -42,6 +43,7 @@ final class RealServerTests: XCTestCase {
                 e.closed = { c, _ in self.closed = c; self.ready = nil }
                 e.live = { from, d in if self.ptt?.onLive(from, d) == false { self.calls.onLive(from, d) } }
                 e.notOnline = { self.calls?.onNotOnline($0); self.ptt?.onNotOnline($0) }
+                e.report = { self.reports?.answered($0, $1); self.answers.append($1 ?? "ok") }
                 e.path = { self.calls?.onPath($0, $1) }
                 client = ServerClient(engine, i, queue: queue, card: { self.card }, events: e)
                 client!.connect()
@@ -81,9 +83,6 @@ final class RealServerTests: XCTestCase {
         a.connect(); b.connect()
         try wait("both connected") { a.ready != nil && b.ready != nil }
         XCTAssertEqual(queue.sync { a.ready?.fp?.count }, 64)
-        // A server that knows no problem reports is not sent any
-        let r = try XCTUnwrap(Report(.init(.init(ver: "0.5.0", build: "12", os: "iOS 26.2"), model: "iPhone12,1", arch: "arm64"), []))
-        if queue.sync(execute: { a.client!.reports }) == nil { XCTAssertFalse(queue.sync { a.client!.send(r, site: true) }) }
         try wait("cards") { a.store.card(b.me.id) != nil && b.store.card(a.me.id) != nil }
         try wait("presence") { a.online.contains(b.me.id) && !a.online.contains(a.me.id) }
         let m = queue.sync { a.engine.send(b.me.id, "hello")! }
@@ -118,8 +117,8 @@ final class RealServerTests: XCTestCase {
         try wait("loss is noticed") { a.ready == nil }
     }
 
-    private func admin(_ action: String, _ body: JSON) throws -> (Int, String) {
-        var r = URLRequest(url: URL(string: "http://127.0.0.1:17480/admin/api/\(action)")!)
+    private func admin(_ action: String, _ body: JSON, _ part: String = "api") throws -> (Int, String) {
+        var r = URLRequest(url: URL(string: "http://127.0.0.1:17480/admin/\(part)/\(action)")!)
         r.httpMethod = "POST"; r.setValue("1", forHTTPHeaderField: "X-LDC-Admin"); r.httpBody = encode(body)
         var out = (0, "")
         let wait = DispatchSemaphore(value: 0)
@@ -276,6 +275,42 @@ final class RealServerTests: XCTestCase {
         queue.sync { goes.engine.devices.stopMerge(goes.me.id) }
         try wait("stopped for both") { stays.engine.devices.waiting.isEmpty && goes.engine.devices.waiting.isEmpty && stays.engine.devices.own.list?.devices.isEmpty == true }
         queue.sync { XCTAssertEqual(stays.notices + goes.notices, []) }
+    }
+
+    func testProblemReports() throws {
+        let a = P("Sara", queue)
+        let phone = Report.Phone(.init(ver: "0.5.0", build: "12", os: "iOS 26.2"), model: "iPhone12,1", arch: "arm64")
+        a.reports = Reports(a.store, phone, now: a.now)
+        a.connect()
+        try wait("connected") { a.ready != nil }
+        XCTAssertEqual(queue.sync { a.client!.reports }, false, "its owner has not allowed the website")
+        let here = ReportServer(id: try XCTUnwrap(queue.sync { a.ready?.id }), name: "Home", site: false)
+        func next() -> Bool { queue.sync { a.reports!.next(here).map { a.client!.send($0.report, site: $0.site) } ?? false } }
+
+        let r = try XCTUnwrap(Report(phone, [], note: "The screen stays white"))
+        queue.sync { a.reports!.send(r, [], to: here, site: false) }
+        XCTAssertTrue(next())
+        try wait("the server has it") { a.answers == ["ok"] }
+        queue.sync { XCTAssertEqual(a.reports!.sent.map(\.id), [r.id]); XCTAssertEqual(a.reports!.sent.first?.refused, false); XCTAssertTrue(a.reports!.waiting.isEmpty) }
+        let owner = try admin("list", [:], "reports")
+        XCTAssertEqual(owner.0, 200); XCTAssertTrue(owner.1.contains(r.id)); XCTAssertFalse(owner.1.contains(a.me.id))
+        XCTAssertTrue(try admin("get", ["id": r.id], "reports").1.contains("The screen stays white"))
+
+        // The answer was lost, and the same report goes again
+        queue.sync { a.reports!.send(r, [], to: here, site: false) }
+        XCTAssertTrue(next())
+        try wait("taken again") { a.answers == ["ok", "ok"] }
+        // Somebody who joined today may send one
+        let second = try XCTUnwrap(Report(phone, []))
+        queue.sync { a.reports!.send(second, [], to: here, site: false) }
+        XCTAssertTrue(next())
+        try wait("later") { a.answers.last == "slow_down" }
+        queue.sync { XCTAssertEqual(a.reports!.waiting.map(\.later), [true]) }
+        XCTAssertFalse(next(), "not at once")
+        // What the server cannot read is not tried for ever
+        queue.sync { var j = second.json; j["app"] = "other"; a.client!.tell(["t": "report", "site": false, "report": j]) }
+        try wait("refused") { a.answers.last == "bad_report" }
+        queue.sync { XCTAssertEqual(a.notices, []) }
     }
 
     func testFilesAndVoice() throws {

@@ -186,15 +186,18 @@ final class ServerFlowTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 10))
         for part in ["\"kind\" : \"killed\"", "\"app\" : \"ios\"", "\"os\" : \"iOS "] { XCTAssertTrue(text.label.contains(part), text.label) }
         for secret in ["Sara", "Badr", "127.0.0.1", "Bring tea"] { XCTAssertFalse(text.label.contains(secret), secret) }
-        wait("the server is too old for reports") { app.staticTexts["reportServer"].label.contains("needs an update") }
-        shot("48-report"); app.swipeUp(); shot("49-report-end")
+        wait("the server takes reports") { app.staticTexts["reportServer"].label.contains("goes to the home computer") }
+        shot("48-report")
         let a = XCTAttachment(string: text.label); a.name = "report"; a.lifetime = .keepAlways; add(a)
-        tap(app.buttons["reportDelete"], "delete the report")
+        for _ in 0..<5 where !app.buttons["reportSend"].isHittable { app.swipeUp() }
+        tap(app.buttons["reportSend"], "send the report")
+        XCTAssertTrue(app.staticTexts["reportDone"].waitForExistence(timeout: 20)); wait("the server has it") { app.staticTexts["reportDone"].label.contains("has your report") }
+        shot("49-report-sent"); back()
         XCTAssertFalse(app.buttons["problemSee"].waitForExistence(timeout: 3), "asked once")
         tap(app.tabBars.buttons["Settings"], "settings")
         for _ in 0..<6 where !app.buttons["reports"].isHittable { app.swipeUp() }
         tap(app.buttons["reports"], "problem reports"); Thread.sleep(forTimeInterval: 1); shot("50-choices")
-        XCTAssertTrue(app.buttons["reports.ask"].isSelected); XCTAssertFalse(app.buttons["reports.auto"].isEnabled, "no server to send to")
+        XCTAssertTrue(app.buttons["reports.ask"].isSelected); XCTAssertTrue(app.buttons["reports.auto"].isEnabled)
         app.swipeUp(); shot("51-choices-end"); back()
         for _ in 0..<3 { app.swipeDown() }
         tap(app.tabBars.buttons.matching(NSPredicate(format: "label CONTAINS 'Chats'")).firstMatch, "chats tab")
