@@ -4,7 +4,7 @@
 "again" = "Réessayer";
 "allow_again" = "Autoriser à nouveau";
 "area_count" = "Ordinateurs du quartier en marche : %1$@ sur %2$@ connus";
-"around" = "Autour de vous";
+"around" = "Alentours";
 "as_is" = "Le fichier est envoyé tel quel, avec tout ce qu’il contient.";
 "back" = "Retour";
 "back_to_call" = "Revenir à l’appel";
@@ -84,7 +84,7 @@
 "empty_t" = "Personne à proximité en ce moment";
 "encrypted" = "Chiffré entre vous";
 "end_call" = "Raccrocher";
-"f_all" = "Toutes";
+"f_all" = "Tout";
 "f_servers" = "Ordinateurs";
 "file_failed" = "Le fichier est arrivé endommagé.";
 "file_gone" = "Indisponible en ce moment. L’ordinateur qui le garde ne répond pas, ou la durée de conservation est écoulée.";
@@ -270,7 +270,7 @@
 "nobody" = "Personne pour l’instant. Les gens apparaissent ici quand vous rejoignez un serveur du quartier ou qu’un téléphone avec l’application s’approche.";
 "not_app" = "Cet appareil n’utilise pas l’application : vous ne pouvez pas lui écrire. Nous affichons le nom qu’il diffuse.";
 "not_heard" = "Non écouté";
-"not_measured" = "pas de données";
+"not_measured" = "inconnu";
 "not_now" = "Pas maintenant";
 "not_sure" = "Je ne sais pas";
 "offer_came" = "On vous propose de l’aide";

@@ -34,4 +34,22 @@ final class TranslationTests: XCTestCase {
 
     func testArabic() { pages("ar", "SA") }
     func testFrench() { pages("fr", "FR") }
+
+    /// Whether the phone offers the choice while it knows only one language. The picture and the log tell.
+    func testLanguagePage() {
+        app.launch()
+        tapSettings()
+        for _ in 0..<6 where !app.buttons["language"].isHittable { app.swipeUp() }
+        app.buttons["language"].tap()
+        let page = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(page.wait(for: .runningForeground, timeout: 30))
+        Thread.sleep(forTimeInterval: 3)
+        for n in 1...2 { let a = XCTAttachment(screenshot: page.screenshot()); a.name = "phone-settings-\(n)"; a.lifetime = .keepAlways; add(a); page.swipeUp() }
+        print("LANGUAGE ROW: \(page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Language'")).count)")
+        page.terminate()
+    }
+    private func tapSettings() {
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        app.tabBars.buttons["Settings"].tap()
+    }
 }
