@@ -675,5 +675,7 @@
 "rep_draft_now" = "Votre rapport peut aller à « %@ » maintenant.";
 "close" = "Fermer";
 "language" = "Langue : %@";
-"help_head" = "%1$@, %2$@";
-"language_b" = "Ouvre la page de cette application dans les réglages du téléphone.";
+"language_b" = "Fermez complètement l’application et rouvrez-la. Elle s’affichera alors dans cette langue.";
+"language_title" = "Langue";
+"language_phone" = "Comme le téléphone";
+"comma" = ", ";

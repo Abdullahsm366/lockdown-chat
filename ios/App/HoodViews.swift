@@ -199,9 +199,7 @@ struct SettingsView: View {
                 if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }
                 if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }
                 Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
-                if Bundle.main.localizations.filter({ $0 != "Base" }).count > 1 {
-                    Button(tr("language", appLocale.localizedString(forIdentifier: appLocale.language.minimalIdentifier) ?? ""), action: openSettings).buttonStyle(QuietButton()).accessibilityIdentifier("language").accessibilityHint(tr("language_b"))
-                }
+                Button(tr("language", AppLanguage.name(AppLanguage.running))) { m.path.append(.language) }.buttonStyle(QuietButton()).accessibilityIdentifier("language")
                 Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton()).accessibilityIdentifier("tech")
                 Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton()).accessibilityIdentifier("privacy")
                 Button(tr("terms")) { m.path.append(.legal("terms")) }.buttonStyle(QuietButton())
@@ -250,6 +248,44 @@ struct TechView: View {
             VStack(alignment: .leading, spacing: 2) { Text(tr(k)).font(.strong); Text(tr(k + "_note")).font(.second).foregroundStyle(Color(.inkSoft)) }
             Divider()
         }
+    }
+}
+
+/// iOS reads the list of languages when an app starts. Its own page for that is missing while the phone knows one language, so the app sets the same value.
+enum AppLanguage {
+    private static let key = "AppleLanguages"
+    static let all = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
+    static let running = Bundle.main.preferredLocalizations.first ?? "en"
+    /// In its own words.
+    static func name(_ code: String) -> String { let l = Locale(identifier: code); return l.localizedString(forIdentifier: code)?.capitalized(with: l) ?? code }
+    /// Nil if the app goes by the phone.
+    static var chosen: String? {
+        get { (Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }?[key] as? [String]).flatMap { Bundle.preferredLocalizations(from: all, forPreferences: $0).first } }
+        set { if let newValue { UserDefaults.standard.set([newValue], forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+    }
+    /// What the app will show after the next start.
+    static var next: String { Bundle.preferredLocalizations(from: all, forPreferences: UserDefaults.standard.stringArray(forKey: key)).first ?? "en" }
+    static func text(_ k: String, _ code: String) -> String { Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:))?.localizedString(forKey: k, value: nil, table: nil) ?? tr(k) }
+}
+
+struct LanguageView: View {
+    @State private var chosen = AppLanguage.chosen
+    var body: some View {
+        SubPage(title: tr("language_title")) {
+            choice(nil, tr("language_phone"))
+            ForEach(AppLanguage.all, id: \.self) { choice($0, AppLanguage.name($0)) }
+            // In the language that was chosen, for somebody who cannot read this one
+            if AppLanguage.next != AppLanguage.running { Text(AppLanguage.text("language_b", AppLanguage.next)).font(.strong).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("languageNext") }
+        }
+    }
+    private func choice(_ code: String?, _ name: String) -> some View {
+        let on = chosen == code
+        return Button { AppLanguage.chosen = code; chosen = code } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(Color(.accent)).accessibilityHidden(true)
+                Text(verbatim: name).font(.strong).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(16).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12)).contentShape(.rect)
+        }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("language.\(code ?? "phone")")
     }
 }
 

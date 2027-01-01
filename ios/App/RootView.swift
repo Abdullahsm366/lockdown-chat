@@ -33,6 +33,7 @@ struct RootView: View {
                         switch page {
                         case .join: JoinView()
                         case .tech: TechView()
+                        case .language: LanguageView()
                         case .lock: LockSettingsView()
                         case .devices: DevicesView()
                         case .link(let merge): LinkPage(merge: merge)

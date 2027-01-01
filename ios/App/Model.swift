@@ -89,7 +89,7 @@ struct NodeState {
     var revision = 0
 }
 
-enum Page: Hashable { case join, tech, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock, devices, link(merge: Bool), recovery, reports, report }
+enum Page: Hashable { case join, tech, language, licenses, legal(String), chat(String), safety(String), message(String), file(String), requests, calls, hidden, recorded, helpPick, helpForm(Help.Kind), help(String), helpSounds, lock, devices, link(merge: Bool), recovery, reports, report }
 enum Tab: Hashable { case radar, chats, help, hood, settings }
 
 @MainActor @Observable

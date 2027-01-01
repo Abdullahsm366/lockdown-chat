@@ -22,7 +22,7 @@ private extension Help {
 func heading(_ h: Help) -> String {
     if h.isFinal { return tr("help_ended_line", h.kind.name) }
     guard let n = h.people else { return h.kind.name }
-    return tr("help_head", h.kind.name, people(n))
+    return h.kind.name + tr("comma") + people(n)
 }
 private func people(_ n: Int) -> String { tr("person_n", n) }
 

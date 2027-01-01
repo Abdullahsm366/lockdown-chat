@@ -41,21 +41,19 @@ final class TranslationTests: XCTestCase {
     func testArabic() { pages("ar", "SA") }
     func testFrench() { pages("fr", "FR") }
 
-    /// Whether the phone offers the choice while it knows only one language. The picture and the log tell.
-    func testLanguagePage() {
-        app.launch()
-        tapSettings()
-        for _ in 0..<6 where !app.buttons["language"].isHittable { app.swipeUp() }
-        app.buttons["language"].tap()
-        let page = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        XCTAssertTrue(page.wait(for: .runningForeground, timeout: 30))
-        Thread.sleep(forTimeInterval: 3)
-        for n in 1...2 { let a = XCTAttachment(screenshot: page.screenshot()); a.name = "phone-settings-\(n)"; a.lifetime = .keepAlways; add(a); page.swipeUp() }
-        print("LANGUAGE ROW: \(page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Language'")).count)")
-        page.terminate()
-    }
-    private func tapSettings() {
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60))
-        app.tabBars.buttons["Settings"].tap()
+    /// A phone that knows only English, and a person who wants another language.
+    func testChoosingALanguage() {
+        func tabs() -> [String] { XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60)); return (0..<app.tabBars.buttons.count).map { app.tabBars.buttons.element(boundBy: $0).label } }
+        func choose(_ id: String) {
+            app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
+            for _ in 0..<6 where !app.buttons["language"].isHittable { app.swipeUp() }
+            app.buttons["language"].tap(); app.buttons[id].tap()
+            XCTAssertTrue(app.buttons[id].isSelected); XCTAssertTrue(app.staticTexts["languageNext"].exists); shot("\(id)-chosen")
+            Thread.sleep(forTimeInterval: 2); app.terminate(); app.launch()
+        }
+        app.launch(); XCTAssertTrue(tabs().contains("Settings"))
+        choose("language.ar"); XCTAssertFalse(tabs().contains("Settings")); shot("language.ar-after")
+        choose("language.fr"); XCTAssertTrue(tabs().contains("Radar")); XCTAssertFalse(tabs().contains("Settings"))
+        choose("language.phone"); XCTAssertTrue(tabs().contains("Settings"))
     }
 }

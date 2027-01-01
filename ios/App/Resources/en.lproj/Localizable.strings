@@ -675,5 +675,7 @@
 "rep_draft_now" = "Your report can go to “%@” now.";
 "close" = "Close";
 "language" = "Language: %@";
-"help_head" = "%1$@, %2$@";
-"language_b" = "Opens the page of this app in the phone’s settings.";
+"language_b" = "Close the app completely and open it again. It then shows this language.";
+"language_title" = "Language";
+"language_phone" = "As on the phone";
+"comma" = ", ";

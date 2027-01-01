@@ -45,4 +45,4 @@ Tried on a simulated iPhone with the real server. Not tried on a real phone: Fac
 
 ## Other languages
 
-The app follows the language of the phone, and a button in its Settings opens the page where the phone changes it. Texts are in `App/Resources/en.lproj`, with the legal pages in `legal.json` and everything that is counted in `Localizable.stringsdict`. To add a language, add another folder such as `es.lproj` beside it and name it under `knownRegions` in the project. `Tests/languages.py` lists what is missing.
+The app follows the language of the phone, and a page in its Settings changes it for the next start. Texts are in `App/Resources/en.lproj`, with the legal pages in `legal.json` and everything that is counted in `Localizable.stringsdict`. To add a language, add another folder such as `es.lproj` beside it and name it under `knownRegions` in the project. `Tests/languages.py` lists what is missing.
