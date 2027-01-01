@@ -78,7 +78,7 @@ function fill(id, items, empty) {
   if (!items.length && empty) $(id).append(el("li", "soft", empty));
 }
 const LINK_ERR = { wrong_net_key: t("different network key"), self: t("this is the same computer") };
-const ago = (when) => { const m = Math.round((Date.now() - when) / 60000); return m < 2 ? t("now") : m < 90 ? t("{0} min ago", m) : m < 2880 ? t("{0} h ago", Math.round(m / 60)) : t("{0} days ago", Math.round(m / 1440)); };
+const ago = (when) => { const m = Math.round((Date.now() - when) / 60000); return m < 2 ? t("now") : m < 90 ? tn(m, "{0} min ago", "{0} min ago") : m < 2880 ? tn(Math.round(m / 60), "{0} h ago", "{0} h ago") : tn(Math.round(m / 1440), "{0} day ago", "{0} days ago"); };
 
 const PRODUCT = { android: t("Android app"), server: t("Server program"), messages: t("Lockdown Chat for computers") };
 function drawUpdates(s) {
@@ -122,6 +122,8 @@ function show() {
   const at = ["home", "requests", "people", "network", "neighbours", "security", "options"].find((p) => "#" + p === location.hash) || "home";
   document.querySelectorAll(".page").forEach((p) => { p.hidden = p.id !== "page-" + at; });
   document.querySelectorAll(".menu a").forEach((a) => { if (a.hash === "#" + at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  const menu = document.querySelector(".menu"), b = menu.getBoundingClientRect(), a = menu.querySelector("[aria-current]").getBoundingClientRect();
+  menu.scrollLeft += Math.max(0, a.right - b.right) + Math.min(0, a.left - b.left); // on a narrow phone the menu scrolls
   drawLogs();
   if (state && !gated) drawReports(state);
 }
@@ -131,7 +133,7 @@ function draw() {
   $("name").textContent = s.name;
   $("tPeople").textContent = on; $("tAll").textContent = s.members.length; $("tServers").textContent = n; $("tWait").textContent = s.waiting;
   $("upDot").hidden = !(s.updates.server && s.updates.server.newer);
-  $("status").textContent = t("Running · {0} connected now · {1} messages waiting", on, s.waiting);
+  $("status").textContent = [t("Running"), tn(on, "{0} connected now", "{0} connected now"), tn(s.waiting, "{0} message waiting", "{0} messages waiting")].join(" · ");
 
   drawNext(s);
   $("messagesBox").hidden = !s.messages;
@@ -177,7 +179,7 @@ function draw() {
   $("code").textContent = groups(s.joinCode);
   document.querySelector(`input[name=mode][value=${s.join}]`).checked = true;
 
-  $("netState").textContent = n === 0 ? t("This server works on its own. Link it to a neighbour's computer to reach more homes.") : n === 1 ? t("One server is linked directly to this one.") : n === 2 ? t("Two servers are linked directly to this one.") : t("Linked directly to {0} servers.", n);
+  $("netState").textContent = n === 0 ? t("This server works on its own. Link it to a neighbour's computer to reach more homes.") : tn(n, "One server is linked directly to this one.", "Linked directly to {0} servers.");
   if (s.known > 1) $("netState").textContent += " " + t("{0} of {1} neighbourhood computers are running now.", s.running, s.known);
   $("netWarn").hidden = n !== 1 && (s.mdns || n > 1);
   $("netWarn").textContent = !s.mdns ? t("This computer cannot find the others by itself. Type the address of one of them below.") : t("If that one server goes off, you are cut off from the neighbourhood. Link a second one.");
@@ -208,7 +210,7 @@ function draw() {
   $("signalNow").textContent = !s.signal.possible ? t("Broadcasting was turned off when the program was started.") : !s.signal.on ? t("Off. Phones join by the code or by typing the address, and linked computers may need this one's address too.")
     : t("Broadcasting now: {0}", [s.hideName ? "Lockdown Chat" : s.name, ...s.addrs.slice(0, 2).map((x) => x.ip)].join(" · ")) + (btOn(s) ? " " + t("Also over Bluetooth, if this computer's Bluetooth can advertise.") : "");
   $("record").checked = s.record;
-  $("evNote").textContent = t("Always on. Entries are erased after {0} days, and stay on this computer.", s.recordDays);
+  $("evNote").textContent = tn(s.recordDays, "Always on. Entries are erased after {0} day, and stay on this computer.", "Always on. Entries are erased after {0} days, and stay on this computer.");
   $("guardNote").textContent = s.guard === "plain" ? t("The key is a file in the same folder, which only this user account can open. It protects against a copied database file, but not against someone who takes the whole disk or folder. Turn on the system's own disk encryption for that.")
     : t("The key is tied to this Windows account. Someone who takes the disk or copies the folder cannot open the data. After Windows is installed again, or on another computer, you need the recovery code.");
   drawLogs();
@@ -362,7 +364,7 @@ async function refresh() {
 
 function blockText(id, name) {
   const n = state.members.find((m) => m.id === id)?.devices || 1;
-  return t("Block {0} on this server? They can still use other servers.", name) + (n > 1 ? "\n\n" + t("This blocks all {0} devices of this person. If one of them was lost, its owner should first remove it in the app.", n) : "");
+  return t("Block {0} on this server? They can still use other servers.", name) + (n > 1 ? "\n\n" + tn(n, "This blocks all {0} devices of this person. If one of them was lost, its owner should first remove it in the app.", "This blocks all {0} devices of this person. If one of them was lost, its owner should first remove it in the app.") : "");
 }
 
 // ---- security page ----
@@ -378,7 +380,7 @@ const NOTE = { open: t("anyone"), code: t("with the code"), closed: t("no one ne
 const stamp = (at) => new Date(at).toLocaleString(LANG, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const isolate = (s) => "\u2068" + s + "\u2069"; // a name cannot turn the words around it
 function logLine(l, text, note) {
-  const li = el("li"), box = el("span", "grow", text + (l.n > 1 ? " · " + t("{0} times", l.n) : ""));
+  const li = el("li"), box = el("span", "grow", text + (l.n > 1 ? " · " + tn(l.n, "{0} time", "{0} times") : ""));
   if (note) box.append(el("small", "", " " + note));
   const time = el("time", "", stamp(l.last));
   time.dateTime = new Date(l.last).toISOString();

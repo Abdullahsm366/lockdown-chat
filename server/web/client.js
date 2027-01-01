@@ -372,7 +372,7 @@ function drawRequests(box) {
     return d;
   }));
   if (!ids.length) box.append(el("p", "soft", t("No requests.")));
-  if (dropped) { const p = el("p", "soft", t("{0} messages from strangers did not fit and were dropped.", dropped) + " "), b = el("button", "", t("Got it")); b.onclick = () => { dropped = 0; save("dropped", 0); draw(); }; p.append(b); box.append(p); }
+  if (dropped) { const p = el("p", "soft", tn(dropped, "{0} message from a stranger did not fit and was dropped.", "{0} messages from strangers did not fit and were dropped.") + " "), b = el("button", "", t("Got it")); b.onclick = () => { dropped = 0; save("dropped", 0); draw(); }; p.append(b); box.append(p); }
 }
 
 // ---- the record that a server may keep ----
@@ -382,7 +382,7 @@ function device() {
   return { os, app: "browser page" };
 }
 function askLog(again) {
-  $("logText").textContent = t("The owner of this server keeps a record of its members for {0} days: who calls whom, when, for how long, and whether it was voice or video; and for each connection the time, the IP and MAC address, and the device's model, system and app version.", hello.log.days);
+  $("logText").textContent = tn(hello.log.days, "The owner of this server keeps a record of its members for {0} day: who calls whom, when, for how long, and whether it was voice or video; and for each connection the time, the IP and MAC address, and the device's model, system and app version.", "The owner of this server keeps a record of its members for {0} days: who calls whom, when, for how long, and whether it was voice or video; and for each connection the time, the IP and MAC address, and the device's model, system and app version.");
   $("logYes").hidden = $("logNo").hidden = !!again; $("logClose").hidden = !again;
   if (!$("logBox").open) $("logBox").showModal();
 }

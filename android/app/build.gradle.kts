@@ -4,9 +4,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-// Extra languages live in local/, which is not part of the repository. Without it the app is English only.
-val local = rootProject.file("local")
-val languages = listOf("en") + local.resolve("res").list().orEmpty().filter { it.startsWith("values-") }.map { it.removePrefix("values-") }
+// Every res/values-xx folder is a language of the app
+val languages = listOf("en") + file("src/main/res").list().orEmpty().mapNotNull { Regex("values-([a-z]{2,3})").matchEntire(it)?.groupValues?.get(1) }.sorted()
 android {
     namespace = "chat.lockdown.app"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -14,11 +13,11 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.9.0"
+        versionCode = 12
+        versionName = "0.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // A build takes updates of its own edition only, so a local one is never replaced by the published one
-        buildConfigField("String", "EDITION", if (languages.size > 1) "\"local\"" else "\"public\"")
+        // A build takes updates of its own edition only
+        buildConfigField("String", "EDITION", "\"public\"")
         buildConfigField("String", "LANGUAGES", "\"${languages.joinToString(",")}\"")
     }
     // The release key lives outside the code. Without it the release build is unsigned, see README.
@@ -28,11 +27,6 @@ android {
     } }
     buildTypes { release { signingConfig = signingConfigs.findByName("official"); isMinifyEnabled = false } }
     androidResources { localeFilters += languages }
-    if (languages.size > 1) {
-        sourceSets["main"].res.directories += local.resolve("res").path
-        sourceSets["main"].assets.directories += local.resolve("assets").path
-        sourceSets["test"].kotlin.directories += local.resolve("test").path
-    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources { excludes += listOf("META-INF/versions/**", "META-INF/*.md", "org/bouncycastle/pqc/**") } }

@@ -130,8 +130,10 @@ var errOldLocked = errors.New("Your messages are open in the earlier program, an
 // say gives a text in the language of the system, when this build has it.
 func say(text string) string {
 	var lang struct{ Text map[string]string }
-	if raw, err := webFS.ReadFile("web/lang/" + systemLang() + ".json"); err == nil && json.Unmarshal(raw, &lang) == nil && lang.Text[text] != "" {
-		return lang.Text[text]
+	for code := systemLang(); code != ""; code = code[:max(strings.LastIndex(code, "-"), 0)] { // fr-CA, then fr
+		if raw, err := webFS.ReadFile("web/lang/" + code + ".json"); err == nil && json.Unmarshal(raw, &lang) == nil && lang.Text[text] != "" {
+			return lang.Text[text]
+		}
 	}
 	return text
 }

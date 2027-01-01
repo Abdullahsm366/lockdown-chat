@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.9) and iPhone (version 0.4), the local server program Lockdown Server (version 0.13), the messaging program Lockdown Chat for Windows (version 0.13) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.10) and iPhone (version 0.6), the local server program Lockdown Server (version 0.14), the messaging program Lockdown Chat for Windows (version 0.14) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -761,7 +761,7 @@
      },
      {
       "type": "p",
-      "text": "What is recorded: when something in the program fails or it closes by itself, it writes this down on your device. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent. On Android, the text of an error may also stay for a while in the phone's own system log, which ordinary apps cannot read. The app does not send it either."
+      "text": "What is recorded: when something in the program fails or it seems to have closed by itself, it writes this down on your device. On phones, the app also takes from the system why it closed or stopped responding. Of that it keeps only the kind, numbers and the places in the code. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent. On Android, the text of an error may also stay for a while in the phone's own system log, which ordinary apps cannot read. The app does not send it either."
      },
      {
       "type": "p",
@@ -801,7 +801,7 @@
      },
      {
       "type": "li",
-      "text": "It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it. It then stays on your device, encrypted, until you send or delete it, on Android for 30 days at most, and the program asks you again before it goes."
+      "text": "It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it, on iPhone only your note. It then stays on your device, encrypted, until you send or delete it, on Android for 30 days at most, and the program asks you again before it goes."
      },
      {
       "type": "li",

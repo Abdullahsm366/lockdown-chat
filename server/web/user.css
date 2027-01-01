@@ -94,7 +94,7 @@ dialog{width:min(500px,100% - 32px);max-height:90vh;padding:24px;border:0;border
 @media(min-width:761px){.back{display:none!important}}
 .hero .logo{display:block;height:30px;margin:0 auto}.sky{position:relative;padding-top:18px}.sky .scene{display:block;margin-top:12px;width:100%;height:clamp(170px,24vw,280px);object-fit:cover;object-position:center bottom}
 .sky .lang{position:absolute;top:14px;inset-inline-end:16px;width:auto;color:#fff;background:#04192B;border-color:#C9E6FA}
-.narrow{max-width:460px;margin:auto}.top{margin-top:16px}.ltr{direction:ltr;unicode-bidi:isolate}.plain{font-weight:400}.bad{color:var(--bad)}.bad:empty{display:none}
+@media(max-width:560px){.sky .logo{margin:0 16px}}.narrow{max-width:460px;margin:auto}.top{margin-top:16px}.ltr{direction:ltr;unicode-bidi:isolate}.plain{font-weight:400}.bad{color:var(--bad)}.bad:empty{display:none}
 .nums.small{font-size:19px;letter-spacing:1px;overflow-wrap:anywhere}.mid{margin:auto;text-align:center}.pad{padding:8px 18px}.wide{width:100%}
 .field text.in{fill:#04192B;font-size:16px;font-weight:700}.info h2{padding:0}
 .mini .srv{fill:var(--acc)}.mini .srvi{fill:var(--on)}.mini .wf{stroke:var(--wifi)}.mini .bt{stroke:var(--bt)}.mini .app{fill:var(--bt)}

@@ -35,7 +35,7 @@ A build signed with another key does not install over the official one.
 
 ## Other languages
 
-The repository is English. Another language can be added in `local/`, which is ignored by git: `local/res/values-xx/strings.xml`, `local/assets/legal-xx.json` and tests in `local/test`.
+The app follows the language of the phone, and Settings changes it. To add a language, add `app/src/main/res/values-xx/strings.xml` and `app/src/main/assets/legal-xx.json`; the build finds them. `LanguagesTest` lists what is missing.
 
 ## Status
 

@@ -13,7 +13,7 @@ const NEED = {
     general: "M4 10v4h3.500L17 18.500v-13L7.500 10H4M7.500 14l1.500 5.500h2.500l-1.200-4.200M20 9.500a4 4 0 010 5",
   },
   urgent: (c) => c === "rescue" || c === "medical",
-  people: (n) => n === 1 ? t("1 person") : n === 2 ? t("2 people") : n > 10 && DICT?.["{0} people (11+)"]?.replace("{0}", n) || t("{0} people", n), // some languages have more kinds of plural
+  people: (n) => tn(n, "{0} person", "{0} people"),
   title: (c, n) => NEED.name[c] + (n ? t(", ") + NEED.people(n) : ""),
   icon(c) {
     const box = document.createElement("span"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path");
