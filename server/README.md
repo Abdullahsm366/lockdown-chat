@@ -44,7 +44,6 @@ The server answers on every cable and Wi-Fi network the computer is connected to
 | Connect to a network | Yes | Yes | By typing its name |
 | Broadcast a network without a router | If the Wi-Fi card supports Wi-Fi Direct | If the card supports it | No |
 | Exchange messages with nearby phones by Bluetooth | Yes, needs Bluetooth LE | Yes, needs BlueZ | No |
-
 | LoRa radio with Meshtastic, on USB or the network | Yes | Yes | Yes |
 | Two-way radio through a KISS modem, such as Dire Wolf | Yes | Yes | Yes |
 
