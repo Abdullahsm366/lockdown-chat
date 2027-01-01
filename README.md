@@ -8,6 +8,8 @@
 Chat with the people around you when the internet is down. Home computers running the server link a neighbourhood into one network, and nearby phones join it over Wi-Fi. Phones with the Android app also pass messages to each other over Bluetooth. With extra hardware, servers and the app can also send short messages over LoRa or two-way radio. There is no central server and no account.
 
 > **Early, experimental software.** No independent expert has reviewed the encryption. Do not rely on it where exposure of your messages would put you or others in danger.
+>
+> **Built with AI.** See the [AI declaration](AI-DECLARATION.md).
 
 ## What is here
 
