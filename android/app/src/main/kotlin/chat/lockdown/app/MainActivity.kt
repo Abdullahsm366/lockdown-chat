@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun setLanguage(l: String) { Lang.set(this, l); lang.value = l; node.start() }
+    fun setLanguage(l: String) { Lang.set(this, l); lang.value = l; Notices.renew(this); node.start() }
 
     private fun nearby() = buildList {
         if (Build.VERSION.SDK_INT >= 31) { add(Manifest.permission.BLUETOOTH_SCAN); add(Manifest.permission.BLUETOOTH_CONNECT); add(Manifest.permission.BLUETOOTH_ADVERTISE) }

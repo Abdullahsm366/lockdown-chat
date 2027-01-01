@@ -7,6 +7,13 @@ function t(s, ...a) {
   if (DICT) { if (DICT[s] === undefined) missing.add(s); s = DICT[s] ?? s; }
   return s.replace(/\{(\d)\}/g, (m, i) => a[i] ?? m);
 }
+// A text with a count in {0}. Languages count differently, so a language file can give the text once for each
+// plural form of its language, as "{0} people|few". The names of the forms are those of Intl.PluralRules.
+const FORMS = new Intl.PluralRules(LANG);
+function tn(n, one, many, ...a) {
+  const own = many + "|" + FORMS.select(n);
+  return t(DICT?.[own] !== undefined ? own : n === 1 ? one : many, n, ...a);
+}
 // Keeps numbers and paths left to right inside right-to-left text.
 const ltr = (s) => "\u2066" + s + "\u2069";
 document.documentElement.lang = LANG;

@@ -15,10 +15,9 @@ func openBrowser(url string) {
 
 func systemLang() string {
 	id, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
-	if id&0x3ff == 1 {
-		return "ar"
-	}
-	return "en"
+	name := make([]uint16, 85) // LOCALE_NAME_MAX_LENGTH
+	syscall.NewLazyDLL("kernel32.dll").NewProc("LCIDToLocaleName").Call(id, uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)), 0)
+	return syscall.UTF16ToString(name)
 }
 
 func showError(msg string) {

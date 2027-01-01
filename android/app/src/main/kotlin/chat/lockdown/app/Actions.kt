@@ -32,6 +32,8 @@ interface Actions {
     fun lockWait(): Long = 0
     /** Whether the phone itself is locked. A call shows over that, and nothing else may. */
     fun phoneLocked() = false
+    /** Whether a lock, the app's or the phone's, hides the pages. */
+    fun covered() = false
     fun overPhoneLock(on: Boolean) {}
     /** Asks for the phone's own lock first, if it is locked. */
     fun pastPhoneLock(go: () -> Unit) = go()
@@ -149,6 +151,7 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     private val guard get() = a.getSystemService(android.app.KeyguardManager::class.java)
     override fun overPhoneLock(on: Boolean) = a.overLock(on)
     override fun phoneLocked() = guard?.isKeyguardLocked == true
+    override fun covered() = node.covered
     override fun pastPhoneLock(go: () -> Unit) { if (!phoneLocked()) go() else guard?.requestDismissKeyguard(a, object : android.app.KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = go() }) }
     override fun askTouch() { node.gate?.ask(a) }
     override fun setLock(pin: String?, done: () -> Unit) { node.gate?.set(pin) { if (pin != null) Notices.forgetNames(a); done() } }

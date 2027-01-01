@@ -96,7 +96,8 @@ class BeaconTest {
         // On one computer the two share a port, so the server takes it first
         for (i in 0..100) try { java.net.Socket("127.0.0.1", 18443).close(); break } catch (_: java.io.IOException) { Thread.sleep(100) }
         Thread.sleep(500)
-        val f = ServerFinder({}) { x, live -> got += x to live }.start()
+        // Another test may run a server on this computer at the same time
+        val f = ServerFinder({}) { x, live -> if (x.tls == 18443) got += x to live }.start()
         try {
             repeat(60) { if (got.none { it.second }) { f.ask(listOf("127.0.0.1")); Thread.sleep(250) } }
             val x = assertNotNull(got.firstOrNull { it.second }, File(dir, "log.txt").readText()).first

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité · Lockdown Chat</title>
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<header class="top"><div class="wide"><a href="/"><img src="/brand/logo/latin-compact-on-dark.svg" alt="Lockdown Chat"></a>
+<nav><a href="privacy.html" aria-current="page">Politique de confidentialité</a><a href="terms.html">Conditions d’utilisation</a></nav></div></header>
+<main>
+<h1>Politique de confidentialité</h1>
+<p>Cette politique décrit ce que font réellement l’application Lockdown Chat pour Android (version 0.10) et iPhone (version 0.6), le programme de serveur local Lockdown Server (version 0.14), le programme de messagerie Lockdown Chat pour Windows (version 0.14) et la page de discussion que le serveur ouvre dans un navigateur. Éditeur : Abdullah sm. Date d’entrée en vigueur : le jour de la publication de cette version.</p>
+<p>Ce texte est une traduction. En cas de différence, la version anglaise fait foi.</p>
+<h2>En bref</h2>
+<ul>
+<li>L’application et le serveur local n’envoient jamais à l’éditeur vos messages, votre nom ni vos contacts. Il n’y a ni publicité ni pistage. La seule chose qui peut parvenir à l’éditeur est un rapport sur un problème du programme, avec le modèle et le système de l’appareil, et seulement si vous acceptez de l’envoyer et que le propriétaire du serveur le laisse passer.</li>
+<li>Les messages privés sont chiffrés entre vous et le destinataire. Le salon du quartier n’est pas secret : tout le réseau peut le lire.</li>
+<li>Une demande d’aide est publique elle aussi, avec votre nom et le lieu que vous écrivez. Elle ne peut pas être reprise.</li>
+<li>Les messages sont gardés 7 jours par défaut sur les serveurs du quartier, et ces serveurs se les copient entre eux.</li>
+<li>Le propriétaire d’un serveur peut activer un registre de qui appelle qui et depuis quel appareil, sans le contenu. Une application qui connaît ce registre vous en informe avant que vous rejoigniez, et rien n’est noté sur les personnes que leur application n’a pas informées.</li>
+<li>Votre nom est visible par les personnes autour de vous et par les membres du quartier, et votre téléphone fait passer les messages des autres, sauf si vous le désactivez.</li>
+<li>Aucun expert indépendant n’a encore examiné le chiffrement. Ne comptez pas sur lui seul si la divulgation de vos messages vous mettrait en danger, vous ou d’autres personnes.</li>
+</ul>
+<h2>Ce qui parvient à l’éditeur</h2>
+<p>L’application ne demande ni numéro de téléphone, ni e-mail, ni mot de passe, et ne nous envoie aucune donnée sauf les rapports de problèmes décrits plus bas, si vous les acceptez. Elle se connecte aux serveurs locaux que vous choisissez, aux autres serveurs du même réseau de quartier quand vous passez de l’un à l’autre, et par Bluetooth aux téléphones proches qui ont l’application et aux ordinateurs du quartier que vous acceptez de rejoindre. Sur Android, elle se connecte aussi aux appareils qui ont l’application sur le même Wi-Fi, et par les moyens supplémentaires que vous activez ; sur iPhone, aux téléphones qui ont l’application sur le même Wi-Fi. Les deux programmes pour ordinateur, Lockdown Server et Lockdown Chat, ne nous envoient rien d’autre non plus. Si vous nous écrivez vous-même, nous recevons ce que vous avez écrit et, si vous écrivez par e-mail, votre adresse e-mail. L’e-mail n’est pas protégé par le chiffrement de l’application et passe par des fournisseurs de messagerie.</p>
+<p>Le site du projet est séparé de l’application et du serveur. Ce que le site reçoit est décrit dans la partie consacrée au site, sur sa page de confidentialité.</p>
+<p>Les sites d’où vous téléchargez l’application, comme GitHub, ont leurs propres politiques.</p>
+<h2>Ce qui est gardé sur votre téléphone</h2>
+<ul>
+<li>Votre identité : les clés que l’application crée sur votre téléphone, et le nom que vous saisissez. Il n’est pas nécessaire que ce soit votre vrai nom.</li>
+<li>Vos messages, les noms et les clés publiques des personnes que l’application a découvertes, et les personnes que vous avez acceptées, refusées ou bloquées.</li>
+<li>Si vous utilisez un compte sur plusieurs appareils, la liste de vos appareils avec leurs noms et leurs clés publiques.</li>
+<li>La liste de vos 1 000 derniers appels : la personne, l’heure, la durée, le résultat, et s’il s’agissait d’audio ou de vidéo. Elle est sur votre téléphone seulement. Vous pouvez supprimer une ligne ou toute la liste. Supprimer une discussion en retire aussi les appels de cette personne.</li>
+<li>Les serveurs que vous avez ajoutés : leur nom, leur adresse, leur code d’accès et le nom de leur réseau Wi-Fi.</li>
+<li>Les empreintes des certificats des autres serveurs du même quartier, pour les vérifier quand vous vous déplacez, et votre réponse au sujet de chaque ordinateur qui a demandé à se connecter par Bluetooth.</li>
+<li>Les messages vocaux, ainsi que les photos, vidéos et fichiers que vous envoyez ou téléchargez, dans l’espace privé de l’application.</li>
+<li>Le dernier réseau Wi-Fi que vous avez choisi de partager depuis l’application, avec son mot de passe.</li>
+<li>Sur Android, le numéro aléatoire de chaque message Appuyer pour parler que vous avez entendu en direct, pendant 5 jours, pour qu’il ne soit pas lu deux fois.</li>
+<li>Sur Android, les moyens de connexion supplémentaires que vous avez activés, l’appareil LoRa ou le modem radio que vous avez choisi, et l’indicatif que vous avez saisi.</li>
+<li>Les messages chiffrés ou publics que votre téléphone transporte pour d’autres pendant une durée limitée.</li>
+</ul>
+<p>À partir de la version 0.4 sur Android et de la version 0.3 sur iPhone, l’application chiffre ce qu’elle garde : sa base de données avec une clé aléatoire protégée par le système du téléphone, et chaque fichier avec sa propre clé.</p>
+<ul>
+<li>Cela n’aide pas si quelqu’un accède à votre téléphone déverrouillé et ouvre l’application.</li>
+<li>Quand vous ouvrez un fichier dans une autre application, quand vous le lui confiez ou quand vous préparez un fichier à envoyer, une copie lisible existe pendant un moment. Sur Android, une copie confiée à une autre application est supprimée en deux heures environ si l’application fonctionne, ou à son prochain démarrage. Ce que vous enregistrez dans votre galerie ou vos dossiers n’est plus protégé par l’application.</li>
+<li>Sur Android, si les données d’une version antérieure ne peuvent pas être chiffrées lors de la mise à jour, elles restent telles quelles et les réglages vous le signalent. Après une mise à jour réussie, les anciennes données non chiffrées sont supprimées, mais des traces peuvent rester dans la mémoire du téléphone jusqu’à ce qu’elles soient écrasées.</li>
+</ul>
+<p>À partir de la version 0.8, l’application Android peut vous montrer un code de récupération de 56 caractères. C’est votre compte : toute personne qui l’a peut écrire en votre nom et ouvrir les messages privés qui lui parviennent, sur un autre appareil. L’application calcule le code à partir de votre clé au moment de l’afficher. Elle n’enregistre pas le code écrit et ne l’envoie à personne. Seul l’appareil principal l’affiche, et il n’ouvre pas le verrouillage de l’application. Le code rend votre compte, pas vos messages. Ce qui vaut pour l’iPhone est décrit plus bas dans sa propre partie.</p>
+<p>L’application ne sauvegarde pas ses données dans le cloud, et ne supprime pas automatiquement vos messages de votre téléphone, sauf les demandes de message.</p>
+<h2>Votre nom et le radar</h2>
+<ul>
+<li>Votre téléphone émet un signal Bluetooth qui contient un code aléatoire, pas votre nom. Quand un téléphone qui a l’application s’y connecte, les deux échangent automatiquement les noms et les clés publiques. Cet échange lui-même n’est pas chiffré.</li>
+<li>Les personnes autour de vous voient votre nom sur leur radar avec la force de votre signal, d’où elles peuvent estimer à quelle distance vous êtes.</li>
+<li>Désactiver « Montrer mon nom aux personnes proches » arrête ce signal Bluetooth et ses connexions. Cela ne cache pas votre nom au serveur auquel vous vous connectez, et n’arrête pas les moyens de connexion supplémentaires que vous avez activés vous-même.</li>
+<li>Quand vous vous connectez à un serveur, votre nom parvient à tous les membres du réseau du quartier, et ils peuvent voir que vous êtes connecté.</li>
+<li>Votre fiche (votre nom et votre clé publique) peut voyager avec vos messages vers les téléphones qui les transportent, et y reste enregistrée.</li>
+<li>Le radar affiche les noms des réseaux Wi-Fi et des appareils Bluetooth des environs tels que ces appareils les diffusent. Ils sont affichés, pas enregistrés.</li>
+</ul>
+<h2>Mode caché</h2>
+<p>Le mode caché demande un serveur en version 0.7 ou plus récente, et une application ou une page de discussion qui le propose, comme l’application Android à partir de la version 0.4 et l’application iPhone à partir de la version 0.3. Il est désactivé tant que vous ne l’activez pas. Il vous rend difficile à découvrir. Il ne vous rend pas anonyme. Un serveur plus ancien vous montrerait à tout le monde : l’application vous demande donc avant de s’y connecter.</p>
+<ul>
+<li>Quand il est activé, vous n’apparaissez ni dans la liste des membres, ni comme connecté, ni sur le radar, et votre serveur ne copie pas votre nom et votre clé publique vers les serveurs voisins. Pour les personnes qui vous connaissent, vous semblez hors ligne.</li>
+<li>Les personnes à qui vous écrivez ou que vous appelez voient votre nom et votre identité.</li>
+<li>Le propriétaire du serveur vous voit toujours dans sa liste et ses registres, et les serveurs peuvent voir à qui vous écrivez.</li>
+<li>Les personnes qui ont déjà votre nom et votre clé publique les gardent. Les serveurs voisins qui les ont les oublient après environ 30 jours.</li>
+<li>Tant que vous êtes caché, l’application n’utilise ni le Bluetooth ni aucun moyen de connexion supplémentaire, ne fait pas passer les messages des autres et ne vous laisse pas écrire dans le salon du quartier. Votre nom et votre clé publique voyagent à l’intérieur de vos messages chiffrés.</li>
+<li>Les appels pour vous ne sonnent pas et peuvent apparaître comme manqués. Vous pouvez toujours appeler les autres.</li>
+</ul>
+<h2>Le salon du quartier n’est pas secret</h2>
+<p>Les messages du salon sont signés par leur auteur mais ne sont pas chiffrés. Ils peuvent être lus par tous les membres, par toute personne qui fait tourner un serveur sur le réseau, par les téléphones qui les font passer, et par les personnes qui rejoignent plus tard tant que les messages sont encore gardés. Il en va de même pour les fichiers qui y sont envoyés. N’y publiez rien que vous ne voudriez pas que tout le monde sache.</p>
+<h2>Demandes d’aide et de secours</h2>
+<p>L’application Android à partir de la version 0.5, l’application iPhone à partir de la version 0.4 et la page de discussion des serveurs à partir de la version 0.8 vous permettent de publier une demande : secours, médical, eau, nourriture, aide ou général. Les versions antérieures affichent les demandes des autres comme des messages ordinaires du salon.</p>
+<ul>
+<li>Une demande est publique et n’est pas chiffrée. Son type, le nombre de personnes, le lieu, les détails et votre nom peuvent être lus par tout le réseau, par toute personne qui y fait tourner un serveur, et par les téléphones qui la font passer. Si un serveur ou un téléphone émet par radio, toute personne à portée peut aussi la lire, et la portée peut aller bien au-delà du quartier.</li>
+<li>Elle parvient à tout le monde sans demander, y compris aux personnes qui ont choisi de ne recevoir personne de nouveau.</li>
+<li>Elle ne peut pas être reprise une fois publiée. N’écrivez que ce dont une personne a besoin pour vous rejoindre et vous aider.</li>
+<li>La position de votre téléphone n’est jamais ajoutée toute seule. L’application ne la cherche que lorsque vous touchez le bouton de position dans le formulaire d’une demande, pendant une minute et demie au maximum, et l’ajoute à cette demande seulement, à un mètre près environ, avec sa précision. Elle ne la garde pas pour une autre demande. Si vous publiez, toute personne qui peut lire la demande peut lire votre position. La page de discussion ne peut pas la lire.</li>
+<li>Quand vous terminez une demande, la page de discussion et les applications qui connaissent les demandes en suppriment le lieu et les détails. Les messages antérieurs de cette demande restent sur les serveurs jusqu’à la fin de leur durée, et restent dans les applications qui affichent les demandes comme des messages ordinaires.</li>
+<li>L’application garde les demandes et les propositions d’aide chiffrées sur votre téléphone. Quand un téléphone apprend qu’une demande est terminée, il supprime le lieu, la position et les détails. Le reste, comme le type, le nom, les heures et les propositions, est supprimé environ 8 jours plus tard. Une demande que personne n’a terminée est supprimée dans les 8 jours environ qui suivent sa dernière mise à jour. Si la liste des demandes est pleine, une demande de plus apparaît comme un message ordinaire du salon, et son lieu et ses détails restent alors dans la discussion comme pour n’importe quel message.</li>
+<li>Si vous répondez à la proposition d’aide d’une personne, elle peut vous écrire et vous appeler. Quand la demande se termine, elle a de nouveau besoin de votre accord, sauf si vous choisissez de la garder. Si vous proposez votre aide, la personne qui a demandé peut vous écrire et vous appeler jusqu’à la fin de sa demande, et ensuite seulement si vous choisissez de la garder ou si vous lui écrivez à nouveau.</li>
+<li>Si le relais des messages est activé, l’application fait aussi passer les demandes de secours et médicales des personnes que vous avez bloquées. Elle les affiche dans la liste sans son.</li>
+<li>Une proposition d’aide est privée. Elle est chiffrée pour la personne qui a demandé, et contient votre heure d’arrivée et un court texte si vous les écrivez. Les serveurs peuvent voir qui a écrit à qui et quand, comme pour tout message privé.</li>
+<li>Vous voyez combien de serveurs proches signalent une copie de votre demande, pas qui l’a lue.</li>
+<li>Le propriétaire d’un serveur voit les demandes, et peut en masquer une ou bloquer une personne sur son propre serveur seulement. Les serveurs voisins reçoivent toujours la demande.</li>
+</ul>
+<h2>Messages privés</h2>
+<p>Le contenu d’un message privé est chiffré sur votre appareil et ouvert sur celui du destinataire. Les serveurs et les téléphones entre les deux ne peuvent pas le lire.</p>
+<p>Cependant, toute machine qui transporte le message peut voir l’identité de l’expéditeur et du destinataire, l’heure d’envoi et la taille approximative, et une identité peut être rattachée à un nom. « Qui a écrit à qui, et quand » n’est donc pas caché aux propriétaires des serveurs ni à ceux qui font passer le message.</p>
+<p>Un nom ne prouve pas qui est une personne. Comparez le « numéro de sécurité » face à face pour en être sûr. Toute personne qui accède à votre téléphone déverrouillé, ou à celui du destinataire, peut lire les messages qui y sont enregistrés.</p>
+<h2>Demandes de message</h2>
+<p>Les demandes de message existent dans l’application Android à partir de la version 0.4, dans l’application iPhone à partir de la version 0.3 et dans la page de discussion des serveurs à partir de la version 0.7.</p>
+<ul>
+<li>Si une personne que vous n’avez ni contactée, ni appelée, ni acceptée vous écrit, son message attend sous forme de demande. Vous acceptez, refusez ou bloquez, ou choisissez de ne recevoir personne de nouveau. Une demande est supprimée après 30 jours.</li>
+<li>Tant que vous n’avez pas accepté, les appels de cette personne ne sonnent pas et ses fichiers ne sont pas téléchargés.</li>
+<li>Les listes des personnes que vous avez acceptées, refusées ou bloquées restent sur ce téléphone ou dans ce navigateur, ou sur les appareils reliés à un même compte. Le serveur ne les reçoit pas sous une forme qu’il peut lire, et l’autre personne n’est pas informée. Elle voit seulement que le message n’a pas été marqué comme reçu, et peut en deviner la raison.</li>
+</ul>
+<h2>Appels et messages vocaux</h2>
+<ul>
+<li>Les appels audio et vidéo sont chiffrés entre les deux appareils et passent par les serveurs du quartier. Les serveurs ne peuvent ni les entendre ni les voir, mais les personnes qui les font tourner peuvent savoir qui appelle qui, quand, et à peu près combien de données passent.</li>
+<li>À partir de la version 0.7 de l’application Android et de la version 0.4.5 de l’application iPhone, un appel ou Appuyer pour parler entre deux téléphones sur le même Wi-Fi peut aller directement de l’un à l’autre. Si l’un des deux est connecté à un serveur, les signaux de l’appel y vont aussi. La personne qui fait tourner ce serveur peut alors toujours savoir qui appelle qui et quand, et un registre des appels activé peut contenir l’appel. Si aucun des deux n’est connecté à un serveur, aucun serveur n’apprend l’existence de l’appel.</li>
+<li>L’application n’enregistre ni le son ni l’image des appels, et le serveur ne les conserve pas. Le propriétaire d’un serveur peut activer un registre de qui a appelé qui et quand, décrit plus bas. L’autre personne peut enregistrer par d’autres moyens.</li>
+<li>Si un appel reste sans réponse, un avis d’appel manqué peut rester dans la discussion. Il est gardé et copié comme tout message privé.</li>
+<li>Un message vocal n’est enregistré que pendant que vous l’enregistrez dans l’application, et il est gardé dans la discussion. Dans une discussion privée, il est chiffré. Dans le salon du quartier, tout le monde peut l’entendre.</li>
+</ul>
+<h2>Appuyer pour parler</h2>
+<p>Appuyer pour parler commence avec la version 0.3 de l’application Android et la version 0.2 de l’application iPhone. Le micro ne s’ouvre que lorsque vous appuyez sur le bouton. Il se ferme quand vous terminez, annulez ou quittez l’application, et à la limite de temps.</p>
+<ul>
+<li>Votre voix va à la seule personne que vous avez choisie, chiffrée entre les deux téléphones, par les serveurs du quartier ou directement entre les deux téléphones comme décrit ci-dessus. Les serveurs ne peuvent pas l’entendre, mais les personnes qui les font tourner peuvent savoir qui parle à qui et quand.</li>
+<li>Sauf si vous annulez, l’enregistrement est ensuite envoyé et gardé comme tout message vocal. Si vous annulez, il n’est pas envoyé, mais ce que l’autre personne a déjà entendu en direct ne peut pas être repris.</li>
+<li>La voix d’une personne n’est lue toute seule que si vous l’avez autorisée pour cette personne. Elle peut alors être lue même si l’application n’est pas à l’écran, mais pas pendant que l’application est verrouillée, sauf si vous le permettez, et les personnes près de votre téléphone peuvent l’entendre. Elle n’est pas lue quand votre téléphone est en silencieux.</li>
+<li>Votre téléphone enregistre les personnes que vous avez autorisées, si vous avez coupé toutes les voix, et si vous parlez en deux touches. Les autres ne sont pas informés que vous les avez coupés.</li>
+</ul>
+<h2>Recherche de serveurs sur votre Wi-Fi</h2>
+<p>À partir de la version 0.3, l’application Android demande sur votre réseau Wi-Fi quels serveurs s’y trouvent, quand le radar est ouvert ou quand elle n’est connectée à aucun serveur. Si elle n’en trouve aucun, elle interroge une par une les adresses proches de la sienne sur le réseau.</p>
+<ul>
+<li>La question contient un numéro aléatoire, ni votre nom ni votre identité. Les autres personnes de ce réseau peuvent voir qu’un téléphone à votre adresse locale cherche des serveurs Lockdown Chat.</li>
+<li>Les serveurs que vous n’avez pas rejoints sont affichés et ne sont pas enregistrés.</li>
+</ul>
+<h2>Photos, vidéos et fichiers</h2>
+<ul>
+<li>Quand vous choisissez « photo » ou « vidéo », l’application la réduit si elle est grande, et retire les données cachées sur le lieu et l’appareil avant l’envoi. Elle est envoyée sous un nom général, comme photo.jpg. Ce qui apparaît dans l’image elle-même est envoyé.</li>
+<li>Quand vous choisissez « fichier », il est envoyé exactement tel quel, avec son nom et toutes les données cachées qu’il contient.</li>
+<li>Chaque fichier est chiffré avec sa propre clé avant d’être envoyé au serveur ou remis à un autre téléphone. Dans une discussion privée, seul le destinataire reçoit la clé. Dans le salon du quartier, la clé est dans le message public : tout le réseau peut donc ouvrir le fichier.</li>
+<li>Dans les discussions privées, les images de 1 Mo au maximum envoyées par des personnes que vous avez acceptées, contactées ou appelées se téléchargent automatiquement sur votre téléphone. Tout le reste, et tout ce qui est dans le salon du quartier, ne se télécharge que lorsque vous le touchez, à part un petit aperçu dans le message et ce que décrivent les lignes suivantes.</li>
+<li>À partir de la version 0.7 de l’application Android et de la version 0.4.5 de l’application iPhone, une photo, une vidéo ou un fichier d’une discussion privée peut aller directement à l’autre téléphone sur le même Wi-Fi, quand les deux ne peuvent pas utiliser un serveur. Aucune copie ne va alors à un serveur. Le fichier chiffré reste sur le téléphone de l’expéditeur, qui ne le donne qu’à la personne à qui il a été envoyé, jusqu’à ce que l’expéditeur supprime le message. Ensuite il ne peut plus être téléchargé, mais une copie déjà arrivée reste.</li>
+<li>Les fichiers qui arrivent ainsi se téléchargent tout seuls, quel que soit leur type, s’ils viennent de personnes que vous avez acceptées, contactées ou appelées. Les limites sont de 25 Mo par fichier, et de 100 Mo par personne et 500 Mo pour tout le monde par jour. Ce qui dépasse la limite attend que vous le touchiez. Sur Android, il peut aussi se télécharger tout seul un autre jour où il reste de la place.</li>
+<li>Les fichiers reçus restent dans l’espace privé de l’application. Ils ne vont dans la galerie ou les dossiers de votre téléphone que si vous touchez Enregistrer, et dans une autre application que si vous les ouvrez avec elle.</li>
+</ul>
+<h2>Partager un mot de passe Wi-Fi</h2>
+<p>Vous pouvez envoyer le nom et le mot de passe d’un Wi-Fi dans une discussion privée, depuis l’application ou depuis la page de discussion d’un navigateur. L’application peut aussi les afficher sous forme de code QR, ou les lire dans l’image d’un code que vous choisissez. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton prévu, et ni l’une ni l’autre ne le propose dans le salon du quartier.</p>
+<ul>
+<li>Dans une discussion privée, ils sont chiffrés comme tout message privé, et les serveurs les gardent sous cette forme chiffrée pendant la même durée.</li>
+<li>Ils restent lisibles dans l’historique de la discussion des deux côtés. Le destinataire peut les transmettre, et vous ne pouvez pas les reprendre. Pour que le mot de passe ne fonctionne plus, changez-le dans votre routeur.</li>
+<li>Toute personne qui scanne ou photographie le code QR obtient le mot de passe.</li>
+<li>Quand vous les envoyez ou affichez le code, l’application retient ce réseau pour vous éviter de le saisir à nouveau. Il reste sur votre téléphone, même après la suppression de la discussion, jusqu’à ce que vous touchiez « Oublier ce réseau », partagiez un autre réseau ou effaciez les données de l’application.</li>
+<li>Si vous rejoignez un réseau que quelqu’un a partagé avec vous, l’application transmet son nom et son mot de passe à Android, qui peut les enregistrer.</li>
+</ul>
+<h2>Ce que garde un serveur du quartier, et combien de temps</h2>
+<ul>
+<li>Messages et accusés de réception : 7 jours à compter de leur arrivée sur chaque serveur, même si le destinataire les a reçus plus tôt. Les messages privés sont gardés chiffrés ; les messages du salon sont lisibles. Les messages vocaux sont traités comme les messages texte.</li>
+<li>Demandes d’aide : le serveur garde séparément le dernier état de chacune. Les demandes de secours et médicales restent 8 jours après leur dernière mise à jour, celles d’eau, de nourriture et d’aide 48 heures, et les générales 72 heures. Une demande terminée reste 8 jours sans son lieu ni ses détails. Les messages qui ont porté la demande sont aussi gardés comme tout message du salon, 7 jours par défaut. Si le propriétaire du serveur raccourcit cette durée, le dernier état reste quand même pendant les durées indiquées ici.</li>
+<li>Photos, vidéos et fichiers : 7 jours à compter de l’envoi. Une copie récupérée par un autre serveur y est gardée 7 jours à compter de son arrivée.</li>
+<li>Envois inachevés : si l’envoi d’un fichier est interrompu, la partie chiffrée déjà arrivée reste sur le serveur pour que l’envoi puisse continuer. Après deux heures, il ne peut plus continuer, et le programme la supprime à son prochain nettoyage, qui a lieu toutes les heures quand le serveur est allumé.</li>
+<li>Nom, clé publique et heure de dernière présence : environ 30 jours après la dernière présence de la personne sur le réseau.</li>
+<li>Si ce serveur a laissé entrer la personne : avec son nom, pendant les mêmes 30 jours.</li>
+<li>La liste des appareils d’une personne avec leurs clés publiques, s’il y en a plusieurs : aussi longtemps que le nom et la clé publique de la personne. Une déclaration qui réunit deux comptes reste plus longtemps, comme décrit plus bas.</li>
+<li>Personnes bloquées : jusqu’à ce que le propriétaire du serveur retire le blocage.</li>
+<li>Journal de sécurité : 30 jours, sur chaque serveur. Il montre à son propriétaire qui a rejoint, qui a été bloqué et débloqué, les connexions refusées et les ordinateurs refusés avec l’adresse réseau (IP) d’où ils venaient, les ordinateurs reliés, les règles modifiées, les mises à jour, et les demandes d’aide que le propriétaire a masquées ou réaffichées, avec leur type et le nom de la personne qui a demandé. Il montre quand les appareils d’une personne ont changé et quand deux comptes sont en cours de réunion, avec le nom. Il montre aussi les changements du verrouillage de la page de gestion et les essais incorrects pour l’ouvrir, sans ce qui a été saisi. Il n’est pas copié vers les serveurs voisins. Le propriétaire peut l’effacer à tout moment, et une ligne indique alors qu’il a été effacé.</li>
+<li>Rapports de problèmes : 90 jours au maximum, 500 au plus, comme décrit plus bas, sans indiquer qui les a envoyés. Ils ne sont pas copiés vers les serveurs voisins.</li>
+</ul>
+<p>Le propriétaire du serveur peut raccourcir ou allonger la durée de 7 jours. Quand elle se termine, le programme supprime les données de sa base, mais des traces peuvent rester sur le disque jusqu’à ce qu’elles soient écrasées.</p>
+<p>Le propriétaire du serveur voit les noms des membres, qui est connecté et quand ils ont été vus pour la dernière fois. Le programme utilise l’adresse réseau de votre appareil pour se connecter et pour empêcher l’envoi en masse. Il enregistre l’adresse dans le journal de sécurité, quand une connexion ou un ordinateur est refusé, et dans le registre décrit plus bas. Une adresse peut aussi apparaître dans le journal technique, comme partie d’une erreur.</p>
+<p>Ce que le serveur conserve dans sa base de données est chiffré sur le disque de l’ordinateur. Cela ne le cache pas au propriétaire du serveur. Sous Windows, le compte Windows du propriétaire protège la clé. Sous Mac et Linux, la clé est un fichier du même dossier : une personne qui prend tout l’ordinateur ou copie tout le dossier peut donc ouvrir les données. La page de gestion montre au propriétaire un code de récupération. Toute personne qui a ce code et le dossier peut ouvrir les données. Les messages privés ont en plus leur propre chiffrement, dont le serveur n’a pas la clé.</p>
+<p>Ne sont pas chiffrés : le nombre et la taille des entrées, la taille des fichiers envoyés, dont l’expéditeur a chiffré le contenu, les fichiers de journal technique des cinq derniers lancements du programme, chacun supprimé au plus tard environ 30 jours après sa dernière entrée, et de petits fichiers qui indiquent comment le programme fonctionne, dont l’un contient l’emplacement du programme sur l’ordinateur. Cet emplacement peut contenir le nom de votre compte Windows. Le journal technique reste sur l’ordinateur. Il contient des erreurs, qui peuvent comporter des adresses réseau, des parties des numéros d’identité des serveurs et des noms de dossiers. Quand un serveur est mis à jour depuis une version antérieure à 0.7, les anciennes données non chiffrées restent environ 10 minutes, puis sont écrasées et supprimées. Des parties peuvent subsister sur un SSD.</p>
+<h2>Le registre des appels et des appareils</h2>
+<p>Le propriétaire d’un serveur peut activer un registre des appels et des appareils. Il est désactivé tant qu’il ne le fait pas. Quand il est activé, le serveur garde pendant 30 jours :</p>
+<ul>
+<li>Pour chaque appel : qui a appelé qui, quand, combien de temps, et si c’était en audio ou en vidéo. Le serveur le déduit du trafic : il peut donc se tromper.</li>
+<li>Pour chaque connexion : l’heure, l’adresse réseau (IP), l’adresse matérielle de l’appareil (MAC) si le réseau la montre, ainsi que le modèle, le système et la version de l’application de l’appareil. Les téléphones montrent en général à chaque réseau Wi-Fi une adresse matérielle aléatoire.</li>
+</ul>
+<p>Il ne contient ni les messages privés ni rien de ce qui a été dit, montré ou écrit. Le serveur ne peut ni le lire ni l’entendre.</p>
+<ul>
+<li>Avant que vous rejoigniez un tel serveur, ou quand son propriétaire active le registre, l’application vous en informe et vous choisissez de continuer ou non. Si vous refusez, vous n’êtes pas connecté à ce serveur. L’application n’envoie le modèle, le système et la version de l’application de votre appareil pour ce registre que si vous acceptez. Un rapport de problème les mentionne aussi, mais vous en décidez séparément, et le serveur n’enregistre pas qui l’a envoyé.</li>
+<li>Rien n’est noté sur les personnes que leur application n’a pas informées, comme celles qui ont des versions antérieures. Dans un appel avec une personne qui a accepté, « quelqu’un d’autre » figure à leur place.</li>
+<li>Seul le propriétaire du serveur voit le registre, sur la page de gestion de son ordinateur. Il n’est pas copié vers les serveurs voisins. Le propriétaire peut l’effacer à tout moment.</li>
+<li>Ceci décrit la version officielle. Un serveur modifié par quelqu’un d’autre pourrait tenir un registre sans vous le dire.</li>
+</ul>
+<h2>Copies entre les serveurs du quartier</h2>
+<p>Les serveurs du quartier se copient leurs données entre eux pour que le réseau continue de fonctionner si l’un d’eux s’éteint. Un seul message, texte ou vocal, privé ou public, peut donc se trouver sur tous les ordinateurs du réseau du quartier, avec les fiches des membres. Les fichiers et les vidéos ne sont copiés que vers les serveurs d’où ils sont demandés ou par lesquels ils passent.</p>
+<p>Chaque serveur compte la durée à partir de l’arrivée de sa propre copie : une copie peut donc rester sur un serveur après avoir été supprimée d’un autre.</p>
+<h2>Ce qu’un serveur annonce de lui-même</h2>
+<p>Un serveur s’annonce dès le départ, pour que les téléphones et les autres serveurs puissent le trouver. Il n’annonce jamais le nom d’un membre ni un message.</p>
+<ul>
+<li>À toutes les personnes de son réseau local, toutes les quelques secondes : le nom du serveur, ses adresses locales, des noms locaux fixes formés à partir de son numéro d’identité, comme lockdown-a1b2c3.local, ce numéro, l’empreinte de son certificat, si l’accès est ouvert, et une courte étiquette commune aux serveurs du même quartier.</li>
+<li>À toutes les personnes à portée de Bluetooth, seulement quand le propriétaire a activé le Bluetooth : le nom et l’adresse du serveur, une partie de son numéro d’identité, et si l’accès est ouvert.</li>
+<li>Si l’ordinateur diffuse son propre réseau Wi-Fi, le programme propose le nom du serveur comme nom de réseau. Toute personne à portée peut voir le nom d’un réseau.</li>
+</ul>
+<p>Les personnes qui n’ont pas rejoint peuvent voir tout cela : un propriétaire de serveur qui ne veut pas être reconnu ne devrait donc pas utiliser un nom de famille ou un numéro de maison comme nom de serveur. Le propriétaire peut masquer le nom ou arrêter ces annonces dans les réglages de la page de gestion. Ensuite, une personne du réseau qui connaît déjà l’adresse du serveur peut toujours l’ouvrir et voir son numéro d’identité et son empreinte, ainsi que son nom s’il n’est pas masqué. Les membres et les serveurs reliés voient toujours le nom. Le nom du réseau se change séparément.</p>
+<h2>Ordinateurs proches par Bluetooth</h2>
+<p>Le propriétaire d’un serveur peut activer le Bluetooth sur son ordinateur. Il est désactivé tant qu’il ne le fait pas. Quand il est activé :</p>
+<ul>
+<li>L’ordinateur cherche les téléphones proches qui ont l’application et les contacte. Si vous n’avez pas ajouté ce serveur, l’application vous demande une fois si vous voulez le rejoindre, et ne donne pas votre nom à l’ordinateur avant votre accord. Elle retient votre réponse.</li>
+<li>Si vous acceptez, ou si vous aviez ajouté ce serveur auparavant, votre téléphone et l’ordinateur échangent les noms et les clés publiques, les messages chiffrés et les messages du salon.</li>
+<li>Si le serveur vous laisse aussi entrer, vous devenez membre, et votre nom et votre clé publique se répandent vers les serveurs du quartier. Si tout le monde peut le rejoindre, il peut en aller de même pour les personnes dont votre téléphone transporte la fiche.</li>
+<li>Le propriétaire du serveur voit les noms des téléphones connectés à l’ordinateur par Bluetooth.</li>
+<li>Pour arrêter ces connexions Bluetooth, désactivez « Montrer mon nom aux personnes proches ».</li>
+</ul>
+<h2>LoRa et radio bidirectionnelle sur un serveur</h2>
+<p>Le propriétaire d’un serveur peut brancher un appareil LoRa ou une radio bidirectionnelle à son ordinateur. Rien n’est envoyé ainsi tant qu’il ne le fait pas. Quand l’appareil est branché :</p>
+<ul>
+<li>Le serveur envoie par radio de courts messages privés, y compris un mot de passe Wi-Fi partagé, pour les personnes qui ne sont pas connectées au réseau à ce moment-là, certains courts messages texte du salon du quartier, les demandes d’aide avec leur lieu et leurs détails, et les noms avec les clés publiques quand un autre appareil les demande. Les messages vocaux, les vidéos et les fichiers ne sont pas envoyés par radio.</li>
+<li>Toute personne à portée équipée d’un récepteur adapté peut lire les messages du salon, les noms et les clés publiques, et peut voir qui envoie à qui et quand. La portée peut aller bien au-delà du quartier. Le contenu des messages privés reste chiffré.</li>
+<li>Ce qui est envoyé par radio peut être enregistré et gardé par des inconnus, et la durée de 7 jours ne s’applique pas à leurs copies.</li>
+<li>Une radio bidirectionnelle envoie aussi l’indicatif du propriétaire avec chaque paquet, ce qui peut l’identifier.</li>
+<li>Ce que le serveur reçoit par radio est conservé et copié comme tout autre message.</li>
+<li>Le serveur enregistre l’adresse de l’appareil et l’indicatif dans ses réglages jusqu’à ce que le propriétaire retire la radio.</li>
+</ul>
+<p>Vous ne pouvez pas choisir, depuis l’application ou la page de discussion, si un serveur envoie votre message par radio. Demandez au propriétaire du serveur si cela compte pour vous.</p>
+<h2>Moyens de connexion supplémentaires dans l’application Android</h2>
+<p>À partir de la version 0.3, l’application Android peut aussi se connecter par d’autres moyens. Tous sont désactivés tant que vous ne les activez pas, sauf celui qui passe par le même réseau, décrit dans la partie suivante à partir de la version 0.6. L’application retient ceux qui fonctionnent tout seuls, ainsi que l’appareil LoRa ou le modem radio que vous avez choisi, et les réutilise à son prochain lancement. Le point d’accès, la mise en contact des téléphones, le son, une radio par câble et le transport à la main ne démarrent que lorsque vous les lancez.</p>
+<ul>
+<li>Directement sur le même réseau, Wi-Fi Direct, Wi-Fi Aware, Bluetooth longue portée : le téléphone annonce un numéro aléatoire, pas votre nom. Un téléphone qui a l’application et se connecte reçoit alors votre nom et votre clé publique, et les deux échangent des messages, comme avec le Bluetooth habituel. Sur le même réseau, par Wi-Fi Direct, Wi-Fi Aware et le point d’accès du téléphone, deux téléphones en version 0.7 échangent aussi des appels, des photos et des fichiers, et chiffrent la connexion comme le décrit la partie suivante.</li>
+<li>Wi-Fi Direct ouvre aussi un petit réseau sur votre téléphone et annonce son mot de passe : tout appareil à portée peut donc le rejoindre. Les messages privés de l’application y restent chiffrés.</li>
+<li>Bluetooth classique : l’application essaie les téléphones que vous avez associés auparavant. Si vous appuyez sur le bouton qui rend votre téléphone visible, toute personne à portée peut voir le nom Bluetooth de votre téléphone pendant environ deux minutes.</li>
+<li>Point d’accès du téléphone : le code à l’écran contient le nom et le mot de passe d’un réseau que votre téléphone ouvre. Toute personne qui le scanne ou le photographie peut le rejoindre tant qu’il est ouvert.</li>
+<li>Mettre deux téléphones en contact (NFC) : ne fonctionne que lorsque son écran est ouvert. Les deux téléphones échangent les noms, les clés publiques et les messages.</li>
+<li>LoRa, radio bidirectionnelle et son : ils n’envoient que du texte, le vôtre et celui que votre téléphone transporte pour d’autres, y compris un mot de passe Wi-Fi partagé sous sa forme chiffrée. Toute personne qui reçoit le signal peut lire les noms, les clés publiques et les messages du salon, peut voir qui écrit à qui et quand, et peut en garder une copie. Le contenu des messages privés reste chiffré. LoRa et la radio peuvent porter bien au-delà du quartier. Une radio bidirectionnelle envoie aussi votre indicatif, ce qui peut vous identifier.</li>
+<li>Transporter des messages à la main : un fichier que vous enregistrez contient les messages que votre téléphone transporte, les vôtres et ceux des autres, avec les noms et les clés publiques. Les codes à l’écran contiennent les messages destinés à une personne et vos propres messages du salon. Toute personne qui obtient le fichier ou filme les codes peut lire les noms et les messages du salon et voir qui écrit à qui et quand, mais pas le contenu des messages privés. L’application ne peut pas supprimer un fichier que vous avez enregistré hors d’elle.</li>
+</ul>
+<p>Quand LoRa, une radio bidirectionnelle ou le son est activé, vos messages texte passent tout seuls par là. Un message privé attend d’abord environ une minute s’il existe un chemin plus rapide vers la personne, et n’est pas envoyé ainsi s’il arrive entre-temps. Vos messages du salon partent toujours. Pour l’empêcher, désactivez ce moyen.</p>
+<h2>Téléphones sur le même Wi-Fi sur Android</h2>
+<p>À partir de la version 0.6, l’application Android se connecte directement aux autres appareils qui ont Lockdown Chat sur le même réseau Wi-Fi ou câblé, sans serveur. Après une nouvelle installation, c’est activé dès le départ, tant que « Montrer mon nom aux personnes proches » est activé. Si vous mettez à jour depuis une version antérieure, l’application vous demande d’abord une fois. Pensez-y avant de rejoindre un réseau que des inconnus utilisent, par exemple dans un café, un hôtel ou au travail.</p>
+<ul>
+<li>L’application annonce un numéro aléatoire sur ce réseau, ni votre nom ni votre identité. Les autres personnes du réseau peuvent voir qu’un téléphone à votre adresse locale utilise Lockdown Chat.</li>
+<li>Les appareils qui ont l’application se connectent tout seuls, sans vous demander, et échangent les noms et les clés publiques. La clé publique est votre identité durable dans l’application. Toute personne de ce réseau qui a l’application peut donc apprendre votre nom et vous reconnaître plus tard.</li>
+<li>Avec un autre téléphone qui a la version 0.7 de l’application Android ou la version 0.4.5 de l’application iPhone, ou une version plus récente, la connexion elle-même est chiffrée. Une personne qui observe le réseau peut voir que deux appareils échangent des données, quand et combien, et peut en déduire qu’il s’agit d’un appel. Elle ne peut voir ni les noms ni le contenu. Cela ne cache rien aux personnes du réseau qui ont l’application : elles peuvent toujours apprendre votre nom, comme décrit ci-dessus.</li>
+<li>Avec une version antérieure ou un ordinateur, la connexion elle-même n’est pas chiffrée. Une personne qui observe le réseau peut alors lire les noms, les clés publiques, les messages du salon et les demandes d’aide qui y passent, et voir qui écrit à qui et quand. Une personne qui intervient sur le réseau peut être en mesure de provoquer la même chose entre des téléphones qui pourraient la chiffrer. Le contenu des messages privés et des messages vocaux des discussions privées reste chiffré.</li>
+<li>Elle transporte les messages, les messages vocaux, les enregistrements d’Appuyer pour parler et les demandes d’aide, et aussi ceux des autres si le relais des messages est activé. Seule une connexion chiffrée transporte aussi les appels, Appuyer pour parler en direct, les photos, les vidéos et les fichiers, et seulement entre les deux téléphones eux-mêmes, jamais pour d’autres.</li>
+<li>Elle s’arrête quand vous désactivez sa propre option, activez le mode caché ou arrêtez tout envoi et toute réception. Désactiver « Montrer mon nom aux personnes proches » l’arrête aussi, sauf si vous avez activé vous-même sa propre option.</li>
+</ul>
+<h2>Le verrouillage de l’application Android</h2>
+<p>À partir de la version 0.6 de l’application Android, vous pouvez la verrouiller avec un code de 6 à 12 chiffres, et l’ouvrir aussi avec une empreinte ou un visage qu’Android juge fiable. Le verrouillage est désactivé tant que vous ne l’activez pas. L’application n’envoie rien à ce sujet à personne.</p>
+<ul>
+<li>Le code lui-même n’est pas enregistré. L’application enregistre une valeur calculée à partir de lui, d’où il ne peut pas être lu directement, dans sa base de données chiffrée sur votre téléphone, avec le nombre d’essais incorrects depuis le dernier correct et le temps d’attente avant le suivant.</li>
+<li>Android vérifie lui-même l’empreinte ou le visage. L’application ne reçoit jamais d’empreinte ni d’image de votre visage. Elle garde dans le magasin de clés du téléphone une clé qui ne fonctionne qu’après le contrôle d’Android, et l’efface quand vous désactivez cette option ou le verrouillage.</li>
+<li>Quand le verrouillage est activé, les notifications n’affichent ni noms ni texte, seulement le type, comme un message, un appel ou une demande de secours, et la liste des applications récentes ne montre pas ce qui était ouvert. Pendant que l’application est verrouillée, les messages et les appels arrivent toujours et vous pouvez répondre à un appel. L’écran d’appel n’affiche pas le nom de la personne pendant que l’application est verrouillée. Les voix d’Appuyer pour parler ne sont alors pas lues toutes seules, sauf si vous le permettez.</li>
+<li>Toute personne qui tient le téléphone déverrouillé peut envoyer une demande de secours ou médicale en votre nom depuis la page de verrouillage. Tout le réseau peut la lire. L’application n’y ajoute ni lieu ni position. Si vous étiez en mode caché ou aviez arrêté l’envoi, l’application l’indique et y met fin avant d’envoyer. Quand vous ouvrez l’application, elle vous informe qu’une demande est partie.</li>
+<li>Le verrouillage n’est pas un chiffrement supplémentaire. Il empêche une personne qui tient votre téléphone déverrouillé d’entrer dans l’application.</li>
+<li>Si vous oubliez le code et que l’empreinte ou le visage ne fonctionne pas, personne ne peut ouvrir l’application, pas même l’éditeur. Il faudrait la supprimer, et avec elle vos messages et votre identité.</li>
+</ul>
+<h2>Votre téléphone fait passer les messages des autres</h2>
+<ul>
+<li>Cette fonction est activée dès le départ. Votre téléphone transporte les messages des autres pendant 7 jours au maximum, jusqu’à environ 2 000 messages ou 16 Mo.</li>
+<li>Votre téléphone ne peut lire que les messages publics. De la même façon, les téléphones des autres transportent vos messages.</li>
+<li>Votre téléphone autorise automatiquement les téléphones qui lui sont connectés directement, par Bluetooth, par le même Wi-Fi ou par un moyen supplémentaire que vous avez activé, à récupérer votre courrier chiffré sur le serveur et à vous l’apporter. L’autorisation dure une heure au maximum et se renouvelle tant qu’ils restent connectés. Ils ne peuvent pas lire les messages privés.</li>
+<li>Pour ne plus transporter de messages pour les autres : Réglages, puis « Relayer les messages des autres ». Votre téléphone n’accepte plus de nouveaux messages à faire passer ; ceux qu’il transporte déjà restent jusqu’à leur remise ou leur expiration.</li>
+</ul>
+<h2>Rapports de problèmes</h2>
+<p>Cette partie concerne les versions dont les réglages ont une section « Rapports de problèmes ». Les versions antérieures n’envoient aucun rapport. La page de discussion qu’un serveur ouvre dans un navigateur n’en envoie pas non plus.</p>
+<p>Ce qui est noté : quand quelque chose échoue dans le programme ou qu’il semble s’être fermé tout seul, il le note sur votre appareil. Sur les téléphones, l’application demande aussi au système pourquoi elle s’est fermée ou a cessé de répondre. Elle n’en garde que le type, des nombres et les endroits dans le code. La liste contient au maximum 50 problèmes des 30 derniers jours. Elle ne contient que le type d’informations indiqué ci-dessous, dans l’espace privé du programme, mais sans être chiffrée par lui. Elle est gardée même si vous choisissez de ne rien envoyer. Effacer le compte dans le programme la supprime, avec les rapports en attente, la liste des rapports envoyés et les journaux techniques. Sur un ordinateur, après un plantage, une description brute se trouve aussi, non chiffrée, dans le dossier du programme jusqu’au prochain lancement. Elle peut contenir des parties de ce que le programme traitait. Elle n’est pas envoyée. Sur Android, le texte d’une erreur peut aussi rester un moment dans le journal système du téléphone, que les applications ordinaires ne peuvent pas lire. L’application ne l’envoie pas non plus.</p>
+<p>Ce que contient un rapport :</p>
+<ul>
+<li>Le problème : son jour sans l’heure, son type, un code tiré d’une liste fixe, un nombre, combien de fois il s’est produit, et les endroits du code du programme où il s’est produit.</li>
+<li>L’application et sa version, le fabricant et le modèle de l’appareil, son type de processeur, ainsi que le nom et la version du système.</li>
+<li>Un numéro aléatoire, nouveau pour chaque rapport et qui n’est pas formé à partir de votre appareil ou de votre compte.</li>
+<li>Une note, seulement si vous en écrivez une. Elle part telle que vous l’avez écrite : n’y mettez donc ni noms, ni adresses, ni rien de privé.</li>
+</ul>
+<p>Le programme ne met pas dans un rapport vos messages, des noms de fichiers, les noms de personnes, de serveurs, de réseaux ou d’appareils, des identités, des clés, des codes d’accès, des adresses réseau, votre position, votre numéro de téléphone ni le journal technique.</p>
+<p>Quand il est envoyé :</p>
+<ul>
+<li>Au début, le programme demande. Vous voyez le contenu exact à l’écran, et rien ne part tant que vous n’appuyez pas sur Envoyer.</li>
+<li>Vous pouvez activer vous-même l’envoi automatique. Un rapport par jour au maximum part alors sans vous être montré à chaque fois, et sans note. Vous pouvez aussi choisir de ne pas envoyer. Un rapport ne part alors que si vous en créez et en envoyez un vous-même.</li>
+<li>Il passe par la connexion chiffrée vers un seul serveur local : celui que l’écran nommait quand vous avez accepté, ou celui auquel vous étiez connecté quand vous avez activé l’envoi automatique. Si ce serveur est hors de portée, le rapport attend sur votre appareil, chiffré, pendant 30 jours au maximum. Il ne va pas à un autre serveur sans votre nouvel accord. Si aucun serveur ne peut recevoir de rapport quand vous l’écrivez, vous pouvez l’enregistrer, et sur iPhone seulement votre note. Il reste alors sur votre appareil, chiffré, jusqu’à ce que vous l’envoyiez ou le supprimiez, 30 jours au maximum sur Android, et le programme vous demande à nouveau avant qu’il parte.</li>
+<li>Choisir de ne pas envoyer supprime les rapports en attente ou enregistrés. Rien ne part tant que vous avez arrêté tout envoi et toute réception.</li>
+<li>Après l’envoi, votre appareil garde le numéro du rapport, le jour et le serveur pendant 90 jours, pour que vous puissiez demander sa suppression.</li>
+</ul>
+<p>Qui peut le lire :</p>
+<ul>
+<li>Le propriétaire de ce serveur. Le serveur garde le rapport chiffré pendant 90 jours au maximum, moins si l’espace réservé aux rapports est plein, avec le jour de son arrivée. Il n’enregistre ni qui l’a envoyé ni depuis quelle adresse. Pour limiter les envois répétés, il compte les rapports de chaque personne pendant un jour, seulement dans sa mémoire de travail. Dans un petit foyer, le modèle de l’appareil peut quand même montrer à qui il appartient, et votre note aussi. Le rapport n’est pas copié vers les serveurs voisins.</li>
+<li>L’éditeur, seulement si le propriétaire du serveur a activé l’envoi à lockdown.chat et que vous avez laissé activée l’option du site. Seul l’éditeur peut y ouvrir les rapports. Ils ne sont pas montrés au public. Le site les garde 90 jours, moins si leur espace est plein. Il supprime les plus anciens la prochaine fois qu’on lui envoie quelque chose ou que l’éditeur ouvre la page qui leur est réservée. L’historique de récupération de sa base de données chez Cloudflare les garde encore 30 jours au maximum.</li>
+</ul>
+<p>Pour le propriétaire du serveur : l’envoi à lockdown.chat est désactivé tant que vous ne l’activez pas. C’est le seul moment où le programme de serveur contacte Internet de lui-même. Votre fournisseur d’accès peut alors voir que votre foyer contacte lockdown.chat. lockdown.chat et Cloudflare, qui héberge le site, voient l’adresse Internet de votre foyer, et Cloudflare pourrait lire les rapports. Le site n’enregistre pas cette adresse avec le rapport. Pour limiter les envois répétés, il garde des codes dérivés de l’adresse, séparément du rapport. Ils changent chaque jour. Le serveur crée aussi des rapports sur ses propres problèmes, avec le modèle et le système de l’ordinateur, et vous faites le même choix pour eux. Ils sont enregistrés dans la même liste sur votre ordinateur et ne vont au site que si l’envoi est activé.</p>
+<p>Un rapport ne peut pas être repris une fois envoyé. L’éditeur ne peut pas savoir quel rapport est le vôtre. Vous pouvez écrire à l’éditeur avec son numéro, que le programme affiche, et demander sa suppression du site. Sur un serveur, son propriétaire peut le supprimer.</p>
+<h2>Mises à jour</h2>
+<p>Ni l’application ni le serveur ne contactent GitHub ou l’éditeur pour chercher des mises à jour. Ce que dit cette partie au sujet de l’application commence avec la version 0.3 de l’application Android ; les versions antérieures, et l’application iPhone, se mettent à jour en installant vous-même le nouveau fichier. Quelqu’un télécharge le fichier de mise à jour et l’ajoute à un serveur, et le quartier le fait passer.</p>
+<ul>
+<li>Les serveurs reliés se copient automatiquement les fichiers de mise à jour. Chacun garde sur son disque une copie complète de la dernière version de l’application Android, du serveur et de Lockdown Chat pour Windows, environ 80 Mo, même si son propriétaire ne l’installe pas.</li>
+<li>L’application demande à son serveur quelle est la dernière version quand elle se connecte, puis toutes les heures. La question ne contient ni votre version ni votre identité, seulement un numéro aléatoire qui change à chaque démarrage de l’application.</li>
+<li>Si votre téléphone a une version de l’application plus récente que celle du serveur, il donne automatiquement le fichier de l’application au serveur. Le serveur peut alors savoir que votre téléphone a cette version. Le fichier ne contient rien de personnel.</li>
+<li>Les mises à jour qui ne sont pas signées avec la clé de l’éditeur sont refusées. Le propriétaire d’un serveur peut quand même proposer aux téléphones un fichier d’application qu’il a placé lui-même sur le serveur, et le serveur ne vérifie pas celui-là.</li>
+<li>Rien n’est installé sans accord. Sur un ordinateur, le propriétaire appuie sur un bouton. Sur un téléphone, la mise à jour ne se télécharge que lorsque vous la touchez, et Android vous demande ensuite.</li>
+<li>« Envoyer l’application à un téléphone proche » ne partage que le fichier de l’application, sans vos données.</li>
+</ul>
+<h2>Autorisations Android</h2>
+<ul>
+<li>Appareils à proximité, appareils Wi-Fi à proximité et réseau local : pour trouver les téléphones et les serveurs et s’y connecter. L’application ne demande les appareils Wi-Fi à proximité que lorsque vous activez un moyen qui en a besoin.</li>
+<li>Localisation : Android l’exige pour lister les réseaux Wi-Fi des environs, et pour la recherche Bluetooth et les connexions Wi-Fi directes sur les versions plus anciennes. L’application ne lit votre position que lorsque vous touchez le bouton de position dans une demande d’aide, comme décrit plus haut. Lister les réseaux et chercher des appareils ne la lit pas, ne l’enregistre pas et ne l’envoie pas.</li>
+<li>NFC : seulement quand l’écran de mise en contact de deux téléphones est ouvert. Android ne vous demande rien pour celui-ci.</li>
+<li>Appareil photo : pour les appels vidéo et pour lire les codes QR. L’application n’enregistre pas cette image. Pour prendre une photo ou une vidéo à envoyer, l’application ouvre l’application photo de votre téléphone.</li>
+<li>Micro : pendant un appel, pendant que vous enregistrez un message vocal, pendant que vous utilisez Appuyer pour parler, et tant que vous avez activé les messages par le son ou une radio bidirectionnelle par câble. Dans ces deux derniers cas, l’application écoute le signal d’autres appareils, n’enregistre ni ne conserve les paroles, et s’arrête quand vous quittez l’application. À aucun autre moment.</li>
+<li>Installation d’applications : seulement pour installer une mise à jour de cette application après que vous l’avez touchée. Android demande cette autorisation à ce moment-là, et vous demande à nouveau avant l’installation.</li>
+<li>Démarrage avec le téléphone : si vous avez permis la lecture automatique de la voix d’une personne, l’application vous rappelle après un redémarrage de l’ouvrir. Elle n’ouvre pas le micro.</li>
+<li>Empreinte ou visage : seulement si vous activez le verrouillage de l’application et choisissez cette option, ou quand l’application demande le verrouillage du téléphone, comme le décrit la ligne suivante. C’est Android qui fait le contrôle.</li>
+<li>Verrouillage du téléphone : avant d’afficher le code de récupération, de relier un appareil ou de réunir des comptes, l’application demande son propre verrouillage ou, s’il est désactivé, celui du téléphone. Elle apprend seulement si le contrôle a réussi. Si les deux verrouillages sont désactivés, elle n’affiche pas le code, mais relie et réunit sans demander.</li>
+<li>Notifications : pour vous alerter. Le texte d’un message privé ou le nom de la personne qui appelle peuvent apparaître dans la notification, de même que le type, le lieu et les détails d’une demande d’aide avec le nom de la personne qui a demandé, ou ce qu’une personne a écrit en vous proposant son aide ; vous le réglez dans les paramètres de votre téléphone, et le verrouillage de l’application n’en laisse que le type. Un mot de passe Wi-Fi partagé n’y apparaît pas.</li>
+</ul>
+<h2>L’application iPhone</h2>
+<p>Ce que cette politique dit de l’application vaut aussi pour l’application iPhone, sauf ce qui suit.</p>
+<ul>
+<li>Cette version ne peut pas partager de mots de passe Wi-Fi. Si quelqu’un vous en envoie un, l’application indique qu’elle ne peut pas l’ouvrir.</li>
+<li>Appuyer pour parler et les messages vocaux utilisent le même bouton. Dans une discussion privée, ce que vous dites part en direct pendant l’enregistrement, si l’autre personne est connectée. Si vous supprimez l’enregistrement ou quittez l’application, il n’est pas envoyé, mais ce que l’autre personne a déjà entendu ne peut pas être repris. Dans le salon du quartier, rien ne part en direct.</li>
+<li>La voix d’une personne n’est lue toute seule que lorsque l’application est à l’écran.</li>
+<li>Les images de 1 Mo au maximum ne se téléchargent automatiquement que dans les discussions privées, et seulement si elles viennent de personnes à qui vous avez écrit.</li>
+<li>Les appels ne sonnent que lorsque l’application est ouverte ou peu après que vous l’avez quittée. Un appel commencé continue quand vous quittez l’application, et le micro reste ouvert jusqu’à la fin de l’appel ou jusqu’à ce que vous le coupiez.</li>
+<li>Vos clés privées sont gardées dans le Trousseau de l’iPhone, pour ce téléphone seulement. Elles ne passent pas à un autre téléphone avec une sauvegarde.</li>
+<li>À partir de la version 0.4.6, l’application peut vous montrer un code de récupération de 56 caractères. C’est votre compte : toute personne qui l’a peut écrire en votre nom et ouvrir les messages privés qui lui parviennent, sur un autre appareil. Avant d’afficher le code, de relier un appareil ou de réunir des comptes, l’application demande son propre verrouillage ou, s’il est désactivé, celui de l’iPhone. Sur un iPhone sans code et avec le verrouillage de l’application désactivé, elle ne demande rien. Le code n’ouvre pas le verrouillage de l’application, et seul l’appareil principal l’affiche. L’application n’enregistre pas le code écrit et ne l’envoie à personne. Le code rend votre compte, pas vos messages.</li>
+<li>Tant que le téléphone est allumé et a été déverrouillé une fois depuis son démarrage, le système laisse l’application ouvrir sa base de données chiffrée même quand le téléphone est verrouillé.</li>
+<li>Vos messages et les fichiers de l’application sont exclus des sauvegardes iCloud et sur ordinateur. Le système ajoute sa propre protection après un redémarrage, jusqu’au premier déverrouillage du téléphone.</li>
+<li>Autorisations : le Bluetooth et le réseau local, pour trouver les téléphones et les serveurs et s’y connecter ; l’appareil photo, pour lire le code d’un serveur ou d’un appareil que vous reliez, pour les appels vidéo, et pour prendre une photo ou une vidéo que vous choisissez d’envoyer ; le micro, pendant un appel, pendant que vous enregistrez un message vocal, et pour le son d’une vidéo que vous filmez ; l’ajout à Photos, seulement quand vous y enregistrez une image ou une vidéo ; et les notifications, que le téléphone crée lui-même sans service de notification sur Internet. Le texte d’un message privé ou le nom de la personne qui appelle peuvent y apparaître.</li>
+<li>Quand vous choisissez parmi vos photos, l’application ne reçoit que ce que vous avez choisi et ne peut pas voir le reste de votre photothèque.</li>
+<li>Localisation : l’application ne la demande que lorsque vous touchez le bouton de position dans une demande d’aide. Elle ne la lit à aucun autre moment, et ne retient pas que vous avez touché le bouton.</li>
+<li>L’alerte d’une demande d’aide peut afficher son type, son lieu et le nom de la personne qui a demandé, même sur un écran verrouillé si vos réglages le permettent. L’iPhone met l’application en pause peu après que vous la quittez, et une demande qui arrive par Wi-Fi ne donne alors aucune alerte jusqu’à ce que vous rouvriez l’application.</li>
+<li>L’application n’utilise pas les données mobiles pour joindre un serveur.</li>
+<li>Les iPhone ne laissent pas les applications lister les réseaux Wi-Fi proches : le radar ne montre donc que les appareils Bluetooth, et les serveurs et téléphones qui ont l’application sur votre propre Wi-Fi.</li>
+<li>Supprimer l’application supprime vos messages et les fichiers qu’elle contient. L’iPhone peut garder vos anciennes clés dans le Trousseau. Si vous réinstallez l’application, elle les efface à sa première ouverture et crée une nouvelle identité.</li>
+</ul>
+<h2>Téléphones sur le même Wi-Fi sur iPhone</h2>
+<p>À partir de la version 0.4.4, l’application iPhone se connecte directement aux autres téléphones qui ont l’application sur le même réseau Wi-Fi, sans serveur. C’est activé dès le départ, tant que vous laissez les personnes proches voir votre nom. Après une mise à jour depuis une version antérieure, l’application vous le signale une fois et vous laisse le désactiver. Pensez-y avant de rejoindre un réseau Wi-Fi que des inconnus utilisent.</p>
+<ul>
+<li>L’application annonce un numéro aléatoire sur ce réseau, ni votre nom ni votre identité. Le numéro change quand ce moyen redémarre. L’iPhone peut ajouter son propre nom local, qu’il forme à partir du nom du téléphone dans ses réglages. Si votre nom y figure et que vous ne voulez pas qu’on le voie, changez le nom du téléphone. Les autres personnes du réseau peuvent voir qu’un téléphone à votre adresse locale utilise Lockdown Chat.</li>
+<li>Les téléphones qui ont l’application se connectent tout seuls, sans vous demander, et échangent les noms et les clés publiques. Toute personne de ce réseau qui a l’application peut donc apprendre votre nom.</li>
+<li>À partir de la version 0.4.5, la connexion elle-même est chiffrée avec un autre téléphone qui a la même version ou la version 0.7 de l’application Android, ou une version plus récente. Une personne qui observe le réseau peut voir que deux appareils échangent des données, quand et combien, et peut en déduire qu’il s’agit d’un appel. Elle ne peut voir ni les noms ni le contenu. Cela ne cache rien aux personnes du réseau qui ont l’application : elles peuvent toujours apprendre votre nom.</li>
+<li>Avec une version antérieure ou un ordinateur, la connexion elle-même n’est pas chiffrée. Une personne qui observe le réseau peut alors lire les noms, les clés publiques, les messages du salon et les demandes d’aide qui y passent, et voir qui écrit à qui et quand. Une personne qui intervient sur le réseau peut être en mesure de provoquer la même chose entre des téléphones qui pourraient la chiffrer. Le contenu des messages privés et des messages vocaux des discussions privées reste chiffré.</li>
+<li>Elle transporte les messages, les messages vocaux et les demandes d’aide, et aussi ceux des autres si le relais des messages est activé. Seule une connexion chiffrée transporte aussi les appels, Appuyer pour parler en direct, les photos, les vidéos et les fichiers, et seulement entre les deux téléphones eux-mêmes, jamais pour d’autres.</li>
+<li>Elle s’arrête quand vous désactivez sa propre option ou « Montrer mon nom aux personnes proches », activez le mode caché ou arrêtez tout envoi et toute réception.</li>
+</ul>
+<h2>Le verrouillage de l’application iPhone</h2>
+<p>À partir de la version 0.4.3 de l’application iPhone, vous pouvez la verrouiller avec un code, et l’ouvrir aussi avec Face ID, Touch ID ou Optic ID. Le verrouillage est désactivé tant que vous ne l’activez pas. L’application n’envoie rien à ce sujet à personne.</p>
+<ul>
+<li>Le code lui-même n’est pas enregistré. L’application enregistre une valeur calculée à partir de lui, d’où il ne peut pas être lu directement, dans sa base de données chiffrée sur votre téléphone, avec le nombre d’essais incorrects depuis le dernier correct.</li>
+<li>L’iPhone vérifie lui-même le visage ou l’empreinte. L’application ne reçoit jamais d’image de votre visage ni votre empreinte. Elle garde dans le Trousseau une valeur aléatoire que l’iPhone ne remet qu’après son propre contrôle, et l’efface quand vous désactivez cette option ou le verrouillage.</li>
+<li>Quand le verrouillage est activé, les notifications n’affichent ni noms ni texte, seulement le type, comme un message, un appel ou une demande de secours. Pendant que l’application est verrouillée, les messages et les appels arrivent toujours et vous pouvez répondre à un appel. L’écran d’appel n’affiche pas le nom de la personne pendant que l’application est verrouillée.</li>
+<li>Toute personne qui tient le téléphone déverrouillé peut envoyer une demande de secours ou médicale en votre nom depuis la page de verrouillage, et peut y ajouter la position du téléphone. Tout le réseau peut la lire. Si vous étiez en mode caché ou aviez arrêté l’envoi, cela prend fin quand la demande part. Quand vous ouvrez l’application, elle vous informe de la demande et de ce qu’elle a changé.</li>
+<li>Le verrouillage n’est pas un chiffrement supplémentaire. Il empêche une personne qui tient votre téléphone déverrouillé d’entrer dans l’application.</li>
+<li>Si vous oubliez le code et que le visage ou l’empreinte ne fonctionne pas, personne ne peut ouvrir l’application, pas même l’éditeur. Il faudrait la supprimer, et avec elle vos messages et votre identité.</li>
+</ul>
+<h2>Messages sur un ordinateur</h2>
+<p>À partir de la version 0.12, il y a deux programmes séparés pour ordinateur : Lockdown Server, le serveur pour les autres, et Lockdown Chat, le programme de messagerie pour une seule personne, pour Windows seulement jusqu’ici. Cette partie concerne la messagerie. Elle vaut aussi pour les versions 0.10 et 0.11, où un seul programme faisait les deux. Ce que cette politique dit des messages, du salon du quartier, des demandes, des serveurs et du registre des appels et des appareils s’applique aussi ici. Les photos, les fichiers et les appels depuis l’ordinateur ont besoin d’un serveur. Ils ne passent ni par Bluetooth ni directement entre appareils.</p>
+<p>Ce qui reste sur l’ordinateur :</p>
+<ul>
+<li>Votre compte est dans le programme et non dans le navigateur : vos clés, votre nom, les personnes que le programme a découvertes avec leurs clés publiques, les personnes que vous avez acceptées, refusées ou bloquées, vos messages et messages vocaux, une ligne dans la discussion pour chaque appel avec son heure, sa durée et son résultat, les demandes et propositions d’aide, les demandes de message pendant 30 jours, les serveurs que vous avez rejoints avec leurs adresses et leurs codes d’accès, et les messages transportés pour d’autres.</li>
+<li>Le programme ne supprime pas les messages selon leur âge. Il garde jusqu’à 20 000 messages privés avec les personnes à qui vous écrivez et 2 000 avec les autres, et jusqu’à 5 000 messages du salon des personnes à qui vous écrivez et 2 000 des autres. Au-delà, les plus anciens sont supprimés. Cette version n’a pas de bouton pour supprimer une discussion, un message ou un compte en cours d’utilisation. Supprimer le programme lui-même ne supprime pas ce qu’il a enregistré. Pour tout supprimer, fermez le programme et supprimez son dossier, nommé LockdownChat, dans le dossier de réglages de votre compte sur l’ordinateur. Sous Windows, c’est %AppData%\LockdownChat. Le serveur garde ses données à part, dans LockdownChatServer, et supprimer un programme ou son dossier ne touche pas à l’autre.</li>
+<li>Tout cela est enregistré chiffré. Sous Windows, votre compte Windows protège la clé. Sous Mac et Linux, la clé est un fichier du même dossier : une personne qui copie tout le dossier peut donc tout lire.</li>
+<li>Ne sont pas chiffrés quelques petits fichiers : à quoi sert cet ordinateur, où se trouve le programme sur l’ordinateur, comment le navigateur joint le programme, les journaux techniques des cinq derniers lancements du programme, chacun supprimé au plus tard environ 30 jours après sa dernière entrée, et les fichiers de mise à jour. Ils ne contiennent ni messages ni votre nom dans Lockdown Chat. L’emplacement du programme peut contenir le nom de votre compte Windows, et les journaux techniques contiennent des erreurs, qui peuvent comporter des adresses réseau, des parties des numéros d’identité des serveurs et des noms de dossiers. Les journaux restent sur l’ordinateur.</li>
+<li>Quand vous lancez Lockdown Chat pour la première fois sur un ordinateur où la version 0.10 ou 0.11 a vos messages, il les y ferme et continue avec le même compte et les mêmes messages, dans le même dossier. Aucune copie n’est faite ailleurs.</li>
+<li>Le programme n’enregistre pas les photos et les fichiers que vous recevez. Il les récupère à nouveau sur le serveur quand vous les ouvrez. Une copie ne reste sur l’ordinateur que si vous l’enregistrez depuis le navigateur.</li>
+<li>Le code de récupération est votre compte. Toute personne qui a le code de l’appareil principal peut écrire en votre nom et ouvrir les messages privés qui lui parviennent, sur n’importe quel ordinateur, et peut ouvrir le verrouillage du programme sur celui-ci. Sur un appareil relié, le code n’ouvre que le verrouillage.</li>
+</ul>
+<p>La page dans le navigateur :</p>
+<ul>
+<li>Seul un navigateur du même ordinateur peut ouvrir la page, et seulement après que le programme lui-même l’y a ouverte. Le navigateur garde une clé qui laisse entrer cet onglet, jusqu’à ce que vous fermiez l’onglet ou le programme, et retient votre langue. Il n’enregistre ni votre compte ni vos messages.</li>
+<li>Toute personne qui utilise votre compte sur l’ordinateur peut ouvrir la page, sauf si vous activez le verrouillage. Il fonctionne comme le verrouillage de la page de gestion décrit plus bas, et il est désactivé tant que vous ne l’activez pas.</li>
+<li>Si vous autorisez les notifications du navigateur, elles peuvent afficher le nom de la personne qui demande de l’aide et le lieu. Pour les messages, elles indiquent seulement que l’un d’eux est arrivé. Pour un appel, elles montrent qui appelle, sauf si la page est verrouillée.</li>
+</ul>
+<p>Appels et messages vocaux :</p>
+<ul>
+<li>Le navigateur ouvre le micro et la caméra, après que vous l’y avez autorisé. Le micro est ouvert pendant que vous enregistrez un message vocal, et du moment où vous appelez ou répondez jusqu’à la fin de l’appel. La caméra n’est ouverte que pendant un appel vidéo, et se ferme tant qu’aucune image n’est envoyée.</li>
+<li>Les appels sont chiffrés entre les deux appareils et passent par les serveurs du quartier. Le programme ne les enregistre pas.</li>
+<li>Si un appel arrive et qu’aucune page n’est ouverte, le programme ouvre le navigateur, et sous Windows émet un son. La personne qui est devant l’ordinateur voit alors la page, sauf si le verrouillage est activé.</li>
+<li>Un message vocal à une personne qui a plusieurs appareils peut aussi lui parvenir sous forme de fichier chiffré, par le serveur.</li>
+</ul>
+<p>Ce que les personnes autour de vous peuvent voir :</p>
+<ul>
+<li>Sans serveur, le programme se connecte directement aux appareils qui ont Lockdown Chat sur le même réseau et par Bluetooth. Les deux moyens sont activés dès le départ. Les appareils se connectent tout seuls, sans vous demander, et échangent les noms et les clés publiques. Toute personne de ce réseau qui a l’application peut donc apprendre votre nom. Désactivez-le avant de rejoindre un réseau que des inconnus utilisent.</li>
+<li>Si Lockdown Server fonctionne sur le même ordinateur, Lockdown Chat lui demande toutes les deux secondes s’il utilise le Bluetooth, et le lui laisse alors. Cela reste à l’intérieur de l’ordinateur.</li>
+<li>Sur le réseau, le programme annonce un numéro aléatoire qui change à chaque démarrage de ce moyen. L’annonce porte aussi son adresse locale, mais ni votre nom ni celui de l’ordinateur.</li>
+<li>Ces connexions directes ne sont pas chiffrées elles-mêmes. Une personne qui observe le réseau peut lire les noms, les clés publiques, les messages du salon et les demandes d’aide, et voir qui écrit à qui et quand. Le contenu des messages privés reste chiffré.</li>
+<li>Le programme fait passer les messages des autres, jusqu’à 2 000 messages ou 24 Mo, pendant 7 jours au maximum. Il laisse aussi les appareils qui lui sont connectés directement récupérer votre courrier chiffré sur le serveur et vous l’apporter, pendant une heure au maximum à chaque fois. Cette version n’a pas d’option séparée pour ce relais.</li>
+<li>Chaque moyen a sa propre option. Le mode caché met fin aux connexions directes, tout comme l’arrêt de tout envoi et de toute réception.</li>
+<li>Le programme demande au réseau quels serveurs s’y trouvent, avec un numéro aléatoire et sans votre nom. Il n’en rejoint un que lorsque vous le choisissez. Ce serveur reçoit alors votre nom et votre clé publique. Il ne reçoit le type de votre système et la version du programme que s’il tient le registre des appels et des appareils et que vous avez accepté, ou dans un rapport de problème que vous avez accepté d’envoyer.</li>
+<li>Le radar montre les réseaux Wi-Fi et les appareils Bluetooth proches. Le programme ne cherche les réseaux Wi-Fi que lorsque le radar est ouvert, et n’enregistre ni les uns ni les autres.</li>
+</ul>
+<p>Avant d’envoyer une image JPEG, PNG ou WebP, la page la redessine, ce qui écarte les données cachées sur le lieu, l’heure et l’appareil. Tout le reste, comme les images GIF et HEIC, les vidéos et les documents, est envoyé tel quel, avec toutes les données cachées qu’il contient. Pour les images et les vidéos, la page vous le signale avant l’envoi. Le nom du fichier est toujours envoyé.</p>
+<p>Mises à jour : Lockdown Chat demande au serveur auquel il est connecté s’il existe une version plus récente quand il se connecte, puis toutes les demi-heures. La question ne contient ni votre nom, ni votre identité, ni votre version. Rien n’est téléchargé ni installé tant que vous ne le demandez pas, et une mise à jour qui n’est pas signée avec la clé de l’éditeur est refusée.</p>
+<p>Démarrage avec l’ordinateur : sous Windows, le programme se règle pour démarrer à l’ouverture de votre session, dès que vous créez un compte, afin que les messages arrivent même navigateur fermé. Vous pouvez le désactiver dans « Mon compte ».</p>
+<p>Raccourcis : sous Windows, chacun des deux programmes place un raccourci dans le menu Démarrer et un sur le bureau à son premier lancement. Vous pouvez les supprimer, et ils ne reviennent pas.</p>
+<p>Si vous rejoignez un réseau Wi-Fi ou en diffusez un depuis le programme, la partie « Contrôle de l’ordinateur du serveur » ci-dessous s’applique de la même façon.</p>
+<h2>Plusieurs appareils, et réunion de deux comptes</h2>
+<p>Le programme de messagerie pour ordinateur à partir de la version 0.11, l’application Android à partir de la version 0.8 et l’application iPhone à partir de la version 0.4.6 peuvent utiliser un même compte sur plusieurs appareils : un principal et quatre autres au maximum. Il faut pour cela un serveur en version 0.11 ou plus récente, et les deux appareils doivent être sur le même serveur quand vous les reliez.</p>
+<ul>
+<li>Chaque appareil a ses propres clés privées. L’appareil principal signe la liste des autres. Vous reliez un appareil en saisissant un code et des chiffres que les deux appareils affichent, et ils communiquent entre eux par le serveur, de façon chiffrée.</li>
+<li>Un appareil relié peut lire vos nouveaux messages et écrire en votre nom. Ne reliez qu’un appareil qui est à vous. Tous les appareils du compte signalent quand un nouveau est ajouté.</li>
+<li>Les serveurs du réseau et toute personne qui y a un programme gérant plusieurs appareils peuvent apprendre combien d’appareils a votre compte, et leurs clés publiques. En mode caché, seuls votre serveur, vos propres appareils et les personnes à qui vous écrivez reçoivent la liste. Votre serveur voit lesquels de vos appareils sont connectés. Une personne qui vous écrit ou vous appelle peut découvrir lesquels sont joignables.</li>
+<li>Le nom d’un appareil est formé de son système et du nom de l’ordinateur. Pour un téléphone Android, c’est le type de téléphone, et pour un iPhone seulement « iPhone ». Il est transmis chiffré et seulement à vos propres appareils.</li>
+<li>Vos appareils s’informent entre eux, de façon chiffrée, de ce que vous avez envoyé, reçu et lu, des personnes que vous avez acceptées, refusées ou bloquées, de votre nom, de qui peut vous écrire, et de l’activation du mode caché. Vous désactivez le mode caché sur chaque appareil séparément.</li>
+<li>Les anciens messages ne vont à un nouvel appareil que si vous l’autorisez sur l’appareil principal, pour les 30 derniers jours ou pour tout, et seulement pendant les 7 premiers jours après la liaison. Ils voyagent sous forme de fichiers chiffrés par le serveur, et y restent aussi longtemps que les autres fichiers. Un iPhone n’envoie ni ne reçoit d’anciens messages de cette façon.</li>
+<li>Quand vous retirez un appareil, il ne reçoit plus rien de nouveau. S’il est connecté, le programme ou l’application y efface aussi le compte, ses messages et ses fichiers. Sinon, ce qu’il contient y reste jusqu’à ce que quelqu’un l’efface sur place. Rien ne peut atteindre un appareil éteint ou que quelqu’un a modifié.</li>
+</ul>
+<p>Vous pouvez aussi réunir deux de vos comptes en un seul.</p>
+<ul>
+<li>Les deux comptes signent une déclaration. Elle est publique : elle va à tous les serveurs du réseau et aux applications des personnes qui connaissent les comptes. Elle montre que les deux appartiennent à la même personne, même si vous arrêtez l’opération ensuite.</li>
+<li>Elle prend effet après 72 heures au moins. Les serveurs ne comptent que le temps pendant lequel ils fonctionnent : cela peut donc être plus long. D’ici là, vous pouvez l’arrêter depuis l’un ou l’autre compte. Ensuite, c’est irréversible.</li>
+<li>Les gens voient alors une seule personne et une seule conversation. Si l’un des deux comptes était bloqué par quelqu’un, le compte réuni l’est aussi.</li>
+<li>La réunion ne peut pas commencer tant que l’un des deux comptes est en mode caché.</li>
+<li>Un serveur garde la déclaration aussi longtemps qu’il connaît l’un des comptes, et au moins 400 jours après leur réunion, pour que l’ancien ne réapparaisse pas comme une personne distincte.</li>
+</ul>
+<h2>La page de discussion dans un navigateur</h2>
+<p>Cette partie concerne la page qu’un serveur donne aux navigateurs des autres personnes, pas le programme de messagerie décrit plus haut.</p>
+<ul>
+<li>La page vient du serveur par une connexion non chiffrée (http). Une personne qui contrôle le réseau peut voir les messages du salon et les noms, et pourrait modifier la page elle-même, puis prendre vos clés, lire vos messages privés et écrire à votre place.</li>
+<li>Le navigateur attache votre compte à l’adresse du serveur, comme 192.168.1.10. Sur un autre réseau, un ordinateur qui aurait la même adresse pourrait lire le compte et les messages enregistrés dans votre navigateur.</li>
+<li>La page garde vos clés et vos 1 500 derniers messages, y compris les messages vocaux que vous avez reçus, les demandes de message et les mots de passe Wi-Fi partagés dans les discussions privées, dans le stockage du navigateur sans chiffrement supplémentaire. Ne l’utilisez pas sur l’appareil d’une autre personne.</li>
+<li>Elle garde aussi, de la même façon, les demandes d’aide, les propositions d’aide et votre choix de son pour elles.</li>
+<li>« Déplacer mon compte » affiche un texte qui contient vos clés privées et les listes des personnes que vous avez acceptées, refusées ou bloquées, pour que vous puissiez le coller dans la page d’un autre serveur. La page n’envoie ce texte à aucun serveur. Toute personne qui l’obtient peut lire vos messages privés qui lui parviennent et écrire en votre nom : ne l’envoyez donc à personne. Il reste dans le presse-papiers de votre appareil si vous le copiez.</li>
+<li>Avant d’envoyer une image, la page la redessine, ce qui écarte les données cachées sur le lieu, l’heure et l’appareil. Si le navigateur ne peut pas le faire, la page vous demande avant d’envoyer l’image telle quelle. Les vidéos sont envoyées telles quelles, après un avertissement qu’elles peuvent contenir le lieu où elles ont été filmées. Les images GIF et les autres fichiers sont envoyés tels quels, sans avertissement. Le nom du fichier est envoyé aussi.</li>
+<li>Effacer les données du site dans le navigateur y supprime votre identité et vos messages.</li>
+</ul>
+<p>Si le propriétaire du serveur ajoute le mot de passe Wi-Fi au code QR, toute personne qui scanne le code peut le lire.</p>
+<h2>Contrôle de l’ordinateur du serveur</h2>
+<p>Cette partie concerne le propriétaire du serveur. Ces actions n’ont lieu que lorsqu’il les demande sur la page de gestion, sauf la dernière.</p>
+<ul>
+<li>Recherche de réseaux : les résultats apparaissent sur la page de gestion et le programme ne les enregistre pas. Windows peut demander l’autorisation de localisation, car il considère les réseaux proches comme une localisation. Le programme ne lit pas la position de l’ordinateur.</li>
+<li>Rejoindre un réseau : le programme transmet le mot de passe au système d’exploitation, qui peut l’enregistrer. Le programme ne l’enregistre pas.</li>
+<li>Diffuser un réseau : le programme garde son nom et son mot de passe pendant qu’il fonctionne et ne les écrit pas dans sa base de données. Sous Linux, le système les garde jusqu’à l’arrêt du réseau. Ils figurent aussi dans le code QR : toute personne qui le scanne peut donc les lire.</li>
+<li>Le nom et le mot de passe Wi-Fi que le propriétaire saisit dans les réglages du serveur sont différents : ils sont enregistrés dans la base de données du serveur, chiffrée comme décrit plus haut, jusqu’à ce que le propriétaire les retire.</li>
+<li>Garder le serveur en marche : cette option est désactivée au départ. Quand le propriétaire l’active, le programme démarre à l’ouverture de sa session sur l’ordinateur et empêche la mise en veille automatique. La désactiver annule les deux.</li>
+<li>Le serveur enregistre ses propres dernières adresses locales, pour avertir le propriétaire quand l’adresse change.</li>
+</ul>
+<h2>Le verrouillage de la page de gestion</h2>
+<p>Cette partie concerne le propriétaire du serveur. À partir de la version 0.9, il peut verrouiller la page de gestion avec un code PIN ou un mot de passe, et ajouter un contrôle du visage ou de l’empreinte. Le verrouillage est désactivé tant que le propriétaire ne l’active pas. Tout cela reste sur son ordinateur. Rien n’est envoyé aux membres, aux serveurs voisins ni à l’éditeur.</p>
+<ul>
+<li>Le programme n’enregistre pas le code PIN ou le mot de passe lui-même. Il enregistre une valeur calculée à partir de lui, d’où il ne peut pas être lu directement, dans la base de données chiffrée.</li>
+<li>Le contrôle du visage ou de l’empreinte est fait par le système de l’ordinateur. Le programme ne reçoit jamais d’empreinte ni d’image d’un visage. Il n’enregistre qu’une clé publique, son numéro et un compteur. La clé secrète correspondante reste dans le système ou le navigateur, sous le nom du serveur. Certains systèmes et navigateurs peuvent copier ces clés dans le compte du propriétaire chez leur éditeur, selon leurs réglages.</li>
+<li>Le programme enregistre aussi combien d’essais incorrects ont eu lieu depuis le dernier correct, et jusqu’à quand il fait attendre le suivant.</li>
+<li>Pendant que la page est ouverte, le navigateur garde une clé temporaire dans cet onglet. Elle cesse de fonctionner quand la page est verrouillée, quand elle n’a pas été utilisée pendant la durée choisie par le propriétaire, ou quand le programme redémarre.</li>
+<li>Désactiver le verrouillage efface la valeur enregistrée et les clés publiques de la base de données du programme. La clé du système ou du navigateur reste jusqu’à ce que le propriétaire l’y supprime.</li>
+<li>Le code de récupération ouvre la page et désactive le verrouillage : toute personne qui a ce code peut donc le faire sur cet ordinateur. L’éditeur ne peut pas ouvrir le verrouillage.</li>
+<li>Le verrouillage ne couvre que la page de gestion. Le serveur continue de fonctionner pendant que la page est verrouillée. Il n’arrête pas une personne qui utilise le compte du propriétaire sur l’ordinateur et modifie le programme ou ses fichiers.</li>
+</ul>
+<h2>Suppression, et ce qui ne peut pas être supprimé</h2>
+<ul>
+<li>Ce que vous pouvez supprimer dans le programme de messagerie sur un ordinateur est décrit dans sa propre partie ci-dessus.</li>
+<li>Vous pouvez supprimer toute discussion privée de votre téléphone, avec ses fichiers dans l’application. Les copies que vous avez enregistrées sur votre téléphone restent. Cette version n’a pas de bouton pour supprimer seulement les messages du salon.</li>
+<li>Supprimer de votre téléphone ne supprime pas le message du téléphone du destinataire ni des serveurs, et n’arrête pas un message qui n’est pas encore arrivé. Un message ne peut pas être repris une fois envoyé.</li>
+<li>Désinstaller l’application ou effacer ses données supprime de votre téléphone votre identité, vos messages et les fichiers de l’application. Ils ne peuvent pas être récupérés. À partir de la version 0.8 sur Android et de la version 0.4.6 sur iPhone, un code de récupération que vous avez noté auparavant rend le compte, sans les messages.</li>
+<li>Bloquer une personne ne vaut que sur le téléphone ou le navigateur où vous l’avez fait, et sur les appareils reliés au même compte. Un blocage par le propriétaire d’un serveur ne vaut que sur ce serveur, pas dans le reste du quartier.</li>
+<li>L’éditeur ne peut ni supprimer ni récupérer les données de l’application ou des serveurs locaux, car il ne les a pas. L’exception est un rapport de problème parvenu au site, comme décrit plus haut. Ce qui est sur un serveur est supprimé quand sa durée se termine ; pour le reste, demandez au propriétaire du serveur.</li>
+</ul>
+<h2>Les personnes qui font tourner un serveur</h2>
+<p>C’est le propriétaire du serveur, et non l’éditeur, qui décide des données gardées sur son appareil, de la durée de conservation, du registre des appels et des appareils, de la transmission des rapports de problèmes à l’éditeur, et de qui peut rejoindre. Il est responsable de leur protection et du respect des règles de son pays à leur sujet.</p>
+<h2>Code source ouvert et copies modifiées</h2>
+<p>Le code de l’application et du serveur est publié pour que chacun puisse l’examiner : https://github.com/Abdullahsm366/lockdown-chat. Cette politique ne décrit que les versions officielles. Une copie modifiée par quelqu’un d’autre peut se comporter différemment.</p>
+<h2>Modifications et contact</h2>
+<p>Si ce que le programme fait des données change, nous mettrons cette politique à jour avec la nouvelle version. Le texte contenu dans votre copie s’applique à cette copie.</p>
+<p>Contact : contactme@lockdown.chat, ou https://github.com/Abdullahsm366/lockdown-chat/issues (une page publique que tout le monde peut lire : n’y publiez donc pas d’informations privées).</p>
+</main>
+<footer class="foot">© 2026 <bdi>Abdullah sm</bdi> · Code source ouvert, licence <bdi>GPL-3.0</bdi></footer>
+</body>
+</html>

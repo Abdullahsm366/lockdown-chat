@@ -24,7 +24,7 @@ const known = (id) => accepted[id] || !isNew(id);
 const mineOpen = () => Object.entries(help).filter(([, q]) => isMine(q) && !NEED.ended(q.s) && !gone(q));
 const askedLately = () => Object.values(help).some((q) => isMine(q) && (!NEED.ended(q.s) || needTime() - bornAt(q) < 2 * HOUR));
 const helpCount = () => Object.values(help).filter((q) => !isMine(q) && shown(q) && NEED.urgent(q.c) && isOpen(q) && !stale(q)).length;
-const agoOf = (q) => { const m = Math.max(0, Math.round((timeOf(q) - bornAt(q)) / 60000)); return m < 1 ? t("now") : m < 90 ? t("{0} min ago", m) : m < 2880 ? t("{0} h ago", Math.round(m / 60)) : t("{0} days ago", Math.round(m / 1440)); };
+const agoOf = (q) => { const m = Math.max(0, Math.round((timeOf(q) - bornAt(q)) / 60000)); return m < 1 ? t("now") : m < 90 ? tn(m, "{0} min ago", "{0} min ago") : m < 2880 ? tn(Math.round(m / 60), "{0} h ago", "{0} h ago") : tn(Math.round(m / 1440), "{0} day ago", "{0} days ago"); };
 
 function sweepHelp() {
   let n = 0;
@@ -239,7 +239,7 @@ const go = (at, more) => { Object.assign(view, more, { at }); $("help").scrollTo
 function openHelp(key) { current = "help"; view.at = "det"; view.key = key; $("chat").classList.add("open"); closeWifi(); warn(""); draw(); }
 const helpBack = () => go(view.at === "form" ? "pick" : "list");
 
-const copied = (n) => n === 1 ? t("Copied to one computer in the neighbourhood") : n === 2 ? t("Copied to two computers in the neighbourhood") : t("Copied to {0} computers in the neighbourhood", n);
+const copied = (n) => tn(n, "Copied to one computer in the neighbourhood", "Copied to {0} computers in the neighbourhood");
 function status(q) { // what is known, its colour, and what it means
   const own = isMine(q), offers = Object.values(q.offers || {}).filter((o) => !o.off).length;
   if (own && q.st === "refused") return [t("This server refused your request"), "warned", t("It is tried again when this page connects anew. Try another server or the app too.")];
@@ -318,7 +318,8 @@ function drawForm(box) {
   box.append(el("p", "soft", f.c === "medical" ? t("Everyone on the network can read the request, the place and your name. Keep private health details for the chat.") : t("Everyone on the network can read the request, the place and your name. It cannot be taken back.")));
   box.append(button(hidden ? t("Leave hidden mode and publish") : t("Publish now"), urgent ? "ask" : "main big", newNeed));
 }
-const etaText = (n) => n ? t("There in {0} minutes", n) : t("I can help");
+const inMin = (n) => tn(n, "In {0} minute", "In {0} minutes");
+const etaText = (n) => n ? tn(n, "There in {0} minute", "There in {0} minutes") : t("I can help");
 function drawDetail(box) {
   const key = view.key, q = help[key];
   if (!q || gone(q)) { box.append(el("p", "soft", t("This request is no longer listed."))); return; }
@@ -362,7 +363,7 @@ function drawDetail(box) {
   }), button(t("Hide this request for me"), "quiet", () => { q.hid = true; saveHelp(); go("list"); drawPeople(); }));
 }
 function drawEtas() {
-  $("etas").replaceChildren(...chips([[10, t("In {0} minutes", 10)], [30, t("In {0} minutes", 30)], [60, t("In {0} minutes", 60)], [0, t("Not sure")]], view.eta, (v) => { view.eta = v; drawEtas(); }).children);
+  $("etas").replaceChildren(...chips([[10, inMin(10)], [30, inMin(30)], [60, inMin(60)], [0, t("Not sure")]], view.eta, (v) => { view.eta = v; drawEtas(); }).children);
 }
 $("offerSend").onclick = () => { $("offerBox").close(); sendOffer(view.key, true, view.eta, [...NEED.plain($("offerText").value)].slice(0, 200).join("")); };
 $("offerNo").onclick = () => $("offerBox").close();

@@ -53,6 +53,8 @@ open class ScreensTest {
         override fun undoRefusal(id: String) { db.undoRefusal(id); again() }; override fun requestsSeen() { db.lost = 0 }; override fun forgetCalls(id: String?) { db.forgetCalls(id); again() }; override fun openTo(v: OpenTo) { done += "$v" }; override fun hidden(on: Boolean) { done += "hidden $on" }; override fun answerServer(yes: Boolean) { done += "server $yes" }
  override fun send(chat: String, text: String) { sent += "$chat:$text" }; override fun language(l: String) { lang.value = l }
         override fun connect(s: ServerInfo) = onConnect(s)
+        override fun covered() = covered
+        override fun read(chat: String) { seen += chat; db.markRead(chat) }
         override fun link(needs: List<String>, go: (Links) -> Unit) { done += "link ${needs.size}" }
         override fun touchPhones(on: Boolean) { done += "touch $on" }
         override fun sendWifi(chat: String, w: WifiShare) = onWifi(chat, w)
@@ -66,7 +68,7 @@ open class ScreensTest {
     private fun again() { flow.value = flow.value.copy(revision = flow.value.revision + 1) }
     private var onConnect: (ServerInfo) -> Unit = {}
     private var onWifi: (String, WifiShare) -> Unit = { _, _ -> }
-    private val done = ArrayList<String>()
+    private val done = ArrayList<String>(); private val seen = ArrayList<String>(); private var covered = false
 
     private fun start(s: NodeState) { flow.value = s; rule.mainClock.autoAdvance = false; rule.setContent { val l = lang.collectAs(); Localized(l) { LockdownTheme(dark.collectAs()) { Root(flow.collectAs(), l, actions, db, open) } } }; settle() }
     @androidx.compose.runtime.Composable private fun <T> MutableStateFlow<T>.collectAs(): T { return collectAsState().value }
@@ -106,6 +108,19 @@ open class ScreensTest {
     }
     @Test fun chat() { start(state()); open.value = maryam.id; shot("20-chat"); rule.onNode(hasSetTextAction()).performTextInput(say("Hi")); settle(); rule.onNodeWithContentDescription(r(R.string.send)).performClick(); settle()
         assertEquals(listOf("${maryam.id}:${say("Hi")}"), sent); tap(r(R.string.st_server)); shot("21-where") }
+    /** A chat left open behind another app is not being read, so what comes then stays unread and keeps its notice. */
+    @Test fun readOnlyOnScreen() {
+        fun come(k: String, chat: String) { db.addMessage(ChatMessage(k, chat, maryam.id, false, say("Hi"), now, Status.DELIVERED, "server")); again(); settle() }
+        for (chat in listOf(maryam.id, ROOM_CHAT)) {
+            if (chat == maryam.id) { start(state()); open.value = chat; settle() } else { rule.onNodeWithContentDescription(r(R.string.back)).performClick(); settle(); tap(r(R.string.tab_chats)); tap(r(R.string.room_title)) }
+            assertEquals(0, db.unread(chat))
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); seen.clear()
+            come("away-$chat", chat); assertEquals(1, db.unread(chat)); assertEquals(emptyList<String>(), seen)
+            rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED); settle(); assertEquals(0, db.unread(chat))
+            come("here-$chat", chat); assertEquals(0, db.unread(chat))
+            covered = true; come("locked-$chat", chat); assertEquals(1, db.unread(chat)); covered = false; settle(); assertEquals(0, db.unread(chat))
+        }
+    }
     @Test fun lists() { start(state()); tap(r(R.string.tab_chats)); shot("30-chats"); tap(r(R.string.room_title)); shot("31-room") }
     /** The list of chats shows the last message of each: every kind of message must be shown there. */
     @Test fun lastMessageOfEveryKind() {

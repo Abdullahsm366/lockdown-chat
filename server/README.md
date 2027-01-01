@@ -142,8 +142,8 @@ go test ./...
 - Browser crypto, only if you change it: `cd webcrypto && npm ci && npm run build`. `go test` compares it with the Go code.
 - The link with the Android app's own code: see `dev/kotlin-link`.
 - Protocol: `docs/PROTOCOL.md`.
-- Languages: this version is in English. To add a language, add one file `web/lang/<code>.json` such as `web/lang/fr.json` and build again:
-  `{"name": "Français", "dir": "ltr", "text": {"Join": "Rejoindre"}}`. Use `"dir": "rtl"` for right-to-left languages. The keys are the English texts of the pages, and a missing one stays in English. Translated legal pages go in `web/legal/<code>/`.
+- Languages: the pages open in the language of the browser, and a menu changes it. To add a language, add one file `web/lang/<code>.json` such as `web/lang/es.json` and build again:
+  `{"name": "Español", "dir": "ltr", "text": {"Join": "Entrar"}}`. Use `"dir": "rtl"` for right-to-left languages. The keys are the English texts of the pages, and a missing one stays in English. A text with a count has one key for each plural form of the language, such as `"{0} people|one"` and `"{0} people|other"`, with the names that `Intl.PluralRules` uses. `go test -run TestLanguage .` lists what a file lacks. Translated legal pages go in `web/legal/<code>/`.
 
 ## Updates
 

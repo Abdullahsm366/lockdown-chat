@@ -158,6 +158,11 @@ class Node(private val ctx: Context) {
     private var radar = false
     @Volatile var openChat: String? = null
     @Volatile var foreground = false
+    private val guard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+    /** Whether a lock, the app's or the phone's, hides the pages. */
+    val covered get() = gate?.view?.locked == true || guard?.isKeyguardLocked == true
+    /** Whether the person has this chat before their eyes, so that no notice is needed. */
+    private fun watched(chat: String) = foreground && openChat == chat && !covered
     /** Null until the store is open. */
     @Volatile var gate: Gate? = null; private set
 
@@ -253,7 +258,7 @@ class Node(private val ctx: Context) {
             override fun inCall() = calls.view != null
             override fun soundTaken() = this@Node.soundTaken()
             override fun hushed() = gate?.hushed == true
-            override fun notify(m: ChatMessage) { if (!(foreground && openChat == m.chatId)) Notices.message(ctx, m, this@Node.db.card(m.senderId)?.name) }
+            override fun notify(m: ChatMessage) { if (!watched(m.chatId)) Notices.message(ctx, m, this@Node.db.card(m.senderId)?.name) }
             override fun touch() = this@Node.touch()
             override fun micFailed() { problem = R.string.e_mic }
             override fun buzz() = this@Node.buzz()
@@ -318,7 +323,7 @@ class Node(private val ctx: Context) {
     private fun arrived(m: ChatMessage) {
         touch()
         FileNote.fromText(m.text)?.let { if (m.chatId != ROOM_CHAT && (if (it.phone) mayTake(it, m.senderId) else it.isPicture && it.size <= AUTO && db.isAccepted(m.senderId))) files.fetch(it, m.senderId) }
-        if (m.chatId != ROOM_CHAT && !(foreground && openChat == m.chatId)) Notices.message(ctx, m, nameOf(m.senderId))
+        if (m.chatId != ROOM_CHAT && !watched(m.chatId)) Notices.message(ctx, m, nameOf(m.senderId))
     }
 
     private fun rotateKeys() {
