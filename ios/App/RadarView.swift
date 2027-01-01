@@ -118,7 +118,7 @@ struct RadarView: View {
 
     private func chip(_ i: Int, _ t: String) -> some View {
         Button { filter = i } label: {
-            Text(verbatim: "\(tr(t)) \(list(i).count)").font(.strong).foregroundStyle(filter == i ? Color(.bg) : Color(.ink))
+            Text(verbatim: "\(tr(t)) \(list(i).count)").font(.strong).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(filter == i ? Color(.bg) : Color(.ink))
                 .padding(.horizontal, 16).frame(minHeight: 44).background(filter == i ? Color(.ink) : Color(.surfaceRaised), in: .capsule)
         }.buttonStyle(.plain).accessibilityAddTraits(filter == i ? .isSelected : [])
     }

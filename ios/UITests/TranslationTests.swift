@@ -17,13 +17,19 @@ final class TranslationTests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60))
         let names = (0..<tabs.count).map { tabs.element(boundBy: $0).label }
         for english in ["Chats", "Requests", "Settings"] { XCTAssertFalse(names.contains { $0.hasPrefix(english) }, "\(language): \(names)") }
+        func back() { app.navigationBars.buttons.firstMatch.tap() }
         for i in 0..<tabs.count { tabs.element(boundBy: i).tap(); shot("\(language)-tab\(i + 1)") }
+        tabs.element(boundBy: 1).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS 'Nora'")).firstMatch.tap(); shot("\(language)-chat"); back()
+        tabs.element(boundBy: 2).tap(); app.buttons["askHelp"].tap(); shot("\(language)-help-pick")
+        app.buttons["pick.rescue"].tap(); shot("\(language)-help-form"); back()
+        if app.buttons["pick.rescue"].exists { back() }
+        tabs.element(boundBy: tabs.count - 1).tap()
         // The settings are open now
         app.swipeUp(); shot("\(language)-settings-2"); app.swipeUp(); shot("\(language)-settings-3")
         for _ in 0..<4 where !app.buttons["language"].isHittable { app.swipeDown() }
         XCTAssertTrue(app.buttons["language"].exists)
-        for (id, name) in [("devices", "devices"), ("lock", "lock"), ("reports", "reports")] {
-            for _ in 0..<4 where !app.buttons[id].isHittable { app.swipeUp() }
+        for (id, name) in [("devices", "devices"), ("lock", "lock"), ("tech", "tech"), ("privacy", "privacy"), ("reports", "reports")] {
+            for _ in 0..<6 where !app.buttons[id].isHittable { app.swipeUp() }
             for _ in 0..<6 where !app.buttons[id].isHittable { app.swipeDown() }
             guard app.buttons[id].isHittable else { XCTFail("\(language): \(id)"); continue }
             app.buttons[id].tap(); shot("\(language)-\(name)")

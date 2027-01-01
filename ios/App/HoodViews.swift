@@ -198,12 +198,12 @@ struct SettingsView: View {
                 Switcher(title: tr("relay"), sub: tr("relay_b"), on: Binding(get: { s.relay }, set: { m.node.setRelay($0) }))
                 if !s.autoPlay.isEmpty { Switcher(title: tr("ptt_mute"), sub: tr("ptt_mute_b"), on: Binding(get: { s.voiceMuted }, set: { m.node.muteVoice($0) })) }
                 if s.carrying > 0 { Text(tr("carrying", String(s.carrying))).font(.small).foregroundStyle(Color(.inkSoft)) }
-                Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
+                Text(tr("background_note")).font(.second).foregroundStyle(Color(.inkSoft)).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.surfaceRaised), in: .rect(cornerRadius: 12))
                 if Bundle.main.localizations.filter({ $0 != "Base" }).count > 1 {
-                    Button("\(tr("language")): \(appLocale.localizedString(forIdentifier: appLocale.language.minimalIdentifier) ?? "")", action: openSettings).buttonStyle(QuietButton()).accessibilityIdentifier("language").accessibilityHint(tr("language_b"))
+                    Button(tr("language", appLocale.localizedString(forIdentifier: appLocale.language.minimalIdentifier) ?? ""), action: openSettings).buttonStyle(QuietButton()).accessibilityIdentifier("language").accessibilityHint(tr("language_b"))
                 }
-                Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton())
-                Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton())
+                Button(tr("your_tech")) { m.path.append(.tech) }.buttonStyle(QuietButton()).accessibilityIdentifier("tech")
+                Button(tr("privacy")) { m.path.append(.legal("privacy")) }.buttonStyle(QuietButton()).accessibilityIdentifier("privacy")
                 Button(tr("terms")) { m.path.append(.legal("terms")) }.buttonStyle(QuietButton())
                 Button(tr("licenses")) { m.path.append(.licenses) }.buttonStyle(QuietButton())
                 Button(tr("reports")) { m.path.append(.reports) }.buttonStyle(QuietButton()).accessibilityIdentifier("reports")
@@ -220,7 +220,7 @@ struct TechView: View {
     private var s: NodeState { m.state }
     /// Exactly these ways, and the others off.
     private func use(server: Bool = false, bluetooth: Bool = false, wifi: Bool = false) { m.node.setServers(server); m.node.setNear(ble: bluetooth, wifi: wifi) }
-    private func names(_ ids: Set<String>) -> String { ids.isEmpty ? tr("way_nobody") : tr("way_now", ids.compactMap { s.names[$0] }.sorted().joined(separator: ", ")) }
+    private func names(_ ids: Set<String>) -> String { ids.isEmpty ? tr("way_nobody") : tr("way_now", ids.compactMap { s.names[$0] }.sorted().formatted(.list(type: .and, width: .narrow).locale(appLocale))) }
 
     var body: some View {
         let near = s.visible && !s.stealth, server = !s.serversOff, bluetooth = near && s.bluetoothOn, wifi = near && s.wifiOn

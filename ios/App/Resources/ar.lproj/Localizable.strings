@@ -15,7 +15,7 @@
 "blocked_hint" = "حظرت هذا الشخص";
 "bluetooth" = "بلوتوث";
 "busy" = "في مكالمة أخرى";
-"by_line" = "Lockdown Chat من %1$@";
+"by_line" = "\U200FLockdown Chat من %1$@";
 "call" = "اتصل";
 "call_again" = "اتصل مجدداً";
 "call_direct" = "مباشرة عبر الواي فاي، بلا كمبيوتر";
@@ -674,5 +674,6 @@
 "rep_see" = "اعرض";
 "rep_draft_now" = "يمكن الآن إرسال تقريرك إلى «%@».";
 "close" = "إغلاق";
-"language" = "اللغة";
+"language" = "اللغة: %@";
+"help_head" = "%1$@، %2$@";
 "language_b" = "يفتح صفحة هذا التطبيق في إعدادات الجوال.";

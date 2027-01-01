@@ -474,7 +474,7 @@
 "who_ask_b" = "Le premier message d’une nouvelle personne attend sous forme de demande. Ses appels ne sonnent pas tant que vous n’avez pas accepté.";
 "who_everyone" = "Tout le monde";
 "who_everyone_b" = "Toute personne sur le réseau ou près de vous peut vous écrire et vous appeler.";
-"who_nobody" = "Personne de nouveau";
+"who_nobody" = "Personne";
 "who_nobody_b" = "Seules les personnes que vous avez déjà acceptées peuvent vous joindre.";
 "who_title" = "Qui peut m’écrire ?";
 "way_b" = "Choisissez les moyens qu’utilise votre téléphone. Un moyen désactivé n’envoie, ne reçoit et ne cherche rien. Votre choix est conservé.";
@@ -674,5 +674,6 @@
 "rep_see" = "Voir";
 "rep_draft_now" = "Votre rapport peut aller à « %@ » maintenant.";
 "close" = "Fermer";
-"language" = "Langue";
+"language" = "Langue : %@";
+"help_head" = "%1$@, %2$@";
 "language_b" = "Ouvre la page de cette application dans les réglages du téléphone.";

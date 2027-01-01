@@ -674,5 +674,6 @@
 "rep_see" = "See";
 "rep_draft_now" = "Your report can go to “%@” now.";
 "close" = "Close";
-"language" = "Language";
+"language" = "Language: %@";
+"help_head" = "%1$@, %2$@";
 "language_b" = "Opens the page of this app in the phone’s settings.";
