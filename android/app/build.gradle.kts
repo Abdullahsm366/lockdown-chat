@@ -14,8 +14,8 @@ android {
         applicationId = "chat.lockdown.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.8.0"
+        versionCode = 11
+        versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // A build takes updates of its own edition only, so a local one is never replaced by the published one
         buildConfigField("String", "EDITION", if (languages.size > 1) "\"local\"" else "\"public\"")

@@ -10,7 +10,6 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import chat.lockdown.core.*
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +51,7 @@ class PttMic(private val began: () -> Unit, private val frame: (ByteArray) -> Un
                 }
             } finally { mic.release(); echo?.release(); encoder?.close(); tone?.release() }
             true
-        } catch (e: Exception) { Log.w("lockdown", "push to talk", e); false }
+        } catch (e: Exception) { Faults.note("ptt.record", "push to talk", e); false }
         done(packets.toList(), ok)
     }
 
@@ -79,7 +78,7 @@ class PttPlayer(private val ctx: Context, private val done: (PttQueue, Boolean) 
             val ok = try {
                 // Android 17 refuses this, without any error later, when the app may not sound from the background
                 manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED && run(q)
-            } catch (e: Exception) { if (mine()) Log.w("lockdown", "push to talk player", e); false }
+            } catch (e: Exception) { if (mine()) Faults.note("ptt.play", "push to talk player", e); false }
             finally { manager.abandonAudioFocusRequest(focus); awake.release() }
             if (mine()) done(q, ok)
         }

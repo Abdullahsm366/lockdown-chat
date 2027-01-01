@@ -4,7 +4,7 @@
   "intro": [
    {
     "type": "p",
-    "text": "This policy describes what the Lockdown Chat app for Android (version 0.8) and iPhone (version 0.4), the local server program Lockdown Server (version 0.12), the messaging program Lockdown Chat for Windows (version 0.12) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
+    "text": "This policy describes what the Lockdown Chat app for Android (version 0.9) and iPhone (version 0.4), the local server program Lockdown Server (version 0.13), the messaging program Lockdown Chat for Windows (version 0.13) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published."
    }
   ],
   "sections": [
@@ -13,7 +13,7 @@
     "blocks": [
      {
       "type": "li",
-      "text": "The app and the local server send the publisher nothing: not your messages, your name or your contacts. They use no publisher server, no advertising and no tracking."
+      "text": "The app and the local server never send the publisher your messages, your name or your contacts. There is no advertising and no tracking. The one thing that can reach the publisher is a report about a problem in the program, with the model and system of the device, and only if you agree to send it and the server owner lets it through."
      },
      {
       "type": "li",
@@ -46,7 +46,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The app asks for no phone number, email or password, and sends us no data. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The two programs for computers, Lockdown Server and Lockdown Chat, send us nothing either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
+      "text": "The app asks for no phone number, email or password, and sends us no data except the problem reports described below, if you agree to them. It connects to the local servers you choose, to other servers of the same neighborhood network when you move between them, and over Bluetooth to nearby phones with the app and to neighborhood computers you agree to join. On Android it also connects to devices with the app on the same Wi-Fi, and in the extra ways that you turn on, and on iPhone to phones with the app on the same Wi-Fi. The two programs for computers, Lockdown Server and Lockdown Chat, send us nothing else either. If you write to us yourself, we receive what you wrote and, if you write by email, your email address. Email is not protected by the app's encryption and passes through email providers."
      },
      {
       "type": "p",
@@ -123,7 +123,7 @@
      },
      {
       "type": "p",
-      "text": "From version 0.8 the Android app can show you a recovery code of 56 characters. It is your account: whoever has it can write in your name and open private messages that reach them, on another device. The app makes the code from your key when it shows it. It does not store the written code or send it to anyone. The code brings back your account, not your messages. What applies on an iPhone is in its own section below."
+      "text": "From version 0.8 the Android app can show you a recovery code of 56 characters. It is your account: whoever has it can write in your name and open private messages that reach them, on another device. The app makes the code from your key when it shows it. It does not store the written code or send it to anyone. Only the main device shows it, and it does not open the lock of the app. The code brings back your account, not your messages. What applies on an iPhone is in its own section below."
      },
      {
       "type": "p",
@@ -462,12 +462,16 @@
       "text": "Security log: 30 days, on every server. It shows its owner who joined, who was blocked and unblocked, refused logins and refused computers with the network address (IP) they came from, linked computers, changed rules, updates, and help requests that the owner hid or showed again, with their type and the name of the person who asked. It shows when the devices of a person changed and when two accounts are being joined, with the name. It also shows changes to the lock of the control page, and wrong attempts to open it, without what was typed. It is not copied to neighboring servers. The owner can erase it at any time, and a line then says that it was erased."
      },
      {
+      "type": "li",
+      "text": "Problem reports: up to 90 days, at most 500 of them, as described below, without who sent them. They are not copied to neighboring servers."
+     },
+     {
       "type": "p",
       "text": "The server owner can make the 7-day period shorter or longer. When it ends, the program deletes the data from its database, but traces may remain on the disk until they are overwritten."
      },
      {
       "type": "p",
-      "text": "The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address only in the security log, when a login or a computer is refused, and in the record described below."
+      "text": "The server owner sees members' names, who is connected and when they were last seen. The program uses your device's network address to connect and to prevent flooding. It stores the address in the security log, when a login or a computer is refused, and in the record described below. An address can also appear in the technical log, as part of an error."
      },
      {
       "type": "p",
@@ -475,7 +479,7 @@
      },
      {
       "type": "p",
-      "text": "Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, a technical log file that starts anew each time the program starts, and small files that say how the program works, one of them with the place of the program on the computer. That place may contain the name of your Windows account. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD."
+      "text": "Not encrypted are the number and size of entries, the size of uploaded files, whose content the sender encrypted, technical log files of the last five times the program ran, each deleted at the latest about 30 days after its last entry, and small files that say how the program works, one of them with the place of the program on the computer. That place may contain the name of your Windows account. The technical log stays on the computer. It holds errors, which may contain network addresses, parts of the identity numbers of servers, and names of folders. When a server is updated from a version before 0.7, the old unencrypted data stays for about 10 minutes and is then overwritten and deleted. Parts of it can survive on an SSD."
      }
     ]
    },
@@ -500,7 +504,7 @@
      },
      {
       "type": "li",
-      "text": "Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version."
+      "text": "Before you join such a server, or when its owner turns the record on, the app tells you and you choose whether to go on. If you do not agree, you are not connected to that server. Only if you agree does the app send your device's model, system and app version for this record. A problem report also names them, but you decide about it separately, and the server does not store who sent it."
      },
      {
       "type": "li",
@@ -749,6 +753,87 @@
     ]
    },
    {
+    "heading": "Problem reports",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "This part applies to versions whose settings have a part called \"Problem reports\". Earlier versions send no reports. The chat page that a server opens in a browser sends none either."
+     },
+     {
+      "type": "p",
+      "text": "What is recorded: when something in the program fails or it closes by itself, it writes this down on your device. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent. On Android, the text of an error may also stay for a while in the phone's own system log, which ordinary apps cannot read. The app does not send it either."
+     },
+     {
+      "type": "p",
+      "text": "What a report contains:"
+     },
+     {
+      "type": "li",
+      "text": "The problem: its day without the time, its kind, a code from a fixed list, a number, how often it happened, and the places in the program's code where it happened."
+     },
+     {
+      "type": "li",
+      "text": "The app and its version, the maker and model of the device, its type of processor, and the name and version of the system."
+     },
+     {
+      "type": "li",
+      "text": "A random number, new for each report and not made from your device or account."
+     },
+     {
+      "type": "li",
+      "text": "A note, only if you type one. It goes as you wrote it, so do not write names, addresses or anything private in it."
+     },
+     {
+      "type": "p",
+      "text": "The program does not put into a report your messages, file names, the names of people, servers, networks or devices, identities, keys, join codes, network addresses, your place, your phone number or the technical log."
+     },
+     {
+      "type": "p",
+      "text": "When it is sent:"
+     },
+     {
+      "type": "li",
+      "text": "At first the program asks. You see the exact content on the screen, and nothing goes until you press Send."
+     },
+     {
+      "type": "li",
+      "text": "You can turn on automatic sending yourself. Then at most one report a day goes without showing you each one, and without a note. You can also choose not to send. Then a report goes only if you make and send one yourself."
+     },
+     {
+      "type": "li",
+      "text": "It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it. It then stays on your device, encrypted, until you send or delete it, on Android for 30 days at most, and the program asks you again before it goes."
+     },
+     {
+      "type": "li",
+      "text": "Choosing not to send deletes the reports that wait or are saved. Nothing goes while you have stopped all sending and receiving."
+     },
+     {
+      "type": "li",
+      "text": "After sending, your device keeps the number of the report, the day and the server for 90 days, so that you can ask for its deletion."
+     },
+     {
+      "type": "p",
+      "text": "Who can read it:"
+     },
+     {
+      "type": "li",
+      "text": "The owner of that server. The server keeps the report encrypted for up to 90 days, less if the space for reports is full, with the day it came. It does not store who sent it or from which address. To limit repeated sending, it counts each person's reports for a day in its working memory only. In a small home the model of the device may still show whose it is, and so may your note. The report is not copied to neighboring servers."
+     },
+     {
+      "type": "li",
+      "text": "The publisher, only if the server owner has turned on sending to lockdown.chat and you left the switch for the website on. Only the publisher can open the reports there. They are not shown to the public. The website keeps them for 90 days, less if their space is full. It deletes older ones the next time something is sent to it or the publisher opens the page for them. The recovery history of its database at Cloudflare keeps them for up to 30 days more."
+     },
+     {
+      "type": "p",
+      "text": "For the server owner: sending to lockdown.chat is off until you turn it on. It is the only time the server program contacts the internet by itself. Then your internet provider can see that your home contacts lockdown.chat. lockdown.chat and Cloudflare, which carries the website, see the internet address of your home, and Cloudflare could read the reports. The website does not store that address with the report. To limit repeated sending, it keeps codes derived from the address, apart from the report. They change every day. The server also makes reports about its own problems, with the model and system of the computer, and you make the same choice for them. They are saved in the same list on your computer and go to the website only while sending is on."
+     },
+     {
+      "type": "p",
+      "text": "A report cannot be taken back once sent. The publisher cannot tell which report is yours. You can write to the publisher with its number, which the program shows, and ask to have it deleted from the website. On a server, its owner can delete it."
+     }
+    ]
+   },
+   {
     "heading": "Updates",
     "blocks": [
      {
@@ -818,7 +903,7 @@
      },
      {
       "type": "li",
-      "text": "Lock of the phone: before the app shows the recovery code, it asks for its own lock or, if that is off, for the lock of the phone. The app learns only whether the check succeeded."
+      "text": "Lock of the phone: before the app shows the recovery code, links a device or joins accounts, it asks for its own lock or, if that is off, for the lock of the phone. The app learns only whether the check succeeded. If both locks are off, it does not show the code, but links and joins without asking."
      },
      {
       "type": "li",
@@ -990,7 +1075,7 @@
      },
      {
       "type": "li",
-      "text": "Not encrypted are a few small files: what this computer is used for, where the program is on the computer, how the browser reaches the program, a technical log that starts anew each time the program starts, and update files. They hold no messages and nothing about your account, but the place of the program may contain the name of your Windows account."
+      "text": "Not encrypted are a few small files: what this computer is used for, where the program is on the computer, how the browser reaches the program, technical logs of the last five times the program ran, each deleted at the latest about 30 days after its last entry, and update files. They hold no messages and not your name in Lockdown Chat. The place of the program may contain the name of your Windows account, and the technical logs hold errors, which may contain network addresses, parts of the identity numbers of servers, and names of folders. The logs stay on the computer."
      },
      {
       "type": "li",
@@ -1070,7 +1155,7 @@
      },
      {
       "type": "li",
-      "text": "The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed."
+      "text": "The program asks the network which servers are there, with a random number and not your name. It joins one only when you choose it. That server then gets your name and public key. It gets the type of your system and the version of the program only if it keeps the record of calls and devices and you agreed, or in a problem report that you agreed to send."
      },
      {
       "type": "li",
@@ -1295,7 +1380,7 @@
      },
      {
       "type": "li",
-      "text": "The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. What is on a server is deleted when its period ends; for anything else, ask the server owner."
+      "text": "The publisher cannot delete or recover the data in the app or on local servers because the publisher does not have it. The exception is a problem report that reached the website, as described above. What is on a server is deleted when its period ends; for anything else, ask the server owner."
      }
     ]
    },
@@ -1304,7 +1389,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, and who can join. They are responsible for protecting it and for complying with their country's rules about it."
+      "text": "The server owner, not the publisher, controls the data kept on their device, how long it is kept, whether to record calls and devices, whether problem reports go on to the publisher, and who can join. They are responsible for protecting it and for complying with their country's rules about it."
      }
     ]
    },
@@ -1346,7 +1431,7 @@
     "blocks": [
      {
       "type": "p",
-      "text": "A tool for communication between nearby devices over Wi-Fi and Bluetooth, without internet. The publisher does not run any network or server, does not see what is sent on them, and cannot stop them or delete their content. Each network is run by the people who operate its devices."
+      "text": "A tool for communication between nearby devices over Wi-Fi and Bluetooth, without internet. The publisher does not run any of these networks or servers, does not see what is sent on them, and cannot stop them or delete their content. Each network is run by the people who operate its devices."
      }
     ]
    },
@@ -1486,6 +1571,10 @@
      {
       "type": "li",
       "text": "A request may be false, late or already over, and an offer of help may not be kept. The publisher does not check either. Look after your own safety before you go to help someone."
+     },
+     {
+      "type": "li",
+      "text": "A problem report is not a call for help. Nobody may read it for days, and it may never be read."
      },
      {
       "type": "li",

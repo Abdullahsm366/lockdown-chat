@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 class App : Application() {
+    override fun onCreate() { Faults.begin(this); super.onCreate() }
     val node by lazy { Node(this) }
 }
 
@@ -78,6 +79,7 @@ data class NodeState(
     val sealed: Boolean = true,
     /** The phone lost the key of the store, so nothing in it can be read any more. */
     val broken: Boolean = false,
+    val problems: ProblemsView = ProblemsView(),
 ) {
     /** At least one way to connect is turned on. */
     val anyWay get() = serverOn || visible && !hidden || !hidden && (links.ways.any { it.wanted } || links.slow.isNotEmpty() || links.hotspot == chat.lockdown.links.radio.CarrierState.ON)
@@ -124,6 +126,8 @@ class Node(private val ctx: Context) {
     private var recorder: VoiceRecorder? = null
     private lateinit var desk: PttDesk
     private lateinit var devices: DeviceDesk
+    /** Reports about errors of the app. Null in a test without a journal. */
+    private var reports: Reports? = null
     private var recording: String? = null
     private var recordingSince = 0L
 
@@ -160,7 +164,7 @@ class Node(private val ctx: Context) {
     init { post { try { boot() } catch (e: Exception) {
         // Anything else may pass, and starting again with nothing would lose what is there
         if (e !is Vault.Lost && e !is java.security.KeyException && e !is javax.crypto.AEADBadTagException) throw e
-        android.util.Log.e("lockdown", "the store cannot be opened", e); _state.update { it.copy(broken = true) }
+        Faults.note("store.open", "the store cannot be opened", e); _state.update { it.copy(broken = true) }
     } } }
     /** Deletes what cannot be read any more and closes the app, which then starts as new. */
     fun startOver() = post { vault.startOver(); android.os.Process.killProcess(android.os.Process.myPid()) }
@@ -201,6 +205,7 @@ class Node(private val ctx: Context) {
         val mine = db.files(mine = true)
         db.files().let { all -> files.sweep(all.map { it.blob }.toSet()); sealing.execute { files.shelf.upgrade(all, mine) } }
         engine = Engine(me, db, ::now, ::arrived)
+        Faults.journal?.let { j -> reports = Reports(j, Faults.maker, { db[it] }, { k, v -> db[k] = v }, ::clock); j.onChange = { post(::publish) } }
         devices = DeviceDesk(ctx, object : DeviceDesk.Host {
             override val db = this@Node.db; override val me = this@Node.me; override val engine = this@Node.engine
             override fun myCard() = if (::card.isInitialized) card else null
@@ -305,7 +310,7 @@ class Node(private val ctx: Context) {
         kotlin.concurrent.thread { gear.look(); canRecord = VoiceEncoder.available; post(::publish) }
     }
 
-    private fun housekeeping() { later(3_600_000) { if (packing.isEmpty()) clearOpen(3_600_000); if (clock() > BORN) { db.cleanup(clock()); engine.help.clean() }; rotateKeys(); updater.check(); housekeeping() } }
+    private fun housekeeping() { later(3_600_000) { if (packing.isEmpty()) clearOpen(3_600_000); if (clock() > BORN) { db.cleanup(clock()); engine.help.clean() }; rotateKeys(); updater.check(); sendReports(); housekeeping() } }
 
     private fun lookAfterDevices() { if (::card.isInitialized) { devices.stay(); devices.sweep() }; later(600_000) { lookAfterDevices() } }
 
@@ -719,7 +724,7 @@ class Node(private val ctx: Context) {
                 phase = ServerPhase.ONLINE; problem = null; attempts = 0; nextServer = 0
                 maxFile = (client?.maxBlob ?: 0) - 16; files.next()
                 updater.server(client?.releases)
-                devices.online(); touch()
+                devices.online(); sendReports(); touch()
             }
             override fun onPresence(online: Set<String>) { this@Node.online = online.map(::person).filterNot(engine.family::isMine).toSet(); touch() }
             override fun agreed(serverId: String, name: String, r: Record): Boolean = agreement(serverId)?.covers(r) == true ||
@@ -731,6 +736,7 @@ class Node(private val ctx: Context) {
             }
             override fun mayShow(serverId: String, name: String) = db["show:$serverId"] == "1" || false.also { serverAsk = ServerAsk(s.copy(serverId = serverId), name, null) }
             override fun onServerTime(ms: Long) = setGap(ms)
+            override fun onReport(id: String, code: String?) { reports?.answered(id, code); publish() }
             override fun onReach(envKey: String, servers: Int) = engine.reach(envKey, servers)
             override fun onRedated(ms: Long) { redated = ms; problem = null; publish() }
             override fun onArea(servers: List<AreaServer>, known: Int) {
@@ -743,7 +749,7 @@ class Node(private val ctx: Context) {
             override fun onPath(to: String, links: List<PathLink>) = calls.onPath(to, links)
             override fun onNotice(code: String) { problem = explain(code) ?: problem; publish() }
             override fun onClosed(code: String?, retry: Boolean) {
-                updater.server(null)
+                updater.server(null); reports?.closed()
                 client = null; online = emptySet(); area = emptyList(); areaKnown = 0
                 if (code == "closed_by_app") return
                 if (code == "record" || code == "no_hide") Notices.serverAsk(ctx)
@@ -757,6 +763,21 @@ class Node(private val ctx: Context) {
         }, net.socketFactory, hidden, device, hurry = calls.view != null).also { it.connect() }
         publish()
     }
+
+    // ---- Reports about errors ----
+
+    /** Only to the server this phone is connected to, never over any other way. */
+    private fun sendReports() { reports?.go(client.takeIf { phase == ServerPhase.ONLINE }) }
+    /** The connected server, if it takes reports. */
+    private fun recipient() = client?.takeIf { phase == ServerPhase.ONLINE && it.reports != null }?.let { Recipient(it.id, current?.name.orEmpty()) }
+    /** Another server may have taken the place of the one on the screen. Then nothing is turned on. */
+    fun setReporting(m: Reporting, to: Recipient?) = post { if (m != Reporting.AUTO || to != null && to.id == recipient()?.id) reports?.setMode(m, to); sendReports(); publish() }
+    fun draftSeen(id: String) = post { reports?.asked(id); publish() }
+    fun setReportSite(on: Boolean) = post { reports?.site = on; publish() }
+    /** What a report would hold now. Whoever looks at it has been asked. */
+    fun draftReport(done: (String) -> Unit) = post { reports?.let { r -> done(r.draft().toString()); Faults.journal?.asked() } }
+    fun keepReport(draft: String, note: String, site: Boolean, to: Recipient?) = post { reports?.keep(org.json.JSONObject(draft), note, site, to); sendReports(); publish() }
+    fun dropReport(draft: String) = post { reports?.drop(org.json.JSONObject(draft)); publish() }
 
     // ---- Servers that need an answer ----
 
@@ -778,7 +799,7 @@ class Node(private val ctx: Context) {
     }
 
     private fun save(s: ServerInfo) = db.putServer(s, now())
-    private fun dropServer() { updater.server(null); client?.close(); client = null; online = emptySet(); area = emptyList(); areaKnown = 0; phase = if (paused || !serverOn) ServerPhase.OFF else if (phase == ServerPhase.NONE) phase else ServerPhase.SEARCHING }
+    private fun dropServer() { updater.server(null); reports?.closed(); client?.close(); client = null; online = emptySet(); area = emptyList(); areaKnown = 0; phase = if (paused || !serverOn) ServerPhase.OFF else if (phase == ServerPhase.NONE) phase else ServerPhase.SEARCHING }
 
     private fun explain(code: String?): Int? = when (code) {
         "unreachable", "timeout" -> R.string.e_unreach
@@ -846,7 +867,7 @@ class Node(private val ctx: Context) {
                 wifiListAllowed = granted(Manifest.permission.ACCESS_FINE_LOCATION), locationOn = WifiScanner.locationOn(ctx),
                 talk = desk.state, canCall = gear.best != null, canRecord = canRecord, recording = recording, recordingSince = recordingSince, call = calls.view, ended = ended, callSince = gear.since, muted = gear.muted, speaker = gear.speaker,
                 openTo = db.openTo, hidden = hidden, help = helpView(), serverAsk = serverAsk, record = client?.record.takeIf { phase == ServerPhase.ONLINE }, sealed = vault.sealed,
-                invite = invite, update = updater.view, relay = engine.relay, keepDays = db["keepDays"]?.toInt() ?: 7,
+                invite = invite, update = updater.view, problems = reports?.let { ProblemsView(it.mode, it.site, Faults.journal?.fresh == true, recipient(), client?.reports == true, it.auto, it.kept, it.sent) } ?: ProblemsView(), relay = engine.relay, keepDays = db["keepDays"]?.toInt() ?: 7,
                 blips = if (radar && !paused) blips(peers, near) else emptyList(),
             )
         }

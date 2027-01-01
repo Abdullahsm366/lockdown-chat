@@ -873,4 +873,40 @@
     <string name="own_ask_b">Whoever holds the unlocked phone could otherwise take over your account.</string>
     <string name="own_go">Confirm</string>
     <!-- /devices -->
+    <!-- problem reports -->
+    <string name="rep_title">Problem reports</string>
+    <string name="rep_go">Report a problem</string>
+    <string name="rep_sign">The app closed by itself. Report it?</string>
+    <string name="rep_what">A report holds the error, the app version, and the model and system of this device. It holds no messages, names, keys, addresses or place. The owner of your server can read it. If they allow it and you leave the switch on, it goes on to the maker of Lockdown Chat at lockdown.chat.</string>
+    <string name="rep_ask">Ask me</string>
+    <string name="rep_auto">Send automatically</string>
+    <string name="rep_never">Do not send</string>
+    <string name="rep_ask_b">After the app closed by itself, a line at the bottom asks you. Nothing goes until you press Send.</string>
+    <string name="rep_auto_b">At most one report a day goes to the server %1$s and to no other, without showing it to you first and without a note.</string>
+    <string name="rep_never_b">Errors stay on this phone for up to 30 days. Turning this on deletes reports that wait. You can still report a problem yourself.</string>
+    <string name="rep_site">May also go to the project\'s website</string>
+    <string name="rep_site_b">Only the maker of the app can read it there.</string>
+    <string name="rep_site_off">The owner of this server does not pass reports on now. Your choice counts if they do later.</string>
+    <string name="rep_note">What happened? (optional)</string>
+    <string name="rep_note_b">Do not write names or addresses here</string>
+    <string name="rep_exact">Exactly this is sent</string>
+    <string name="rep_send">Send</string>
+    <string name="rep_delete">Delete</string>
+    <string name="rep_done">Done</string>
+    <string name="rep_thanks">Thank you. The report goes to %1$s and to no other server. Without a connection it waits for up to 30 days.</string>
+    <string name="rep_now">Goes to the server: %1$s</string>
+    <string name="rep_old_server">This server takes no reports before it is updated. The report stays on this phone as a draft for up to 30 days, and you are asked again when a server takes it.</string>
+    <string name="rep_auto_for">Automatic sending would be for the server %1$s only.</string>
+    <string name="rep_auto_no">Automatic sending can be turned on while you are connected to a server that takes reports.</string>
+    <string name="rep_no_server">You are not connected to a server that takes reports. The report stays on this phone as a draft for up to 30 days, and you are asked again when there is one.</string>
+    <string name="rep_save">Save as a draft</string>
+    <string name="rep_saved">The draft is saved. Nothing was sent.</string>
+    <string name="rep_draft">Draft, not sent</string>
+    <string name="rep_draft_sign">A saved problem report can be sent now</string>
+    <string name="rep_waits">Waits for the server %1$s</string>
+    <string name="rep_kept">Not sent yet</string>
+    <string name="rep_sent">Sent reports</string>
+    <string name="rep_sent_b">Kept here for 90 days. With its number you can ask for a report to be removed from the website.</string>
+    <string name="rep_refused">Not accepted by the server</string>
+    <string name="rep_slow">Your server takes only a few reports a day. This one is sent later by itself.</string>
 </resources>

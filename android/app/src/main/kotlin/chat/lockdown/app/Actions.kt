@@ -8,6 +8,8 @@ import chat.lockdown.core.HelpKind
 import chat.lockdown.core.HelpState
 import chat.lockdown.core.Level
 import chat.lockdown.core.OpenTo
+import chat.lockdown.core.Recipient
+import chat.lockdown.core.Reporting
 import chat.lockdown.core.ServerInfo
 import chat.lockdown.core.WifiShare
 
@@ -54,6 +56,17 @@ interface Actions {
     fun forgetCalls(id: String?) {}
     fun answerServer(yes: Boolean) {}
     fun startOver() {}
+    /** Reports about errors of the app, see [Reports]. */
+    /** [to] is the server that the screen named, for automatic sending. */
+    fun reporting(m: Reporting, to: Recipient?) {}
+    fun reportSite(on: Boolean) {}
+    fun draftReport(done: (String) -> Unit) {}
+    /** The question after a crash is on the screen. */
+    fun crashShown() {}
+    fun draftSeen(id: String) {}
+    /** Without [to] it stays a draft. */
+    fun keepReport(draft: String, note: String, site: Boolean, to: Recipient?) {}
+    fun dropReport(draft: String) {}
     /** My devices, see [DeviceDesk]. */
     fun devices(what: DeviceDesk.() -> Unit) {}
     fun removeDevice(id: String) {}
@@ -155,6 +168,13 @@ class NodeActions(private val node: Node, private val a: MainActivity) : Actions
     override fun forgetCalls(id: String?) = node.forgetCalls(id)
     override fun answerServer(yes: Boolean) = node.answerServer(yes)
     override fun startOver() = node.startOver()
+    override fun reporting(m: Reporting, to: Recipient?) = node.setReporting(m, to)
+    override fun reportSite(on: Boolean) = node.setReportSite(on)
+    override fun draftReport(done: (String) -> Unit) = node.draftReport { d -> a.runOnUiThread { done(d) } }
+    override fun crashShown() { Faults.journal?.shown() }
+    override fun draftSeen(id: String) = node.draftSeen(id)
+    override fun keepReport(draft: String, note: String, site: Boolean, to: Recipient?) = node.keepReport(draft, note, site, to)
+    override fun dropReport(draft: String) = node.dropReport(draft)
     override fun devices(what: DeviceDesk.() -> Unit) = node.onDevices(what)
     override fun removeDevice(id: String) = node.removeDevice(id)
     override fun closeNews() = node.closeNews()
