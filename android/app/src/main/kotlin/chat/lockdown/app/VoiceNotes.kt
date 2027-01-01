@@ -43,7 +43,7 @@ class VoiceRecorder(private val began: () -> Unit, private val done: (clip: Byte
                 while (on) Thread.sleep(30)
             } finally { mic.release(); encoder?.close() }
             true
-        } catch (e: Exception) { android.util.Log.w("lockdown", "voice note", e); false }
+        } catch (e: Exception) { Faults.note("voice.record", "voice note", e); false }
         val clip = if (good && keep && packets.isNotEmpty()) VoiceClip.pack(packets) else null
         done(clip?.takeIf { it.size <= VoiceClip.MAX_BYTES }, if (good) ms else -1)
     }
@@ -64,7 +64,7 @@ class VoicePlayer(ctx: Context) {
             val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(LOOK).build()
             manager.requestAudioFocus(focus)
             try { var item: Pair<String, ByteArray>? = key to clip; while (item != null && mine()) { one(item.first, item.second); item = if (mine()) next() else null } }
-            catch (e: Exception) { if (mine()) android.util.Log.w("lockdown", "voice play", e) }
+            catch (e: Exception) { if (mine()) Faults.note("voice.play", "voice play", e) }
             finally { manager.abandonAudioFocusRequest(focus); if (mine()) now.value = null }
         }
     }

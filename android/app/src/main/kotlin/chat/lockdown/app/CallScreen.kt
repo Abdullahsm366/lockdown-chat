@@ -272,7 +272,7 @@ private fun Mine(node: Node?, front: Boolean) {
             val wanted = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             val pick = listOf(wanted, CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA).firstOrNull { try { p.hasCamera(it) } catch (_: Exception) { false } }
             p.unbindAll()
-            if (pick != null) try { p.bindToLifecycle(owner, pick, preview, pictures) } catch (e: IllegalArgumentException) { android.util.Log.w("lockdown", "camera", e) }
+            if (pick != null) try { p.bindToLifecycle(owner, pick, preview, pictures) } catch (e: IllegalArgumentException) { Faults.note("call.camera", "camera", e) }
         }, ContextCompat.getMainExecutor(c))
         onDispose { gone = true; provider?.unbindAll(); worker.execute(node::cameraClosed); worker.shutdown() }
     }

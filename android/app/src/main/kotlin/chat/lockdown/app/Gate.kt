@@ -77,8 +77,8 @@ class Gate(private val ctx: Context, private val db: Db) {
     }
 
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private fun key() = try { store().getKey(ALIAS, null) as? PrivateKey } catch (e: java.security.GeneralSecurityException) { Log.w("lockdown", "no key for the finger", e); null }
-    private fun drop() { try { store().deleteEntry(ALIAS) } catch (e: java.security.KeyStoreException) { Log.w("lockdown", "the key of the lock stays", e) } }
+    private fun key() = try { store().getKey(ALIAS, null) as? PrivateKey } catch (e: java.security.GeneralSecurityException) { Faults.note("lock.key", "no key for the finger", e); null }
+    private fun drop() { try { store().deleteEntry(ALIAS) } catch (e: java.security.KeyStoreException) { Faults.note("lock.drop", "the key of the lock stays", e) } }
 
     /** A key that signs only after a strong finger or face, and that the phone destroys when another one is added. Returns its public half. */
     @RequiresApi(29) private fun make(): String? = try {
@@ -88,7 +88,7 @@ class Gate(private val ctx: Context, private val db: Db) {
                 .apply { if (Build.VERSION.SDK_INT >= 30) setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG) }.build())
             generateKeyPair().public.encoded.b64()
         }
-    } catch (e: java.security.GeneralSecurityException) { Log.w("lockdown", "no finger or face for the lock", e); null } catch (e: java.security.ProviderException) { Log.w("lockdown", "no finger or face for the lock", e); null }
+    } catch (e: java.security.GeneralSecurityException) { Faults.note("lock.make", "no finger or face for the lock", e); null } catch (e: java.security.ProviderException) { Faults.note("lock.make", "no finger or face for the lock", e); null }
 
     /** Null when the fingers or faces of the phone changed since the key was made. */
     private fun signer(): Signature? = try { key()?.let { k -> Signature.getInstance(SIGN).apply { initSign(k) } } }
@@ -114,7 +114,7 @@ class Gate(private val ctx: Context, private val db: Db) {
         val b = Crypto.randomBytes(32); s.update(b); val sig = s.sign()
         val pub = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(db[TOUCH]?.unb64() ?: return false))
         Signature.getInstance(SIGN).run { initVerify(pub); update(b); verify(sig) }
-    } catch (e: java.security.GeneralSecurityException) { Log.w("lockdown", "the finger or face did not open", e); false }
+    } catch (e: java.security.GeneralSecurityException) { Faults.note("lock.open", "the finger or face did not open", e); false }
 
     private companion object { const val ALIAS = "lock-touch"; const val TOUCH = "lock.touch"; const val USED = "lock.used"; const val TALK = "lock.talk"; const val SIGN = "SHA256withECDSA" }
 }

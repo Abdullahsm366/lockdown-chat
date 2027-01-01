@@ -113,7 +113,7 @@ class VideoView(private val needWhole: () -> Unit) {
     fun attach(s: Surface) {
         detach()
         queue.clear()
-        worker = thread(name = "call-video") { while (worker == Thread.currentThread()) try { show(s) } catch (e: Exception) { android.util.Log.w("lockdown", "call video", e); Thread.sleep(200); if (!s.isValid) break } }
+        worker = thread(name = "call-video") { while (worker == Thread.currentThread()) try { show(s) } catch (e: Exception) { Faults.note("call.video", "call video", e); Thread.sleep(200); if (!s.isValid) break } }
         needWhole()
     }
     fun detach() { worker?.let { worker = null; it.interrupt(); it.join(1000) }; size.value = null }

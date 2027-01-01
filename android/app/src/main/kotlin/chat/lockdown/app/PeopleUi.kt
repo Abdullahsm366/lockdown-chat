@@ -163,7 +163,7 @@ fun RecordScreen(s: NodeState, back: () -> Unit) = Page(str(R.string.record_sign
 
 /** Lasting signs above the tabs. */
 @Composable
-fun Signs(s: NodeState, devices: () -> Unit, record: () -> Unit, ways: () -> Unit, hidden: () -> Unit) {
+fun Signs(s: NodeState, devices: () -> Unit, record: () -> Unit, ways: () -> Unit, report: (String) -> Unit, crashShown: () -> Unit, hidden: () -> Unit) {
     @Composable fun sign(i: Icon, t: String, go: () -> Unit) = Row(Modifier.fillMaxWidth().background(LocalTints.current.warnBg).clickable(role = Role.Button, onClick = go).heightIn(min = 40.dp).padding(16.dp, 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Glyph(i, size = 20.dp, color = LocalTints.current.warnText); Text(t, style = MaterialTheme.typography.bodyMedium, color = LocalTints.current.warnText)
     }
@@ -173,6 +173,8 @@ fun Signs(s: NodeState, devices: () -> Unit, record: () -> Unit, ways: () -> Uni
     if (s.record != null) sign(Icon.WARN, str(R.string.record_sign), record)
     if (!s.paused && !s.anyWay) sign(Icon.WARN, str(R.string.no_way_sign), ways)
     if (s.hidden) sign(Icon.LOCK, str(R.string.hidden_sign), hidden)
+    if (askAboutCrash(s)) { sign(Icon.WARN, str(R.string.rep_sign)) { report("") }; LaunchedEffect(Unit) { crashShown() } }
+    else askAboutDraft(s)?.let { k -> sign(Icon.WARN, str(R.string.rep_draft_sign)) { report(k.id) } }
 }
 
 @Composable

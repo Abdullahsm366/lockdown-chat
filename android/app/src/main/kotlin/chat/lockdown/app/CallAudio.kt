@@ -148,7 +148,7 @@ class CallAudio(private val ctx: Context, private val send: (ByteArray) -> Unit)
 
     private fun guarded(work: () -> Unit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        try { work() } catch (e: Exception) { if (on) { android.util.Log.w("lockdown", "call audio", e); failed() } }
+        try { work() } catch (e: Exception) { if (on) { Faults.note("call.audio", "call audio", e); failed() } }
     }
 
     @SuppressLint("MissingPermission") // The call screen asks before a call starts

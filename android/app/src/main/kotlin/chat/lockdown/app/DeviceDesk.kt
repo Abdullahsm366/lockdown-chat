@@ -2,7 +2,6 @@ package chat.lockdown.app
 
 import android.content.Context
 import android.os.Build
-import android.util.Log
 import chat.lockdown.core.*
 import java.io.File
 import java.util.concurrent.Executors
@@ -150,7 +149,7 @@ class DeviceDesk(private val ctx: Context, private val host: Host) : Family.Host
         fun next(i: Int, tries: Int = 0) {
             giving[to] = i to parts.size; host.touch()
             if (i == parts.size) return
-            fun again() { if (tries == 5) { Log.w("lockdown", "old messages did not go to the other device"); giving[to] = i to null; host.touch() } else host.later(30_000) { next(i, tries + 1) } }
+            fun again() { if (tries == 5) { Faults.note("link.history", "old messages did not go to the other device"); giving[to] = i to null; host.touch() } else host.later(30_000) { next(i, tries + 1) } }
             val s = host.server() ?: return again()
             parcels.put(s, parts[i]) { b -> if (b == null) again() else { family.giveHistory(to, b.blob, b.key, b.size.toInt()); next(i + 1) } }
         }

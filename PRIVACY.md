@@ -1,6 +1,6 @@
 # Privacy Policy
 
-This policy describes what the Lockdown Chat app for Android (version 0.8) and iPhone (version 0.4), the local server program Lockdown Server (version 0.13), the messaging program Lockdown Chat for Windows (version 0.13) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
+This policy describes what the Lockdown Chat app for Android (version 0.9) and iPhone (version 0.4), the local server program Lockdown Server (version 0.13), the messaging program Lockdown Chat for Windows (version 0.13) and the chat page that the server opens in a browser actually do. Publisher: Abdullah sm. Effective date: the day this version is published.
 
 ## In short
 
@@ -265,7 +265,7 @@ From version 0.6 of the Android app you can lock it with a number of 6 to 12 dig
 
 This part applies to versions whose settings have a part called "Problem reports". Earlier versions send no reports. The chat page that a server opens in a browser sends none either.
 
-What is recorded: when something in the program fails or it closes by itself, it writes this down on your device. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent.
+What is recorded: when something in the program fails or it closes by itself, it writes this down on your device. The list holds at most 50 problems from the last 30 days. It holds only the kind of information listed below, in the program's private storage, but not encrypted by the program. It is kept even if you choose not to send anything. Erasing the account in the program deletes it, along with waiting reports, the list of sent ones and the technical logs. On a computer, after a crash, a raw description of it also lies unencrypted in the program's folder until the next start. It may contain parts of what the program was working on. It is not sent. On Android, the text of an error may also stay for a while in the phone's own system log, which ordinary apps cannot read. The app does not send it either.
 
 What a report contains:
 
@@ -279,9 +279,9 @@ The program does not put into a report your messages, file names, the names of p
 When it is sent:
 
 - At first the program asks. You see the exact content on the screen, and nothing goes until you press Send.
-- You can turn on automatic sending yourself. Then at most one report a day goes without showing you each one, and without a note. You can also choose never to send.
-- It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it. It then stays on your device, encrypted, until you send or delete it, and the program asks you again before it goes.
-- Choosing never to send deletes the reports that wait or are saved. Nothing goes while you have stopped all sending and receiving.
+- You can turn on automatic sending yourself. Then at most one report a day goes without showing you each one, and without a note. You can also choose not to send. Then a report goes only if you make and send one yourself.
+- It goes over the encrypted connection to one local server only: the one the screen named when you agreed, or the one you were connected to when you turned on automatic sending. If that server is out of reach, the report waits on your device, encrypted, for up to 30 days. It does not go to another server unless you agree again. If no server can take a report when you write it, you can save it. It then stays on your device, encrypted, until you send or delete it, on Android for 30 days at most, and the program asks you again before it goes.
+- Choosing not to send deletes the reports that wait or are saved. Nothing goes while you have stopped all sending and receiving.
 - After sending, your device keeps the number of the report, the day and the server for 90 days, so that you can ask for its deletion.
 
 Who can read it:

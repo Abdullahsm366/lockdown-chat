@@ -87,7 +87,7 @@ class CallGear(private val ctx: Context, private val post: (() -> Unit) -> Unit,
         synchronized(this) {
             val e = encoder ?: VideoEncoder { b, whole -> post { calls().sendPicture(b, whole) } }.also { encoder = it }
             if (kbps > 0) e.kbps = kbps
-            try { e.encode(planes, w, h, timeUs) } catch (x: Exception) { android.util.Log.w("lockdown", "camera encoder", x); e.close(); encoder = null }
+            try { e.encode(planes, w, h, timeUs) } catch (x: Exception) { Faults.note("call.encoder", "camera encoder", x); e.close(); encoder = null }
         }
     }
     fun cameraClosed() = synchronized(this) { encoder?.close(); encoder = null }

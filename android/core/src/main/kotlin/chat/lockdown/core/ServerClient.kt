@@ -79,6 +79,8 @@ class ServerClient(
         fun onPath(to: String, links: List<PathLink>) {}
         fun onLive(from: String, data: ByteArray) {}
         fun onNotOnline(to: String?) {}
+        /** The server has my report about an error, or says why not. */
+        fun onReport(id: String, code: String?) {}
         /** So many computers have this request of mine. A neighbour could claim it falsely. */
         fun onReach(envKey: String, servers: Int) {}
         /** A request of mine went to this server under the server's time, because it refused mine. */
@@ -241,6 +243,8 @@ class ServerClient(
                     engine.handedOver(own, VIA)
                 }
                 "blob.ticket" -> tickets.remove(o.getString("req"))?.invoke(o.optString("id").ifEmpty { null }, o.optString("error").ifEmpty { null })
+                "report.ok" -> if (ready) listener.onReport(o.getString("id"), null)
+                "report.no" -> if (ready) listener.onReport(o.getString("id"), o.optString("code"))
                 "error" -> error(o)
             }
         } catch (_: JSONException) { finish("bad_server") }
@@ -302,6 +306,9 @@ class ServerClient(
     var record: Record? = null; private set
     var canHide = false; private set
     var knowsRequests = false; private set
+    /** Null: this server takes no reports about errors. Otherwise whether its owner passes them on to the project's website. */
+    var reports: Boolean? = null; private set
+    fun report(r: JSONObject, site: Boolean) { if (ready && !closed && reports != null) tx(JSONObject().put("t", "report").put("site", site).put("report", r)) }
     fun agree(r: Record) { if (ready && !closed) tx(JSONObject().put("t", "log.ok").put("log", r.toJson()).put("device", device)) }
     /** Before the session is ready this is only remembered, and told as soon as it is. */
     fun hide(on: Boolean) { hiding = on; tellHiding(); if (!on) pump() }
@@ -333,6 +340,7 @@ class ServerClient(
         serverId = id
         serverName = name
         knowsRequests = o.optInt("req") >= 1
+        reports = o.optJSONObject("rep")?.takeIf { it.optInt("v") == 1 }?.optBoolean("site")
         record = r
         tx(JSONObject().put("t", "auth").put("v", 1).put("card", myCard().toJson()).put("fp", seen).put("sig", if (o.optInt("auth") >= 2) engine.me.authSignature(id, nonce, seen) else engine.me.authSignature(id, nonce))
             .put("joinProof", info.code?.let { engine.me.joinProof(it, nonce) } ?: "")

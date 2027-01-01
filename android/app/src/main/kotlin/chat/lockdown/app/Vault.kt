@@ -1,7 +1,6 @@
 package chat.lockdown.app
 
 import android.content.Context
-import android.util.Log
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import chat.lockdown.core.Bytes
 import chat.lockdown.core.Crypto
@@ -28,7 +27,7 @@ class Vault(private val ctx: Context) {
     fun open(callback: SupportSQLiteOpenHelper.Callback): SupportSQLiteOpenHelper {
         System.loadLibrary("sqlcipher")
         val key = key()
-        try { move(key) } catch (e: Exception) { Log.w("lockdown", "the old database stays for now", e); SQLiteDatabase.deleteDatabase(tmp); sealed = false }
+        try { move(key) } catch (e: Exception) { Faults.note("store.move", "the old database stays for now", e); SQLiteDatabase.deleteDatabase(tmp); sealed = false }
         val file = if (sealed) store else old
         return SupportOpenHelperFactory(if (sealed) key else ByteArray(0), null, true).create(SupportSQLiteOpenHelper.Configuration.builder(ctx).name(file.name).callback(callback).build())
     }
@@ -80,7 +79,7 @@ class Vault(private val ctx: Context) {
     }
 
     /** Begins again with nothing, after [Lost]. */
-    fun startOver() { SQLiteDatabase.deleteDatabase(store); SQLiteDatabase.deleteDatabase(old); keyFile.delete(); File(ctx.filesDir, "files").deleteRecursively() }
+    fun startOver() { SQLiteDatabase.deleteDatabase(store); SQLiteDatabase.deleteDatabase(old); keyFile.delete(); File(ctx.filesDir, "files").deleteRecursively(); Faults.journal?.erase() }
 
     private companion object { const val ALIAS = "store-wrap" }
 }

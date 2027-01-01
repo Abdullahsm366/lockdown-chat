@@ -133,7 +133,7 @@ object Media {
                 .setMuxerFactory(InAppMp4Muxer.Factory { it.clear() }.setAttemptStreamableOutputEnabled(false))
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, result: ExportResult) = end(true)
-                    override fun onError(composition: Composition, result: ExportResult, e: ExportException) { android.util.Log.w("lockdown", "video", e); end(false) }
+                    override fun onError(composition: Composition, result: ExportResult, e: ExportException) { Faults.note("video.shrink", "video", e); end(false) }
                 }).build()
             t = made
             val short = minOf(p.w, p.h).coerceAtMost(if ((rate ?: 0) >= 1_200_000) 720 else 480) / 2 * 2

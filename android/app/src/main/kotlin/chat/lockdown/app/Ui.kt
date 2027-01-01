@@ -50,6 +50,7 @@ private const val HELP = Notices.HELP; private const val HELP_PICK = "helppick";
 /** A request to open a chat with push to talk ready. */
 private const val TALK = "talk:"
 private const val DEVICES = Notices.DEVICES; private const val LINK = "link:"; private const val JOINING = "joining"; private const val RECOVERY = "recovery"
+private const val PROBLEMS = "problems"; private const val REPORT = "report:"
 private const val SAFETY = "safety:"; private const val WHERE = "where:"; private const val CHAT = "chat:"
 
 @Composable
@@ -117,6 +118,8 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
             top == JOINING -> JoinScreen(::back) { isNew -> open("$LINK${Linking.MERGE}:$isNew") }
             top.startsWith(LINK) -> top.removePrefix(LINK).split(':').let { (use, isNew) -> Owner(str(if (use == Linking.MERGE) R.string.join_title else R.string.dev_add), lock, act, false, ::back) { LinkScreen(use, isNew.toBoolean(), s, act, ::back) { stack = listOf(DEVICES) } } }
             top == RECOVERY -> Owner(str(R.string.rec_title), lock, act, true, ::back) { RecoveryScreen(act, ::back) }
+            top == PROBLEMS -> ProblemsScreen(s, act, ::back) { open(REPORT + it) }
+            top.startsWith(REPORT) -> ReportScreen(top.removePrefix(REPORT), s, act, ::back)
             top == LOCK -> LockSettings(lock, act, ::back)
             top == HIDDEN -> HiddenScreen(s, act, ::back)
             top == RECORD -> RecordScreen(s, ::back)
@@ -142,7 +145,7 @@ private fun Pages(s: NodeState, lang: String, act: Actions, db: Db, chatRequest:
                 Tab.SETTINGS -> SettingsScreen(s, lock, lang, act, db, stop, ::open)
             }
         }
-        Signs(s, { open(DEVICES) }, { open(RECORD) }, { open(TECH) }) { tab = Tab.SETTINGS }
+        Signs(s, { open(DEVICES) }, { open(RECORD) }, { open(TECH) }, { open(REPORT + it) }, act::crashShown) { tab = Tab.SETTINGS }
         HorizontalDivider(color = LocalBrand.current.divider)
         Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = 6.dp)) {
             Tab.entries.forEach { t ->
@@ -583,6 +586,7 @@ private fun SettingsScreen(s: NodeState, lock: LockView, lang: String, act: Acti
             Quiet(str(R.string.share_app)) { act.shareApp() }
             Text(str(R.string.share_app_b, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = b.inkSoft)
             Text(str(if (s.sealed) R.string.sealed else R.string.not_sealed), style = MaterialTheme.typography.bodySmall, color = if (s.sealed) b.inkSoft else b.danger)
+            Quiet(str(R.string.rep_title)) { open(PROBLEMS) }
             Quiet(str(R.string.privacy)) { open(LEGAL + "privacy") }
             Quiet(str(R.string.terms)) { open(LEGAL + "terms") }
             Quiet(str(R.string.licenses)) { open(LICENSES) }
