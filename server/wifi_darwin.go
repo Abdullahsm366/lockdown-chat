@@ -18,24 +18,6 @@ var macPorts = sync.OnceValue(func() map[string]string {
 	return parsePorts(string(out))
 })
 
-// parsePorts maps en0 to "wifi" or "wired" from networksetup's list.
-func parsePorts(s string) map[string]string {
-	kinds, port := map[string]string{}, ""
-	for _, l := range strings.Split(s, "\n") {
-		if v, ok := strings.CutPrefix(l, "Hardware Port: "); ok {
-			port = strings.TrimSpace(v)
-		} else if v, ok := strings.CutPrefix(l, "Device: "); ok {
-			switch {
-			case strings.Contains(port, "Wi-Fi"), strings.Contains(port, "AirPort"):
-				kinds[strings.TrimSpace(v)] = "wifi"
-			case strings.Contains(port, "Ethernet"), strings.Contains(port, "LAN"):
-				kinds[strings.TrimSpace(v)] = "wired"
-			}
-		}
-	}
-	return kinds
-}
-
 func ifaceKind(name string) string { return macPorts()[name] }
 
 func wifiDevice() string {
