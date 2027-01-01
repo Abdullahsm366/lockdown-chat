@@ -29,7 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import chat.lockdown.core.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -42,6 +45,20 @@ enum class Tab(val title: Int, val icon: Icon) {
 @Composable
 fun <T> dbState(initial: T, vararg keys: Any?, read: () -> T): State<T> =
     produceState(initial, *keys) { value = withContext(Dispatchers.IO) { read() } }
+
+/** What came is read only while the person can see it. A chat left open behind another app, a dark screen or a lock keeps its notice. */
+@Composable
+fun Seen(list: List<ChatMessage>, chat: String, act: Actions) {
+    val page = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(page, chat, list.size, list.lastOrNull()?.key) {
+        if (list.isNotEmpty()) page.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Coming back, a lock takes the place of this page with the next picture, and that ends this
+            repeat(2) { withFrameNanos { } }
+            while (act.covered()) delay(300)
+            act.read(chat)
+        }
+    }
+}
 
 /** Pages above the tabs, as strings so they survive rotation. */
 private const val FILE = "file:"; private const val WIFI = "wifi"; private const val JOIN = "join"; private const val TECH = "tech"; private const val LICENSES = "licenses"; private const val LEGAL = "legal:"
@@ -349,7 +366,8 @@ private fun ChatScreen(id: String, s: NodeState, act: Actions, db: Db, node: Nod
     val may = mayCall(id, s)
     LaunchedEffect(may) { if (may) noCall = null }
     fun call(video: Boolean) { if (may) act.call(id, video) else noCall = video }
-    LaunchedEffect(list.size) { if (list.isNotEmpty()) { scroll.scrollToItem(list.size); act.read(id) } }
+    LaunchedEffect(list.size) { if (list.isNotEmpty()) scroll.scrollToItem(list.size) }
+    Seen(list, id, act)
     Column(Modifier.fillMaxSize().background(b.bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(8.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icon.BACK, str(R.string.back), onClick = back)
@@ -421,7 +439,8 @@ private fun RoomScreen(s: NodeState, act: Actions, db: Db, node: Node?, back: ()
     val list by dbState(emptyList<ChatMessage>(), s.revision) { db.messages(ROOM_CHAT) }
     val names by dbState(emptyMap<String, String>(), s.revision) { db.cards().associate { it.id to it.name } }
     val scroll = rememberLazyListState()
-    LaunchedEffect(list.size) { if (list.isNotEmpty()) { scroll.scrollToItem(list.lastIndex); act.read(ROOM_CHAT) } }
+    LaunchedEffect(list.size) { if (list.isNotEmpty()) scroll.scrollToItem(list.lastIndex) }
+    Seen(list, ROOM_CHAT, act)
     Column(Modifier.fillMaxSize().background(b.bg).statusBarsPadding()) {
         Header(str(R.string.room_title), back)
         Text(str(R.string.room_warn), Modifier.fillMaxWidth().background(LocalTints.current.warnBg).padding(20.dp, 10.dp), style = MaterialTheme.typography.bodyMedium, color = LocalTints.current.warnText)

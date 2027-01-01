@@ -205,7 +205,8 @@ private fun Route(links: List<PathLink>, who: String, down: Boolean) {
 private fun Words(id: String, s: NodeState, act: Actions, db: Db, bg: Color) {
     val list by dbState(emptyList<ChatMessage>(), id, s.revision) { db.messages(id).takeLast(50) }
     val scroll = rememberLazyListState()
-    LaunchedEffect(list.lastOrNull()?.key) { if (list.isNotEmpty()) { scroll.scrollToItem(list.lastIndex); act.read(id) } }
+    LaunchedEffect(list.lastOrNull()?.key) { if (list.isNotEmpty()) scroll.scrollToItem(list.lastIndex) }
+    Seen(list, id, act)
     LazyColumn(Modifier.fillMaxSize().background(bg).statusBarsPadding(), scroll, contentPadding = PaddingValues(16.dp, 76.dp, 16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
         items(list, key = { it.key }) { m ->
             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {

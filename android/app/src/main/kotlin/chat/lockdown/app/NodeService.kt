@@ -16,12 +16,10 @@ import chat.lockdown.core.ChatMessage
 /** Keeps the connection alive in the background, with the visible notification Android requires. */
 class NodeService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
+    override fun onConfigurationChanged(now: android.content.res.Configuration) { super.onConfigurationChanged(now); Notices.renew(this) }
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         Notices.channels(this)
-        val n = NotificationCompat.Builder(this, Notices.ALIVE).setSmallIcon(R.drawable.ic_stat_lockdown).setContentTitle(Lang.wrap(this).getString(R.string.svc_title))
-            .setContentText(Lang.wrap(this).getString(R.string.svc_body)).setOngoing(true).setContentIntent(Notices.open(this, null))
-            // Opens the app, which says first what will not arrive
-            .addAction(0, Lang.wrap(this).getString(R.string.stop_all), Notices.open(this, Notices.STOP)).build()
+        val n = Notices.alive(this)
         val inCall = i?.getStringExtra(CALL)
         val base = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
         // Android gives the microphone in the background only to a service that says so
@@ -102,6 +100,19 @@ object Notices {
         nm.notify(CALL_ID, b.build().apply { if (incoming) flags = flags or Notification.FLAG_INSISTENT })
     }
     private const val CALL_ID = 3
+
+    /** The lasting notice that Android requires while the app works in the background. */
+    fun alive(c: Context) = Lang.wrap(c).let { t ->
+        NotificationCompat.Builder(c, ALIVE).setSmallIcon(R.drawable.ic_stat_lockdown).setContentTitle(t.getString(R.string.svc_title))
+            .setContentText(t.getString(R.string.svc_body)).setOngoing(true).setContentIntent(open(c, null))
+            // Opens the app, which says first what will not arrive
+            .addAction(0, t.getString(R.string.stop_all), open(c, STOP)).build()
+    }
+    /** Writes the lasting notice and the names of the channels again, after the language changed. */
+    fun renew(c: Context) {
+        channels(c); val nm = c.getSystemService(NotificationManager::class.java)
+        if (nm.activeNotifications.any { it.id == 1 && it.tag == null }) nm.notify(1, alive(c))
+    }
 
     fun open(c: Context, chat: String?): PendingIntent = PendingIntent.getActivity(c, chat?.hashCode() ?: 0,
         Intent(c, MainActivity::class.java).putExtra(EXTRA_CHAT, chat), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
