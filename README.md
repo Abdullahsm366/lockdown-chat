@@ -23,7 +23,7 @@ The iPhone app is in development on the `iphone-app` branch and has no public do
 
 ## Status
 
-The code here is server 0.13.0, Lockdown Chat for Windows 0.13.0 and the Android app 0.9.0. Official builds are on the Releases page. If the Android app is not listed there, it has not been released yet.
+The code here is server 0.13.0, Lockdown Chat for Windows 0.13.0 and the Android app 0.9.0. Official builds are on the [Releases](../../releases) page.
 
 | Tested | How |
 |---|---|
@@ -50,7 +50,7 @@ The code here is server 0.13.0, Lockdown Chat for Windows 0.13.0 and the Android
 
 ## Download
 
-Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store. If the page is empty, the next version is still being prepared.
+Official builds are published only on the [Releases](../../releases) page, with SHA-256 checksums. The project is not in any app store.
 
 ## Build
 
