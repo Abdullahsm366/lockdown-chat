@@ -427,6 +427,9 @@ final class ServerFlowTests: XCTestCase {
         tap(app.buttons["send"], "send")
     }
     private func back() {
+        // A notification lies over the button for a few seconds and would take the tap
+        let note = XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"]
+        for _ in 0..<40 where note.exists { Thread.sleep(forTimeInterval: 0.3) }
         tap(app.navigationBars.buttons.element(boundBy: 0), "back")
         // A tip of the system's keyboard can cover the composer
         let tip = app.buttons["Continue"]
